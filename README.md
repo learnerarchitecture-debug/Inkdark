@@ -1,63 +1,102 @@
-# InkDark
+<p align="center">
+  <img src="branding/inkdark-feature-graphic.png" alt="InkDark — Read anything. Stay in the dark." width="820" />
+</p>
 
-**Read anything. Stay in the dark.**
+<h1 align="center">🌙 InkDark</h1>
 
-InkDark is a local-first, read-only Android reader for text-based documents. It opens the
-formats phones actually receive as text — logs, configs, Markdown, HTML, JSON, XML, CSV and
-source code — and gives them a first-class dark reading surface. No accounts, no ads, no
-telemetry. Reading, decoding and your library never touch the network: the only network
-capability is the built-in updater for verified, signed releases.
+<p align="center">
+  <strong>Read anything. Stay in the dark.</strong><br/>
+  A local-first, read-only Android reader for text-based documents — logs, configs, Markdown,
+  HTML, JSON, XML, CSV and 34 languages of source code, with a first-class dark reading surface.
+</p>
 
-- **App ID:** `app.inkdark.reader`
-- **Version:** 1.1.0
-- **Platform:** Android 8.0+ (min SDK 26), target/compile SDK 35
-- **UI:** Kotlin 2.0.21 · Jetpack Compose · Material 3
-- **Tagline:** *Read anything. Stay in the dark.*
+<p align="center">
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.1.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.1.0" />
+  </a>
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.1.0">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.1.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.1.0" />
+  </a>
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Version-1.1.0-7C5CFF?style=flat-square" alt="Version 1.1.0" />
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
+  <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
+  <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
+  <img src="https://img.shields.io/badge/Tests-62_passing-2EA043?style=flat-square" alt="62 tests passing" />
+  <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
+  <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
+</p>
+
+<p align="center">
+  <sub>No accounts · No ads · No telemetry · Network access only for verified, signed updates</sub>
+</p>
 
 ---
 
-## What's new in 1.1.0
+## ✨ Feature Highlights
 
-- **Signed updates** — checks the official release channel at most once every 24 hours (or on
-  demand in Automation → Software updates), downloads over HTTPS from an allowlisted host set,
-  and verifies the SHA-256 checksum, package name, version and signing certificate before
-  handing the package to Android's system installer. Nothing is ever installed without your
-  confirmation.
-- **Keep screen on** — a per-file reader toggle plus a default in Settings so long reads do not
-  get interrupted by the display timeout.
-- **Clear clipboard now** — an instant clipboard wipe next to the auto-clear timer in Settings.
-- Privacy copy across the app now spells out the exact model: reading stays on-device, and
-  network access is used only for signed updates.
+<p align="center">
+  <img src="https://img.shields.io/badge/%F0%9F%8C%99_Reading-5_themes_%C2%B7_focus_ruler_%C2%B7_auto--scroll-7C5CFF?style=for-the-badge" alt="Reading: 5 themes, focus ruler, auto-scroll" />
+  <img src="https://img.shields.io/badge/%F0%9F%94%8E_Formats-34_languages_%C2%B7_Markdown_%C2%B7_JSON_%C2%B7_XML_%C2%B7_CSV-0EA5E9?style=for-the-badge" alt="Formats: 34 languages, Markdown, JSON, XML, CSV" />
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
+  <img src="https://img.shields.io/badge/%E2%9C%A8_New_in_1.1-Signed_updates_%C2%B7_keep_screen_on-EC4899?style=for-the-badge" alt="New in 1.1: signed updates, keep screen on" />
+</p>
+
+| 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
+| :--- | :--- | :--- |
+| 🎨 **5 page themes** — Void, AMOLED, Sepia, Paper, Gray<br>🔆 **Night filter & extra dim** (0–100 %)<br>📏 **Focus ruler** & per-file settings memory<br>👆 **Keep screen on** while reading<br>🎯 **Focus mode**, auto-scroll & read-aloud | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>🚫 **No analytics, ads, cloud backup or telemetry** |
+
+<p align="center">
+  <sub>💡 Reading, decoding and your library never touch the network. The only network capability is the built-in updater for verified, signed releases.</sub>
+</p>
 
 ---
 
-## What it does
+## 🚀 What's new in 1.1.0
 
-### Reading Mode Suite
-- Five page themes: **Void**, **AMOLED** (true black), **Sepia**, **Paper** and **Gray**.
-- **Night filter** (warm amber overlay) and **extra dim**, each 0–100 %, applied over the
+| | Feature | Highlight |
+| :---: | :--- | :--- |
+| 🔄 | **Signed auto-updates** | Checks the official release channel at most once every 24 hours (or on demand in Automation → Software updates), downloads over HTTPS from an allowlisted host set, and verifies the SHA-256 checksum, package name, version and signing certificate before handing the package to Android's system installer. Nothing is installed without your confirmation. |
+| 👆 | **Keep screen on** | A per-file reader toggle plus a default in Settings so long reads do not get interrupted by the display timeout. |
+| ✂️ | **Clear clipboard now** | An instant clipboard wipe next to the auto-clear timer in Settings. |
+| 🧭 | **Truthful privacy copy** | Every screen now spells out the exact model: reading stays on-device, and network access is used only for signed updates. |
+
+---
+
+## 🛠️ What it does
+
+### 🌙 Reading Mode Suite
+- 🎨 Five page themes: **Void**, **AMOLED** (true black), **Sepia**, **Paper** and **Gray**.
+- 🌇 **Night filter** (warm amber overlay) and **extra dim**, each 0–100 %, applied over the
   document without dimming the controls.
-- Serif / Sans / Mono reading type with font size, line height, word wrap and line numbers.
-- **Focus ruler** that highlights the line you are reading.
-- **Keep screen on** per file (optional default) so the display stays awake while reading.
-- **Per-file settings memory**: every document keeps its own theme, typography and view mode;
+- 🔤 Serif / Sans / Mono reading type with font size, line height, word wrap and line numbers.
+- 📏 **Focus ruler** that highlights the line you are reading.
+- 👆 **Keep screen on** per file (optional default) so the display stays awake while reading.
+- 🧠 **Per-file settings memory**: every document keeps its own theme, typography and view mode;
   reset to the format baseline at any time.
-- Immersive **focus mode** (hides system bars and chrome; controls return with a tap).
-- **Auto-scroll** at five speed levels and **read-aloud** through the device's TTS engine.
+- 🎯 Immersive **focus mode** (hides system bars and chrome; controls return with a tap).
+- ▶️ **Auto-scroll** at five speed levels and 🔊 **read-aloud** through the device's TTS engine.
 
-### Formats and views
+### 🗂️ Formats and views
 
 | Group | Extensions | Views |
 | --- | --- | --- |
-| Plain text & config | `txt`, `text`, `nfo`, `me`, `ini`, `cfg`, `conf`, `env`, `properties`, `diz`, plus dotfiles/names like `.gitignore`, `.editorconfig`, `README`, `LICENSE`, `AUTHORS`, `CHANGELOG` | Line reader with optional line numbers, word wrap and focus ruler |
-| Markdown | `md`, `markdown`, `mdx`, `mdown`, `mkd` | Rendered blocks (headings, lists, task lists, tables, quotes, code blocks with copy) or raw source |
-| HTML | `html`, `htm`, `xhtml` | Reader mode (on-device article extraction), Original (locked-down WebView) or Source |
-| JSON family | `json`, `jsonc`, `json5`, `geojson`, `webmanifest`, `jsonl`, `ndjson` | Validated collapsible tree with search, or highlighted source with a positioned error card. JSONC/JSON5 accept comments and trailing commas; JSON Lines gets a virtual array root |
-| XML family | `xml`, `xsd`, `xsl`, `xslt`, `xaml`, `plist`, `svg`, `rss`, `atom`, `opml` | Collapsible element tree with element/attribute counts, or highlighted source with line/column errors |
-| CSV / TSV | `csv`, `tsv` | RFC 4180 table with sticky header, shared horizontal scroll, delimiter auto-detection, or raw source |
-| Code & config | 34 languages incl. Kotlin, Java, Python, JS/TS, C/C++/C#, Go, Rust, Swift, Ruby, PHP, Dart, Lua, R, Shell, PowerShell, SQL, CSS, YAML, TOML, Dockerfile, Makefile | Highlighted line reader with line numbers |
+| 📄 Plain text & config | `txt`, `text`, `nfo`, `me`, `ini`, `cfg`, `conf`, `env`, `properties`, `diz`, plus dotfiles/names like `.gitignore`, `.editorconfig`, `README`, `LICENSE`, `AUTHORS`, `CHANGELOG` | Line reader with optional line numbers, word wrap and focus ruler |
+| 📝 Markdown | `md`, `markdown`, `mdx`, `mdown`, `mkd` | Rendered blocks (headings, lists, task lists, tables, quotes, code blocks with copy) or raw source |
+| 🌐 HTML | `html`, `htm`, `xhtml` | Reader mode (on-device article extraction), Original (locked-down WebView) or Source |
+| 🧩 JSON family | `json`, `jsonc`, `json5`, `geojson`, `webmanifest`, `jsonl`, `ndjson` | Validated collapsible tree with search, or highlighted source with a positioned error card. JSONC/JSON5 accept comments and trailing commas; JSON Lines gets a virtual array root |
+| 📐 XML family | `xml`, `xsd`, `xsl`, `xslt`, `xaml`, `plist`, `svg`, `rss`, `atom`, `opml` | Collapsible element tree with element/attribute counts, or highlighted source with line/column errors |
+| 📊 CSV / TSV | `csv`, `tsv` | RFC 4180 table with sticky header, shared horizontal scroll, delimiter auto-detection, or raw source |
+| 💻 Code & config | 34 languages incl. Kotlin, Java, Python, JS/TS, C/C++/C#, Go, Rust, Swift, Ruby, PHP, Dart, Lua, R, Shell, PowerShell, SQL, CSS, YAML, TOML, Dockerfile, Makefile | Highlighted line reader with line numbers |
 
-**Out of scope by design:** PDF, EPUB, MOBI, Office documents (DOCX/XLSX/PPTX), images and
+**🚫 Out of scope by design:** PDF, EPUB, MOBI, Office documents (DOCX/XLSX/PPTX), images and
 archives. Unsupported files are politely refused instead of silently mangled.
 
 Large files are capped at **12 MB / 2.5M characters** with a clear banner; binary files are
@@ -65,55 +104,68 @@ detected and offered a legacy-encoding retry. Text decoding is fully on-device: 
 strict UTF-8 with Windows-1252 fallback, manual encoding override (UTF-8, UTF-16 LE/BE,
 Windows-1252, ISO-8859-1), and CSV row cap of 5,000 rows.
 
-### Automation
-- **Smart per-format profiles** pick the right font, spacing, line numbers and view mode the
+### ⚡ Automation
+- 🧠 **Smart per-format profiles** pick the right font, spacing, line numbers and view mode the
   first time a format is opened.
-- **Auto-resume** restores the exact line, block, tree item or table row.
-- **Auto-night schedule** warms new documents during your local night hours (local clock only,
+- 📌 **Auto-resume** restores the exact line, block, tree item or table row.
+- 🌗 **Auto-night schedule** warms new documents during your local night hours (local clock only,
   no network time or location).
-- **Auto-scroll**, **read-aloud speed**, and **JSON backup & restore** through the system file
-  picker (library metadata, progress, bookmarks and settings — never your PIN, biometric flag
-  or the documents themselves).
-- **Software updates**: automatic check at launch (on by default, at most once every 24 hours,
+- ▶️ **Auto-scroll**, **read-aloud speed**, and 💾 **JSON backup & restore** through the system
+  file picker (library metadata, progress, bookmarks and settings — never your PIN, biometric
+  flag or the documents themselves).
+- 🔄 **Software updates**: automatic check at launch (on by default, at most once every 24 hours,
   can be turned off), a manual **Check for updates** action, download progress and a verified
   hand-off to Android's system installer.
 
-### Privacy & security
-- **Reading stays on-device.** Document text, library entries, progress and bookmarks are
+### 🛡️ Privacy & security
+- 🏠 **Reading stays on-device.** Document text, library entries, progress and bookmarks are
   never uploaded. The only network traffic is the updater contacting the official release
   channel over HTTPS from an allowlisted host set; update requests contain no documents,
   library entries or identifiers. The gate (`scripts/verify-offline.ps1`) enforces the
   network boundary in source, dependencies, manifests and the built APK.
-- **Verified updates**: the latest release's APK must match its published SHA-256 digest, the
+- ✅ **Verified updates**: the latest release's APK must match its published SHA-256 digest, the
   same package name, a strictly newer version and the same signing certificate as the
   installed app before the system installer is opened. Redirects are followed manually and
   every hop is re-validated; sizes are capped. Debug builds never auto-check and never install
   release updates.
-- **App lock**: 4–6 digit PIN stored as salted **PBKDF2-HMAC-SHA256** (60,000 rounds), with
+- 🔐 **App lock**: 4–6 digit PIN stored as salted **PBKDF2-HMAC-SHA256** (60,000 rounds), with
   exponential lockout after repeated failures, plus **biometric unlock** via AndroidX
   BiometricPrompt.
-- **Incognito mode**: nothing opened while it is on touches the library, progress, bookmarks or
-  per-file settings.
-- **`FLAG_SECURE`** whenever app lock or incognito is active: blocks screenshots, screen
+- 🕵️ **Incognito mode**: nothing opened while it is on touches the library, progress, bookmarks
+  or per-file settings.
+- 📵 **`FLAG_SECURE`** whenever app lock or incognito is active: blocks screenshots, screen
   recording and app-switcher previews.
-- **Clipboard hygiene**: **auto-clear** (off / 15 s / 30 s / 1 min / 2 min) for copied passages
-  plus **Clear clipboard now** for an instant wipe.
-- **No Android cloud backup or device transfer**; app data stays in app-private storage.
-- **`filterTouchesWhenObscured`** to reject tapjacking overlays.
-- **Locked-down HTML viewer**: JavaScript off, network loads blocked, images and media hidden,
-  file/content access off, strict `default-src 'none'` CSP, navigation intercepted, every
-  subresource request answered locally.
-- **In-app Security audit** that reports the actual state of every protection.
+- 📋 **Clipboard hygiene**: **auto-clear** (off / 15 s / 30 s / 1 min / 2 min) for copied
+  passages plus **Clear clipboard now** for an instant wipe.
+- ☁️ **No Android cloud backup or device transfer**; app data stays in app-private storage.
+- 🚧 **`filterTouchesWhenObscured`** to reject tapjacking overlays.
+- 🔒 **Locked-down HTML viewer**: JavaScript off, network loads blocked, images and media
+  hidden, file/content access off, strict `default-src 'none'` CSP, navigation intercepted,
+  every subresource request answered locally.
+- 🧾 **In-app Security audit** that reports the actual state of every protection.
 
 See [SECURITY.md](SECURITY.md) for the full model and verification steps.
 
 ---
 
-## Download & install
+## 📦 Download & install
 
-Signed release APKs (`InkDark-1.1.0.apk`) are attached to GitHub Releases. The debug APK is
-also available from the latest **Android CI** workflow run (artifact `inkdark-debug-apk`), or
-build it yourself:
+<p align="center">
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.1.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.1.0" />
+  </a>
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.1.0/InkDark-1.1.0.apk">
+    <img src="https://img.shields.io/badge/Direct_APK-1F6FEB?style=for-the-badge&logo=android&logoColor=white" alt="Direct APK download" />
+  </a>
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases">
+    <img src="https://img.shields.io/badge/All_Releases-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="All releases" />
+  </a>
+</p>
+
+Signed release APKs (`InkDark-1.1.0.apk`) are attached to GitHub Releases. The latest release
+also ships inside the app: **Automation → Software updates** can check, download and verify it
+for you. The debug APK is available from the latest **Android CI** workflow run (artifact
+`inkdark-debug-apk`), or build it yourself:
 
 ```powershell
 # From the InkDark folder, with JDK 17 and Android SDK 35 available:
@@ -126,14 +178,21 @@ $env:ANDROID_HOME = "C:\path\to\android-sdk"
 On macOS/Linux use `./gradlew :app:assembleDebug`. The debug build installs alongside a
 release build as `app.inkdark.reader.debug` ("InkDark debug").
 
-### Requirements
-- **JDK 17** (Gradle 8.9 wrapper is included)
-- **Android SDK** with platform `android-35` and build-tools `35.0.0` (34.0.0 also works)
-- Android device or emulator on API 26+
+**🔐 Release 1.1.0 checksum**
+
+```text
+SHA-256 (InkDark-1.1.0.apk):
+6fde5f3f64f23242233b00414e780332858d0f6fcc75e9715e8bb916837064ef
+```
+
+### 🧰 Requirements
+- ☕ **JDK 17** (Gradle 8.9 wrapper is included)
+- 🤖 **Android SDK** with platform `android-35` and build-tools `35.0.0` (34.0.0 also works)
+- 📱 Android device or emulator on API 26+
 
 `local.properties` (pointing at your SDK) is git-ignored; set `ANDROID_HOME` or create it.
 
-### Tests and the privacy gate
+### 🧪 Tests and the privacy gate
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest --no-daemon   # 62 unit tests: parsers, profiles, decoding, formats, updater helpers
@@ -160,7 +219,7 @@ fails the build if:
 7. a built APK requests any other permission or lacks the two update permissions
    (`aapt2 dump permissions`).
 
-### Release builds
+### 🔏 Release builds
 
 Release output is minified and resource-shrunk. Signing is supplied from the environment so no
 key material is ever committed:
@@ -177,7 +236,7 @@ Without those variables `assembleRelease` produces an unsigned APK. Updates are 
 when signed with the same key as the installed app, so keep the release keystore safe: losing
 it means future signed updates cannot be installed over an existing copy.
 
-### CI
+### 🤖 CI
 
 `.github/workflows/android.yml` runs on Ubuntu with JDK 17 and Android SDK 35:
 privacy gate (source scan) → unit tests → debug build → privacy gate (merged manifest + APK) →
@@ -186,7 +245,7 @@ requests and manual dispatch.
 
 ---
 
-## Using InkDark
+## 📖 Using InkDark
 
 1. **First launch** shows a short brand intro. Tap **Open a file** to pick a text document via
    the system picker (no storage permission needed), or share text/files into InkDark from
@@ -205,7 +264,7 @@ requests and manual dispatch.
 
 ---
 
-## Project structure
+## 🗂 Project structure
 
 ```
 InkDark/
@@ -252,7 +311,7 @@ plus a serialized reader target, and the lock screen is composed on top of every
 
 ---
 
-## Permissions
+## 🔑 Permissions
 
 InkDark's **own** manifest declares only the two permissions needed for signed updates. The
 complete set in the merged manifest and final APK is:
@@ -272,7 +331,7 @@ release hosts.
 
 ---
 
-## Changelog
+## 🕰️ Changelog
 
 ### 1.1.0
 - Auto-update center with throttled automatic checks (24 h, on by default, can be disabled),
@@ -293,9 +352,11 @@ release hosts.
 
 ---
 
-## Documentation
+## 📚 Documentation
 
 - [BRANDING.md](BRANDING.md) — logo, palette, typography, motion and voice
 - [SECURITY.md](SECURITY.md) — security & privacy model, threat boundaries and verification
 
-Built for long nights and long documents.
+<p align="center">
+  <strong>🌙 Built for long nights and long documents.</strong>
+</p>
