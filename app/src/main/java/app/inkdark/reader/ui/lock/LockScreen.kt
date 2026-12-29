@@ -333,7 +333,7 @@ fun LockScreen(
         }
 
         Text(
-            text = "PRIVATE BY DESIGN · ON-DEVICE ONLY",
+            text = "PRIVATE BY DESIGN · ON-DEVICE LOCK",
             color = InkColors.Faint,
             fontSize = 9.sp,
             letterSpacing = 1.6.sp,
