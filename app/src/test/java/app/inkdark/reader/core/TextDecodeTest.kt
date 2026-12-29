@@ -75,6 +75,33 @@ class TextDecodeTest {
     }
 
     @Test
+    fun `pdf magic is refused as binary even without nul bytes`() {
+        val pdf = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n".toByteArray(Charsets.US_ASCII)
+        val r = TextDecode.decode(pdf)
+        assertTrue(r.binary)
+        assertEquals("binary", r.charsetLabel)
+        assertEquals("", r.text)
+        assertTrue(TextDecode.decode(pdf, override = "Windows-1252").binary)
+    }
+
+    @Test
+    fun `zip image and office magic are refused as binary`() {
+        val zip = byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00) // EPUB/DOCX/XLSX/PPTX
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val ole = byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte(), 0xA1.toByte(), 0xB1.toByte(), 0x1A, 0xE1.toByte())
+        assertTrue(TextDecode.decode(zip).binary)
+        assertTrue(TextDecode.decode(png).binary)
+        assertTrue(TextDecode.decode(ole).binary)
+    }
+
+    @Test
+    fun `text that merely starts with letters is not mistaken for binary magic`() {
+        assertFalse(TextDecode.decode("BMW repair notes".toByteArray()).binary)
+        assertFalse(TextDecode.decode("PK notes about packing".toByteArray()).binary)
+        assertFalse(TextDecode.decode("Rar! is not a real archive".toByteArray()).binary)
+    }
+
+    @Test
     fun `empty input decodes to empty text`() {
         val r = TextDecode.decode(ByteArray(0))
         assertEquals("", r.text)

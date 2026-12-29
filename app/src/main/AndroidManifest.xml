@@ -7,18 +7,28 @@
         the official release channel and downloads a newer package over HTTPS; every download is
         verified (SHA-256 digest, package name, version and signing certificate) before Android's
         installer is opened. REQUEST_INSTALL_PACKAGES exists solely to hand that verified package
-        to the system installer. No storage, location, camera, contacts or analytics permissions
-        are requested. The AndroidX Biometric library merges in the two normal permissions
-        USE_BIOMETRIC and USE_FINGERPRINT for fingerprint/face unlock.
+        to the system installer.
+
+        Storage permissions are read-only and optional: READ_EXTERNAL_STORAGE is requested only
+        on Android 8-10 (maxSdkVersion 29) and MANAGE_EXTERNAL_STORAGE ("All files access") only
+        on Android 11+ when the user chooses to scan device storage for supported text files.
+        Declining both still leaves the Storage Access Framework folder picker, system file
+        picker and incoming share/open intents fully available. No WRITE_EXTERNAL_STORAGE,
+        location, camera, microphone, contacts or analytics permission is requested. The
+        AndroidX Biometric library merges in the two normal permissions USE_BIOMETRIC and
+        USE_FINGERPRINT for fingerprint/face unlock.
         scripts/verify-offline.ps1 enforces this exact permission and endpoint allowlist.
     -->
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
     <application
         android:name=".InkDarkApp"
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
@@ -59,6 +69,7 @@
                 <data android:mimeType="application/toml" />
                 <data android:mimeType="application/sql" />
                 <data android:mimeType="application/x-httpd-php" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
 
             <!-- Share text to InkDark -->
@@ -77,6 +88,7 @@
                 <data android:mimeType="text/html" />
                 <data android:mimeType="text/csv" />
                 <data android:mimeType="text/markdown" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
 

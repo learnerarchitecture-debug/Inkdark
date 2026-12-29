@@ -46,6 +46,7 @@ import app.inkdark.reader.ui.reader.readerTargetFromJson
 import app.inkdark.reader.ui.reader.readerTargetToJson
 import app.inkdark.reader.ui.security.SecurityScreen
 import app.inkdark.reader.ui.settings.SettingsScreen
+import app.inkdark.reader.ui.storage.StorageScreen
 import app.inkdark.reader.ui.theme.InkColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -161,11 +162,16 @@ fun InkDarkRoot(activity: MainActivity) {
                     onBack = { route = "home" },
                 )
                 route == "about" -> AboutScreen(onBack = { route = "home" })
+                route == "storage" -> StorageScreen(
+                    onOpenUri = { uri -> openUri(context, app, uri, showMessage, openTarget) },
+                    onBeforeExternal = { app.lockManager.beginExternalFlow() },
+                    onMessage = showMessage,
+                    onBack = { route = "home" },
+                )
                 else -> HomeScreen(
                     entries = entries,
                     settings = settings,
-                    onOpenUri = { uri -> openUri(context, app, uri, showMessage, openTarget) },
-                    onBeforeOpenFile = { app.lockManager.beginExternalFlow() },
+                    onOpenStorage = { route = "storage" },
                     onOpenEntry = { entry ->
                         openTarget(
                             ReaderTarget(
@@ -278,13 +284,27 @@ private fun openUri(
         runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
     val meta = runCatching { DocumentLoader.queryMeta(context, uri) }.getOrElse {
-        val fallback = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "Untitled"
+        val fallback = uri.lastPathSegment
+            ?.substringAfterLast('/')
+            ?.substringAfterLast(':')
+            ?.takeIf { it.isNotBlank() && !it.all(Char::isDigit) }
+            ?: "Untitled"
         DocMeta(fallback, -1L, null)
     }
-    val supported = Formats.fromName(meta.name) != null || Formats.fromMime(meta.mime) != null
-    if (!supported) {
-        onMessage("InkDark can't open ${meta.name.take(42)}: only text formats are supported")
-        return
+    val byName = Formats.fromName(meta.name)
+    val byMime = Formats.fromMime(meta.mime)
+    if (byName == null && byMime == null) {
+        // Some file providers report generic MIME types for source/config files. Let those
+        // reach the reader, where binary detection refuses anything that is not text. Clearly
+        // binary MIME types (PDF, images, archives, media, Office) are refused immediately.
+        val normalizedMime = meta.mime?.lowercase()?.substringBefore(';')?.trim().orEmpty()
+        val generic = normalizedMime.isEmpty() ||
+            normalizedMime == "application/octet-stream" ||
+            normalizedMime == "binary/octet-stream"
+        if (!generic) {
+            onMessage("InkDark can't open ${meta.name.take(42)}: only text formats are supported")
+            return
+        }
     }
     openTarget(
         ReaderTarget(

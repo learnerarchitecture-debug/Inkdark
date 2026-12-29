@@ -1,8 +1,5 @@
 package app.inkdark.reader.ui.home
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -126,8 +123,7 @@ private fun highlighted(text: String, query: String, base: Color, match: Color):
 fun HomeScreen(
     entries: List<DocEntry>,
     settings: AppSettings,
-    onOpenUri: (Uri) -> Unit,
-    onBeforeOpenFile: () -> Unit,
+    onOpenStorage: () -> Unit,
     onOpenEntry: (DocEntry) -> Unit,
     onToggleIncognito: () -> Unit,
     onToggleFavorite: (String) -> Unit,
@@ -143,15 +139,6 @@ fun HomeScreen(
     var category by rememberSaveable { mutableStateOf(HomeCategory.ALL) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var sortMode by rememberSaveable { mutableStateOf("recent") }
-
-    val openDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) onOpenUri(uri)
-    }
-
-    fun launchPicker() {
-        onBeforeOpenFile()
-        runCatching { openDoc.launch(arrayOf("*/*")) }
-    }
 
     val recent = remember(entries) { entries.maxByOrNull { it.lastOpenedAt } }
     val trimmedQuery = query.trim()
@@ -295,7 +282,7 @@ fun HomeScreen(
                         onOpen = { onOpenEntry(recent) },
                     )
                 } else {
-                    WelcomeCard(onOpenFile = { launchPicker() })
+                    WelcomeCard(onOpenFile = onOpenStorage)
                 }
             }
 
@@ -467,9 +454,9 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             GradientButton(
-                text = "Open file",
+                text = "Open a file",
                 icon = Icons.Rounded.FolderOpen,
-                onClick = { launchPicker() },
+                onClick = onOpenStorage,
                 modifier = Modifier.shadow(
                     elevation = 18.dp,
                     shape = RoundedCornerShape(16.dp),
@@ -479,7 +466,7 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "TXT · MD · HTML · JSON · XML · CSV · CODE",
+                text = "SCAN STORAGE · PICK A FILE · TXT · MD · JSON · CODE",
                 color = InkColors.Faint,
                 fontSize = 9.sp,
                 letterSpacing = 1.1.sp,
@@ -699,7 +686,7 @@ private fun WelcomeCard(onOpenFile: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Open a TXT, MD, HTML, JSON, XML, CSV or code file. InkDark renders it on-device — no accounts, no uploads, no telemetry.",
+            text = "Scan device storage, choose a folder or pick a TXT, MD, HTML, JSON, XML, CSV or code file. InkDark renders it on-device — no accounts, no uploads, no telemetry.",
             color = InkColors.Muted,
             fontSize = 13.sp,
             lineHeight = 19.sp,

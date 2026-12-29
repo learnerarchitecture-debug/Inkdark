@@ -14,11 +14,13 @@
       3. Update verification - SHA-256 digest, package name/version and signing certificate
          checks are wired before the system installer is opened.
       4. Gradle scan - no third-party network, analytics or ad libraries.
-      5. Source manifest - declares exactly INTERNET and REQUEST_INSTALL_PACKAGES; backup
-         and cleartext traffic are disabled.
-      6. Merged manifests - permissions are restricted to INTERNET,
-         REQUEST_INSTALL_PACKAGES, the two normal biometric permissions and androidx.core's
-         self-defined signature permission.
+      5. Source manifest - declares exactly four permissions: INTERNET and
+         REQUEST_INSTALL_PACKAGES for signed updates, READ_EXTERNAL_STORAGE (maxSdkVersion 29)
+         for optional read-only scanning on Android 8-10, and MANAGE_EXTERNAL_STORAGE for
+         optional read-only scanning on Android 11+; backup and cleartext traffic are disabled.
+      6. Merged manifests - permissions are restricted to that set, the two normal biometric
+         permissions and androidx.core's self-defined signature permission; storage
+         permissions stay read-only and scoped.
       7. Built APKs - `aapt2 dump permissions` must match the same allowlist.
 
     The file name is kept from v1.0 for continuity; the gate now protects the
@@ -62,18 +64,33 @@ function Write-Section([string]$Title) {
 
 # Permissions allowed in the merged manifest / APK.
 # INTERNET + REQUEST_INSTALL_PACKAGES are declared by InkDark solely for signed updates.
+# READ_EXTERNAL_STORAGE (Android 8-10 only, maxSdkVersion 29) and MANAGE_EXTERNAL_STORAGE
+# (Android 11+, "All files access") are optional and only used to locally scan supported
+# text files on-device; the folder picker and system file picker work without either.
 # USE_BIOMETRIC and USE_FINGERPRINT are normal permissions merged by androidx.biometric for
-# BiometricPrompt. Nothing else (storage, location, camera, contacts, notifications, overlay,
-# advertising id, etc.) is allowed.
+# BiometricPrompt. Nothing else (write storage, media libraries, location, camera, contacts,
+# notifications, overlay, advertising id, etc.) is allowed.
 $AllowedPermissions = @(
     'android.permission.INTERNET',
     'android.permission.REQUEST_INSTALL_PACKAGES',
+    'android.permission.READ_EXTERNAL_STORAGE',
+    'android.permission.MANAGE_EXTERNAL_STORAGE',
     'android.permission.USE_BIOMETRIC',
     'android.permission.USE_FINGERPRINT'
 )
 $RequiredUpdatePermissions = @(
     'android.permission.INTERNET',
     'android.permission.REQUEST_INSTALL_PACKAGES'
+)
+$RequiredStoragePermissions = @(
+    'android.permission.READ_EXTERNAL_STORAGE',
+    'android.permission.MANAGE_EXTERNAL_STORAGE'
+)
+$RequiredSourcePermissions = @(
+    'android.permission.INTERNET',
+    'android.permission.REQUEST_INSTALL_PACKAGES',
+    'android.permission.READ_EXTERNAL_STORAGE',
+    'android.permission.MANAGE_EXTERNAL_STORAGE'
 )
 $AllowedSelfPermissionSuffix = '.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 
@@ -90,9 +107,7 @@ $ForbiddenPermissions = @(
     'android.permission.ACCESS_NETWORK_STATE',
     'android.permission.ACCESS_WIFI_STATE',
     'android.permission.CHANGE_NETWORK_STATE',
-    'android.permission.READ_EXTERNAL_STORAGE',
     'android.permission.WRITE_EXTERNAL_STORAGE',
-    'android.permission.MANAGE_EXTERNAL_STORAGE',
     'android.permission.READ_MEDIA_IMAGES',
     'android.permission.READ_MEDIA_VIDEO',
     'android.permission.READ_MEDIA_AUDIO',
@@ -358,11 +373,23 @@ if (-not (Test-Path -LiteralPath $sourceManifestPath)) {
         [xml]$src = Get-Content -LiteralPath $sourceManifestPath -Raw
         $srcPerms = @($src.SelectNodes("/*[local-name()='manifest']/*[local-name()='uses-permission' or local-name()='uses-permission-sdk-23' or local-name()='uses-permission-sdk-m']"))
         $srcNames = @($srcPerms | ForEach-Object { $_.GetAttribute('name', $androidNs) } | Sort-Object)
-        $expectedNames = @($RequiredUpdatePermissions | Sort-Object)
+        $expectedNames = @($RequiredSourcePermissions | Sort-Object)
         if (($srcNames -join ',') -eq ($expectedNames -join ',')) {
-            Write-Pass 'Source manifest declares exactly INTERNET and REQUEST_INSTALL_PACKAGES'
+            Write-Pass 'Source manifest declares exactly INTERNET, REQUEST_INSTALL_PACKAGES and read-only storage permissions'
         } else {
-            Write-Fail ("Source manifest permissions must be exactly [INTERNET, REQUEST_INSTALL_PACKAGES]; found [{0}]" -f ($srcNames -join ', '))
+            Write-Fail ("Source manifest permissions must be exactly [INTERNET, REQUEST_INSTALL_PACKAGES, READ_EXTERNAL_STORAGE, MANAGE_EXTERNAL_STORAGE]; found [{0}]" -f ($srcNames -join ', '))
+        }
+        $readPermNode = $srcPerms | Where-Object { $_.GetAttribute('name', $androidNs) -eq 'android.permission.READ_EXTERNAL_STORAGE' } | Select-Object -First 1
+        if ($null -ne $readPermNode -and $readPermNode.GetAttribute('maxSdkVersion', $androidNs) -eq '29') {
+            Write-Pass 'READ_EXTERNAL_STORAGE is scoped with android:maxSdkVersion="29" (Android 8-10 only)'
+        } else {
+            Write-Fail 'READ_EXTERNAL_STORAGE must declare android:maxSdkVersion="29" so Android 11+ uses scoped MANAGE_EXTERNAL_STORAGE instead'
+        }
+        $managePermNode = $srcPerms | Where-Object { $_.GetAttribute('name', $androidNs) -eq 'android.permission.MANAGE_EXTERNAL_STORAGE' } | Select-Object -First 1
+        if ($null -ne $managePermNode -and [string]::IsNullOrEmpty($managePermNode.GetAttribute('maxSdkVersion', $androidNs))) {
+            Write-Pass 'MANAGE_EXTERNAL_STORAGE is not capped by maxSdkVersion (optional Android 11+ scanning)'
+        } else {
+            Write-Fail 'MANAGE_EXTERNAL_STORAGE must be declared without maxSdkVersion for optional Android 11+ scanning'
         }
         $appNode = $src.SelectSingleNode("/*[local-name()='manifest']/*[local-name()='application']")
         if ($null -eq $appNode) {
@@ -372,10 +399,12 @@ if (-not (Test-Path -LiteralPath $sourceManifestPath)) {
             $cleartext = $appNode.GetAttribute('usesCleartextTraffic', $androidNs)
             $fullBackup = $appNode.GetAttribute('fullBackupContent', $androidNs)
             $extraction = $appNode.GetAttribute('dataExtractionRules', $androidNs)
+            $legacyStorage = $appNode.GetAttribute('requestLegacyExternalStorage', $androidNs)
             if ($allowBackup -eq 'false') { Write-Pass 'android:allowBackup="false"' } else { Write-Fail 'android:allowBackup must be "false"' }
             if ($fullBackup -eq 'false') { Write-Pass 'android:fullBackupContent="false"' } else { Write-Fail 'android:fullBackupContent must be "false"' }
             if (-not [string]::IsNullOrEmpty($extraction)) { Write-Pass "data extraction rules present ($extraction)" } else { Write-Fail 'android:dataExtractionRules must be set so cloud backup and device transfer stay off on Android 12+' }
             if ($cleartext -eq 'false') { Write-Pass 'android:usesCleartextTraffic="false"' } else { Write-Fail 'android:usesCleartextTraffic must be "false"' }
+            if ($legacyStorage -eq 'true') { Write-Pass 'android:requestLegacyExternalStorage="true" (Android 10 read-only scanning)' } else { Write-Fail 'android:requestLegacyExternalStorage must be "true" so read-only raw scanning works on Android 10' }
         }
     } catch {
         Write-Fail ("Could not parse source manifest: {0}" -f $_.Exception.Message)
@@ -417,11 +446,16 @@ if ($mergedManifests.Count -eq 0) {
                 $bad++
             }
         }
-        foreach ($required in $RequiredUpdatePermissions) {
+        foreach ($required in $RequiredSourcePermissions) {
             if ($names -notcontains $required) {
-                Write-Fail ("{0}: missing required update permission {1}" -f $rel, $required)
+                Write-Fail ("{0}: missing required permission {1}" -f $rel, $required)
                 $bad++
             }
+        }
+        $mergedReadPerm = $perms | Where-Object { $_.GetAttribute('name', $androidNs) -eq 'android.permission.READ_EXTERNAL_STORAGE' } | Select-Object -First 1
+        if ($null -eq $mergedReadPerm -or $mergedReadPerm.GetAttribute('maxSdkVersion', $androidNs) -ne '29') {
+            Write-Fail ("{0}: READ_EXTERNAL_STORAGE is not scoped with maxSdkVersion=29" -f $rel)
+            $bad++
         }
         $defs = @($xml.SelectNodes("/*[local-name()='manifest']/*[local-name()='permission']"))
         foreach ($d in $defs) {
@@ -515,9 +549,9 @@ if ($apks.Count -eq 0) {
                     $bad++
                 }
             }
-            foreach ($required in $RequiredUpdatePermissions) {
+            foreach ($required in $RequiredSourcePermissions) {
                 if ($permNames -notcontains $required) {
-                    Write-Fail ("{0}: APK is missing required update permission {1}" -f $rel, $required)
+                    Write-Fail ("{0}: APK is missing required permission {1}" -f $rel, $required)
                     $bad++
                 }
             }
@@ -529,7 +563,7 @@ if ($apks.Count -eq 0) {
             }
             if ($bad -eq 0) {
                 $shown = @($permNames | Where-Object { $_ -notlike '*DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION' } | Sort-Object -Unique)
-                Write-Pass ("{0}: permissions = [{1}]  (update-only network)" -f $rel, ($shown -join ', '))
+                Write-Pass ("{0}: permissions = [{1}]  (update-only network, optional read-only storage scan)" -f $rel, ($shown -join ', '))
             }
         }
     }
@@ -541,7 +575,7 @@ if ($apks.Count -eq 0) {
 Write-Host ''
 if ($script:Failures.Count -eq 0) {
     Write-Host ("PRIVACY GATE PASSED - {0} checks, 0 failures." -f $script:Passed) -ForegroundColor Green
-    Write-Host 'Reading stays on-device. Network access is limited to verified signed updates from the allowlisted release channel.' -ForegroundColor Green
+    Write-Host 'Reading and scanning stay on-device. Network access is limited to verified signed updates from the allowlisted release channel.' -ForegroundColor Green
     exit 0
 } else {
     Write-Host ("PRIVACY GATE FAILED - {0} failure(s):" -f $script:Failures.Count) -ForegroundColor Red

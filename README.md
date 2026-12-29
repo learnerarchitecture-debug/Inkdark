@@ -12,10 +12,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.1.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.1.0" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.1.1-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.1.1" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.1.0">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.1.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.1.0" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.1.1">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.1.1-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.1.1" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -23,11 +23,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.1.0-7C5CFF?style=flat-square" alt="Version 1.1.0" />
+  <img src="https://img.shields.io/badge/Version-1.1.1-7C5CFF?style=flat-square" alt="Version 1.1.1" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-62_passing-2EA043?style=flat-square" alt="62 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-65_passing-2EA043?style=flat-square" alt="65 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -46,12 +46,12 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%E2%9C%A8_New_in_1.1-Signed_updates_%C2%B7_keep_screen_on-EC4899?style=for-the-badge" alt="New in 1.1: signed updates, keep screen on" />
+  <img src="https://img.shields.io/badge/%E2%9C%A8_New_in_1.1.1-Storage_scan_%C2%B7_folder_picker_%C2%B7_reliable_open-EC4899?style=for-the-badge" alt="New in 1.1.1: storage scan, folder picker, reliable file open" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
 | :--- | :--- | :--- |
-| 🎨 **5 page themes** — Void, AMOLED, Sepia, Paper, Gray<br>🔆 **Night filter & extra dim** (0–100 %)<br>📏 **Focus ruler** & per-file settings memory<br>👆 **Keep screen on** while reading<br>🎯 **Focus mode**, auto-scroll & read-aloud | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>🚫 **No analytics, ads, cloud backup or telemetry** |
+| 🎨 **5 page themes** — Void, AMOLED, Sepia, Paper, Gray<br>🔆 **Night filter & extra dim** (0–100 %)<br>📏 **Focus ruler** & per-file settings memory<br>👆 **Keep screen on** while reading<br>🎯 **Focus mode**, auto-scroll & read-aloud | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — optional read-only storage scan, folder picker & system picker<br>🚫 **No analytics, ads, cloud backup or telemetry** |
 
 <p align="center">
   <sub>💡 Reading, decoding and your library never touch the network. The only network capability is the built-in updater for verified, signed releases.</sub>
@@ -59,14 +59,14 @@
 
 ---
 
-## 🚀 What's new in 1.1.0
+## 🚀 What's new in 1.1.1
 
 | | Feature | Highlight |
 | :---: | :--- | :--- |
-| 🔄 | **Signed auto-updates** | Checks the official release channel at most once every 24 hours (or on demand in Automation → Software updates), downloads over HTTPS from an allowlisted host set, and verifies the SHA-256 checksum, package name, version and signing certificate before handing the package to Android's system installer. Nothing is installed without your confirmation. |
-| 👆 | **Keep screen on** | A per-file reader toggle plus a default in Settings so long reads do not get interrupted by the display timeout. |
-| ✂️ | **Clear clipboard now** | An instant clipboard wipe next to the auto-clear timer in Settings. |
-| 🧭 | **Truthful privacy copy** | Every screen now spells out the exact model: reading stays on-device, and network access is used only for signed updates. |
+| 📂 | **Read-only storage scan** | A new **Open a file** hub asks for the right storage permission for your Android version (`READ_EXTERNAL_STORAGE` on Android 8–10, "All files access" on Android 11+) and scans local storage for supported text files. Hidden folders, app data and media libraries are skipped, and nothing is written or uploaded. Declining still leaves the other open routes available. |
+| 🗂️ | **Folder browser & system picker** | Grant a folder through Android's Storage Access Framework (persisted read-only) or use the system file picker — no storage permission needed for either. Scanned files are searchable by name or folder. |
+| 📄 | **Reliable file opening** | Scanned `file://` results and `content://` URIs both open read-only; document providers get a display-name fallback, generic `application/octet-stream` reports reach the reader instead of being rejected, and magic-byte checks refuse PDF, EPUB/MOBI, Office, image and archive data. Permission and missing-file errors are now specific and actionable. |
+| 🔄 | **Also in this release** | All 1.1.0 features remain: signed auto-updates (SHA-256 + signer verified), keep screen on, clear clipboard now and per-file reading settings. |
 
 ---
 
@@ -99,8 +99,11 @@
 **🚫 Out of scope by design:** PDF, EPUB, MOBI, Office documents (DOCX/XLSX/PPTX), images and
 archives. Unsupported files are politely refused instead of silently mangled.
 
-Large files are capped at **12 MB / 2.5M characters** with a clear banner; binary files are
-detected and offered a legacy-encoding retry. Text decoding is fully on-device: BOM sniffing,
+Large files are capped at **12 MB / 2.5M characters** with a clear banner; known binary formats
+(PDF, EPUB/MOBI, Office, images, archives) are refused by magic bytes, other binary-looking data
+is flagged as binary with a legacy-encoding retry, and files with an opaque name and generic MIME
+type still go through the same text/binary check before anything is shown. Text decoding is fully
+on-device: BOM sniffing,
 strict UTF-8 with Windows-1252 fallback, manual encoding override (UTF-8, UTF-16 LE/BE,
 Windows-1252, ISO-8859-1), and CSV row cap of 5,000 rows.
 
@@ -118,8 +121,8 @@ Windows-1252, ISO-8859-1), and CSV row cap of 5,000 rows.
   hand-off to Android's system installer.
 
 ### 🛡️ Privacy & security
-- 🏠 **Reading stays on-device.** Document text, library entries, progress and bookmarks are
-  never uploaded. The only network traffic is the updater contacting the official release
+- 🏠 **Reading and scanning stay on-device.** Document text, scan results, library entries,
+  progress and bookmarks are never uploaded. The only network traffic is the updater contacting the official release
   channel over HTTPS from an allowlisted host set; update requests contain no documents,
   library entries or identifiers. The gate (`scripts/verify-offline.ps1`) enforces the
   network boundary in source, dependencies, manifests and the built APK.
@@ -152,9 +155,9 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.1.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.1.0" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.1.1-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.1.1" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.1.0/InkDark-1.1.0.apk">
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.1.1/InkDark-1.1.1.apk">
     <img src="https://img.shields.io/badge/Direct_APK-1F6FEB?style=for-the-badge&logo=android&logoColor=white" alt="Direct APK download" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases">
@@ -162,7 +165,7 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
   </a>
 </p>
 
-Signed release APKs (`InkDark-1.1.0.apk`) are attached to GitHub Releases. The latest release
+Signed release APKs (`InkDark-1.1.1.apk`) are attached to GitHub Releases. The latest release
 also ships inside the app: **Automation → Software updates** can check, download and verify it
 for you. The debug APK is available from the latest **Android CI** workflow run (artifact
 `inkdark-debug-apk`), or build it yourself:
@@ -178,11 +181,11 @@ $env:ANDROID_HOME = "C:\path\to\android-sdk"
 On macOS/Linux use `./gradlew :app:assembleDebug`. The debug build installs alongside a
 release build as `app.inkdark.reader.debug` ("InkDark debug").
 
-**🔐 Release 1.1.0 checksum**
+**🔐 Release 1.1.1 checksum**
 
 ```text
-SHA-256 (InkDark-1.1.0.apk):
-6fde5f3f64f23242233b00414e780332858d0f6fcc75e9715e8bb916837064ef
+SHA-256 (InkDark-1.1.1.apk):
+10c347e2d8e75debb9b4714f21ae3da43ebe1dd1d1a17e9fac26be7859d8c5ea
 ```
 
 ### 🧰 Requirements
@@ -195,13 +198,13 @@ SHA-256 (InkDark-1.1.0.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 62 unit tests: parsers, profiles, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 65 unit tests: parsers, profiles, decoding, binary magic, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
-`scripts/verify-offline.ps1` keeps its v1.0 filename for continuity but enforces the v1.1
-boundary: reading stays offline, and network access is limited to verified signed updates. It
-fails the build if:
+`scripts/verify-offline.ps1` keeps its v1.0 filename for continuity but enforces the same
+boundary: reading and scanning stay on-device, and network access is limited to verified signed
+updates. It fails the build if:
 
 1. source code outside `update/UpdateClient.kt` references `java.net`, sockets, HTTP clients,
    network/analytics SDKs or enables WebView JavaScript / bridges / loadUrl to anything but
@@ -211,13 +214,14 @@ fails the build if:
 3. the update checksum, package/version and signing-certificate verification or the system
    installer hand-off are missing;
 4. a dependency declaration pulls in a network, analytics or ad library;
-5. the source manifest declares anything other than `INTERNET` and `REQUEST_INSTALL_PACKAGES`,
-   or enables backup / cleartext traffic;
-6. a merged manifest contains anything other than `INTERNET`, `REQUEST_INSTALL_PACKAGES`, the
-   two normal biometric permissions (`USE_BIOMETRIC`, `USE_FINGERPRINT`) and androidx.core's
-   self-defined signature permission;
-7. a built APK requests any other permission or lacks the two update permissions
-   (`aapt2 dump permissions`).
+5. the source manifest declares anything other than `INTERNET`, `REQUEST_INSTALL_PACKAGES`,
+   `READ_EXTERNAL_STORAGE` (with `maxSdkVersion="29"`) and `MANAGE_EXTERNAL_STORAGE`, omits
+   `requestLegacyExternalStorage="true"`, or enables backup / cleartext traffic;
+6. a merged manifest contains anything other than those four permissions, the two normal
+   biometric permissions (`USE_BIOMETRIC`, `USE_FINGERPRINT`) and androidx.core's
+   self-defined signature permission, or loses the `READ_EXTERNAL_STORAGE` API-29 cap;
+7. a built APK requests any other permission or lacks the required update and read-only storage
+   permissions (`aapt2 dump permissions`).
 
 ### 🔏 Release builds
 
@@ -247,9 +251,10 @@ requests and manual dispatch.
 
 ## 📖 Using InkDark
 
-1. **First launch** shows a short brand intro. Tap **Open a file** to pick a text document via
-   the system picker (no storage permission needed), or share text/files into InkDark from
-   another app.
+1. **First launch** shows a short brand intro. Tap **Open a file** to choose how to reach your
+   documents: allow optional read-only storage access to scan supported text files on-device,
+   pick a folder through the system folder picker (persisted read-only, no extra permission), or
+   use the system file picker. You can also share text/files into InkDark from another app.
 2. **Home** lists recents with a format badge, reading progress, search, category filters,
    favorites and sort. The toolbar toggles library search, **incognito**, **Security & privacy**
    and **Settings**.
@@ -271,7 +276,7 @@ InkDark/
 ├─ app/src/main/java/app/inkdark/reader/
 │  ├─ MainActivity.kt            FragmentActivity host, splash, edge-to-edge, incoming intents
 │  ├─ InkDarkApp.kt              Application graph (SharedPreferences-backed stores + updater)
-│  ├─ core/                      Formats, TextDecode, Prefs, Util, DocumentLoader
+│  ├─ core/                      Formats, TextDecode, BinarySignatures, StorageAccess, Prefs, Util, DocumentLoader
 │  ├─ data/                      LibraryStore (recents/progress/bookmarks/settings) + BackupCodec
 │  ├─ security/                  AppLockStore (PBKDF2 PIN), LockManager, Privacy (FLAG_SECURE, clipboard, biometric)
 │  ├─ automation/                AutoProfiles (per-format baselines, auto-night)
@@ -296,9 +301,10 @@ InkDark/
 │     ├─ settings/               Settings
 │     ├─ security/               Security & privacy + audit + PIN dialogs
 │     ├─ automation/             Automation + backup/restore + update card
+│     ├─ storage/                Open a file hub: read-only storage scan, folder + system pickers
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, lock gate, snackbars)
-├─ app/src/test/                 62 JVM unit tests
+├─ app/src/test/                 65 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)
@@ -313,25 +319,44 @@ plus a serialized reader target, and the lock screen is composed on top of every
 
 ## 🔑 Permissions
 
-InkDark's **own** manifest declares only the two permissions needed for signed updates. The
-complete set in the merged manifest and final APK is:
+InkDark's **own** manifest declares only the permissions needed for signed updates and optional
+read-only local scanning. The complete set in the merged manifest and final APK is:
 
 | Permission | Why | Type |
 | --- | --- | --- |
-| `android.permission.INTERNET` | Check the official release channel and download a newer signed package over HTTPS. Never used for reading, telemetry or anything else | Normal, granted at install |
+| `android.permission.INTERNET` | Check the official release channel and download a newer signed package over HTTPS. Never used for reading or scanning, telemetry or anything else | Normal, granted at install |
 | `android.permission.REQUEST_INSTALL_PACKAGES` | Hand a verified update package to Android's system installer; the user must also allow installs from InkDark in system settings | Special app access, off until the user allows it |
+| `android.permission.READ_EXTERNAL_STORAGE` (`maxSdkVersion="29"`) | Optional read-only scan of supported text files on Android 8–10. Requested at runtime only when you tap **Allow storage access**; never used to write | Runtime on Android 8–10 only |
+| `android.permission.MANAGE_EXTERNAL_STORAGE` | Optional read-only scan of supported text files on Android 11+. Requested through the system "All files access" screen only when you tap **Allow All files access**; InkDark lists supported text formats only and never writes | Special app access, off until the user allows it |
 | `android.permission.USE_BIOMETRIC` | Fingerprint/face unlock via AndroidX BiometricPrompt | Normal, granted at install |
 | `android.permission.USE_FINGERPRINT` | Legacy alias used by the same library on older Android versions | Normal, granted at install |
 | `app.inkdark.reader(.debug).DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Signature-level self permission generated by `androidx.core` for safe runtime receivers | Signature |
 
-There is **no storage, location, camera, microphone, contacts, notifications or overlay
-permission**. File access happens only through the system picker or URIs handed over by other
-apps. Network access is confined by code and the gate to the updater's allowlisted HTTPS
-release hosts.
+Both storage permissions are optional: you can decline them and still open files through
+**Choose folder** (Storage Access Framework, persisted read-only) or **System picker**, or by
+sharing/opening a document from another app. The local scan skips hidden folders, app data and
+media libraries, reads files only when you tap them, and never modifies or uploads anything.
+There is **no write-storage, media-library, location, camera, microphone, contacts,
+notifications or overlay permission**. Network access is confined by code and the gate to the
+updater's allowlisted HTTPS release hosts.
 
 ---
 
 ## 🕰️ Changelog
+
+### 1.1.1
+- New **Open a file** hub with optional read-only storage access: runtime
+  `READ_EXTERNAL_STORAGE` on Android 8–10 (`maxSdkVersion 29`) and "All files access"
+  (`MANAGE_EXTERNAL_STORAGE`) on Android 11+, requested only from the in-app button.
+- On-device storage scan for supported text formats with search, plus **Choose folder**
+  (Storage Access Framework, persisted read-only) and **System picker** fallback.
+- Reliable opening of scanned `file://` files and opaque `content://` documents: display-name
+  fallback via `DocumentsContract`, generic `application/octet-stream` hand-off, magic-byte
+  refusal of PDF/EPUB/MOBI/Office/image/archive data, and specific permission/missing-file
+  error messages.
+- Privacy gate now enforces the four-permission allowlist, the API-29 storage cap and
+  `requestLegacyExternalStorage`; docs and in-app copy updated truthfully. 3 new decoding/
+  binary-signature tests (65 total).
 
 ### 1.1.0
 - Auto-update center with throttled automatic checks (24 h, on by default, can be disabled),

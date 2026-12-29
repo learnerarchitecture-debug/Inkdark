@@ -27,6 +27,13 @@ object TextDecode {
     fun decode(bytes: ByteArray, override: String = "Auto", truncatedBytes: Boolean = false): Result {
         val auto = override == "Auto" || override.isBlank()
 
+        // Unambiguous binary formats (PDF, ZIP/EPUB/Office, images, archives, media) are
+        // refused by magic bytes even when a provider supplied no extension or a generic MIME.
+        // This check is not bypassed by an explicit encoding override.
+        if (BinarySignatures.isKnownBinary(bytes)) {
+            return Result("", "binary", truncatedBytes, binary = true)
+        }
+
         // BOM
         if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
             if (!auto && override != "UTF-8") {

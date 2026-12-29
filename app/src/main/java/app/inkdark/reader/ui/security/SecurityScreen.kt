@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockClock
 import androidx.compose.material.icons.rounded.LockPerson
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -80,6 +81,7 @@ import app.inkdark.reader.ui.components.ScreenHeader
 import app.inkdark.reader.ui.components.SectionLabel
 import app.inkdark.reader.ui.components.StatusPill
 import app.inkdark.reader.ui.components.SwitchRow
+import app.inkdark.reader.ui.storage.rememberRawStorageGranted
 import app.inkdark.reader.ui.theme.InkColors
 import java.util.Locale
 
@@ -104,6 +106,7 @@ fun SecurityScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val rawStorageGranted by rememberRawStorageGranted()
     var flow by remember { mutableStateOf<PinFlow?>(null) }
     var step by remember { mutableIntStateOf(0) }
     var draft by remember { mutableStateOf("") }
@@ -464,7 +467,7 @@ fun SecurityScreen(
                     AuditRow(
                         icon = Icons.Rounded.SystemUpdate,
                         title = "Update-only network access",
-                        detail = "Reading, decoding and library data never leave this device. INTERNET is used only to check the official release channel and download a newer package over HTTPS from an allowlisted host set; every redirect is re-validated and sizes are capped. REQUEST_INSTALL_PACKAGES exists only to hand a verified package to Android's installer. No storage, location, camera, contacts or analytics access is requested.",
+                        detail = "Reading, decoding and library data never leave this device. INTERNET is used only to check the official release channel and download a newer package over HTTPS from an allowlisted host set; every redirect is re-validated and sizes are capped. REQUEST_INSTALL_PACKAGES exists only to hand a verified package to Android's installer. Optional read-only storage access is used only for local scanning of supported text files; no write, location, camera, contacts or analytics access is requested.",
                         ok = true,
                         status = "LIMITED",
                     )
@@ -541,9 +544,21 @@ fun SecurityScreen(
                         status = if (settings.clipboardClearSeconds > 0) "${settings.clipboardClearSeconds}s" else "OFF",
                     )
                     AuditRow(
+                        icon = Icons.Rounded.Storage,
+                        title = "Read-only storage access",
+                        detail = if (rawStorageGranted) {
+                            "Granted — used only to scan supported text files on this device. Files open read-only and are never modified or uploaded."
+                        } else {
+                            "Not granted — Choose folder and System picker still work. Granting lets InkDark scan supported text files on-device."
+                        },
+                        ok = rawStorageGranted,
+                        status = if (rawStorageGranted) "GRANTED" else "OFF",
+                        neutralWhenOff = true,
+                    )
+                    AuditRow(
                         icon = Icons.Rounded.Lock,
                         title = "Local-only storage",
-                        detail = "Library, settings and backups live in app-private storage or files you choose through the system picker.",
+                        detail = "Library, settings and backups live in app-private storage or files you choose through the system picker. Original documents are never modified or copied into the app.",
                         ok = true,
                         status = "LOCAL",
                     )

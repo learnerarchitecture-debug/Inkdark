@@ -115,7 +115,7 @@ fun AboutScreen(
                         icon = Icons.Rounded.SystemUpdate,
                         accent = InkColors.Teal,
                         title = "Network only for signed updates",
-                        detail = "Reading, decoding and your library never touch the network. InkDark requests INTERNET for one job only: checking the official release channel for a newer version and downloading it over HTTPS. REQUEST_INSTALL_PACKAGES is used solely to hand a verified package to Android's system installer. Before installation, the SHA-256 checksum, package name, version and signing certificate must all match. No storage, location, camera or contacts access is requested; Android's normal USE_BIOMETRIC and USE_FINGERPRINT permissions exist only for biometric unlock.",
+                        detail = "Reading, decoding and your library never touch the network. InkDark requests INTERNET for one job only: checking the official release channel for a newer version and downloading it over HTTPS. REQUEST_INSTALL_PACKAGES is used solely to hand a verified package to Android's system installer. Before installation, the SHA-256 checksum, package name, version and signing certificate must all match. Storage access is optional and read-only: READ_EXTERNAL_STORAGE on Android 8–10 or \"All files access\" on Android 11+ lets InkDark scan supported text files on-device; declining it leaves the folder and system pickers working. No write, location, camera, microphone, contacts or analytics access is requested; USE_BIOMETRIC and USE_FINGERPRINT exist only for biometric unlock.",
                     )
                     SpecRow(
                         icon = Icons.Rounded.CloudOff,
@@ -127,7 +127,7 @@ fun AboutScreen(
                         icon = Icons.Rounded.Storage,
                         accent = InkColors.Ember,
                         title = "Files stay where they are",
-                        detail = "Documents are opened through the Storage Access Framework with read-only access. InkDark reads a file when you open it and never uploads, copies or edits your originals.",
+                        detail = "Documents open read-only — through the system picker, a folder you grant through the Storage Access Framework, or a local read-only scan when you allow storage access. InkDark reads a file when you open it and never uploads, copies or edits your originals.",
                     )
                 }
 

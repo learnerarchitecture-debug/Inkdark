@@ -16,7 +16,7 @@ night reading. Nothing shouts, nothing blinks, nothing sells.
 | Tagline | *Read anything. Stay in the dark.* |
 | Package / app ID | `app.inkdark.reader` |
 | Debug app ID | `app.inkdark.reader.debug` (label "InkDark debug") |
-| Version 1.1.0 label | v1.1.0 · local-first · signed updates |
+| Version 1.1.1 label | v1.1.1 · local-first · signed updates |
 
 **Tagline usage:** set in sentence case after an em dash or on its own line under the wordmark.
 Never paraphrase it as "read everything" — InkDark deliberately reads *text* formats only.
@@ -165,13 +165,17 @@ limits.
 - **No exclamation marks, no emoji, no hype.** Errors say what happened and what to do next:
   "InkDark can't open report.pdf: only text formats are supported."
 - **Privacy claims must be exact.** Never claim "no INTERNET", "0 internet permissions" or
-  "100% offline" for the whole app. Say **"reading stays on-device; network access is only for
-  signed updates"** and spell out the permission model: `INTERNET` and
-  `REQUEST_INSTALL_PACKAGES` for the built-in signed updater, plus the two normal biometric
-  permissions (`USE_BIOMETRIC`, `USE_FINGERPRINT`) merged by AndroidX BiometricPrompt. Do not
-  claim "zero permissions". Update checks send no documents, library entries or identifiers and
-  never install anything without the user's confirmation. The About and Security screens spell
-  this out.
+  "100% offline" for the whole app. Say **"reading and scanning stay on-device; network access
+  is only for signed updates"** and spell out the permission model: `INTERNET` and
+  `REQUEST_INSTALL_PACKAGES` for the built-in signed updater, optional read-only
+  `READ_EXTERNAL_STORAGE` (Android 8–10, `maxSdkVersion 29`) and `MANAGE_EXTERNAL_STORAGE`
+  (Android 11+, "All files access") only for the local text-file scan, plus the two normal
+  biometric permissions (`USE_BIOMETRIC`, `USE_FINGERPRINT`) merged by AndroidX
+  BiometricPrompt. Never claim "zero permissions" or "no storage permission"; always say the
+  storage permission is optional, read-only and can be declined in favour of the folder and
+  system pickers. Update checks send no documents, library entries or identifiers and never
+  install anything without the user's confirmation. The About and Security screens spell this
+  out.
 - **Out-of-scope formats** (PDF, EPUB, MOBI, Office, images, archives) are refused politely and
   immediately, never previewed half-broken. Supported code & config highlighting covers
   **34 languages** — say 34, never "40+".

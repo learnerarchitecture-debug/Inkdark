@@ -258,7 +258,7 @@ fun ReaderScreen(
             onFailure = { e ->
                 if (e is CancellationException) throw e
                 val message = when (e) {
-                    is SecurityException -> "InkDark no longer has permission to read this file. Re-open it from the library or pick it again."
+                    is SecurityException -> "InkDark can't read this file. Re-open it from Open a file, or allow storage access if it came from a scan."
                     is java.io.FileNotFoundException -> "The file could not be found. It may have been moved, renamed or deleted."
                     else -> e.message?.takeIf { it.isNotBlank() } ?: "Unknown error while reading the file."
                 }
