@@ -1,0 +1,955 @@
+package app.inkdark.reader.ui.home
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.inkdark.reader.BuildConfig
+import app.inkdark.reader.core.AppSettings
+import app.inkdark.reader.core.FormatGroup
+import app.inkdark.reader.core.HomeCategory
+import app.inkdark.reader.core.humanSize
+import app.inkdark.reader.core.relativeTime
+import app.inkdark.reader.data.DocEntry
+import app.inkdark.reader.engines.text.findRanges
+import app.inkdark.reader.ui.brand.BrandLockup
+import app.inkdark.reader.ui.brand.FormatBadge
+import app.inkdark.reader.ui.brand.InkAurora
+import app.inkdark.reader.ui.components.GradientButton
+import app.inkdark.reader.ui.components.HorizontalChipRow
+import app.inkdark.reader.ui.components.InkCard
+import app.inkdark.reader.ui.components.OutlineButton
+import app.inkdark.reader.ui.components.PillChip
+import app.inkdark.reader.ui.theme.InkColors
+import app.inkdark.reader.ui.theme.badgeColor
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+private fun entryCategory(e: DocEntry): HomeCategory = when (
+    runCatching { FormatGroup.valueOf(e.formatGroup) }.getOrNull()
+) {
+    FormatGroup.TEXT, FormatGroup.LOG -> HomeCategory.TEXT
+    FormatGroup.MARKDOWN -> HomeCategory.MARKDOWN
+    FormatGroup.HTML -> HomeCategory.WEB
+    FormatGroup.JSON, FormatGroup.XML, FormatGroup.CSV -> HomeCategory.DATA
+    FormatGroup.CODE -> HomeCategory.CODE
+    null -> HomeCategory.TEXT
+}
+
+private fun highlighted(text: String, query: String, base: Color, match: Color): AnnotatedString {
+    if (query.isBlank()) return buildAnnotatedString { append(text) }
+    val ranges = findRanges(text, query, ignoreCase = true)
+    if (ranges.isEmpty()) return buildAnnotatedString { append(text) }
+    return buildAnnotatedString {
+        var cursor = 0
+        for (r in ranges) {
+            if (r.first > cursor) append(text.substring(cursor, r.first))
+            withStyle(SpanStyle(color = match, fontWeight = FontWeight.Bold)) {
+                append(text.substring(r.first, r.last + 1))
+            }
+            cursor = r.last + 1
+        }
+        if (cursor < text.length) append(text.substring(cursor))
+    }
+}
+
+@Composable
+fun HomeScreen(
+    entries: List<DocEntry>,
+    settings: AppSettings,
+    onOpenUri: (Uri) -> Unit,
+    onBeforeOpenFile: () -> Unit,
+    onOpenEntry: (DocEntry) -> Unit,
+    onToggleIncognito: () -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onRemoveEntry: (String) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenSecurity: () -> Unit,
+    onOpenAutomation: () -> Unit,
+    onOpenAbout: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf(HomeCategory.ALL) }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    var sortMode by rememberSaveable { mutableStateOf("recent") }
+
+    val openDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) onOpenUri(uri)
+    }
+
+    fun launchPicker() {
+        onBeforeOpenFile()
+        runCatching { openDoc.launch(arrayOf("*/*")) }
+    }
+
+    val recent = remember(entries) { entries.maxByOrNull { it.lastOpenedAt } }
+    val trimmedQuery = query.trim()
+    val filtered = remember(entries, category, favoritesOnly, trimmedQuery, sortMode) {
+        val base = entries.filter { e ->
+            (category == HomeCategory.ALL || entryCategory(e) == category) &&
+                (!favoritesOnly || e.favorite) &&
+                (trimmedQuery.isEmpty() || e.name.contains(trimmedQuery, ignoreCase = true) ||
+                    e.formatLabel.contains(trimmedQuery, ignoreCase = true) ||
+                    e.formatBadge.contains(trimmedQuery, ignoreCase = true))
+        }
+        when (sortMode) {
+            "name" -> base.sortedBy { it.name.lowercase() }
+            "progress" -> base.sortedByDescending { it.progressPercent }
+            else -> base.sortedByDescending { it.lastOpenedAt }
+        }
+    }
+    val hasFilters = category != HomeCategory.ALL || favoritesOnly || trimmedQuery.isNotEmpty()
+
+    Box(modifier = modifier.fillMaxSize().background(InkColors.Void)) {
+        InkAurora(modifier = Modifier.fillMaxSize(), intensity = 0.95f)
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 132.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // ---------- Header ----------
+            item(key = "header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        BrandLockup(markSize = 32.dp, fontSize = 20.sp)
+                        Text(
+                            text = "Read anything. Stay in the dark.",
+                            color = InkColors.Muted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(start = 38.dp, top = 1.dp),
+                            maxLines = 1,
+                        )
+                    }
+                    HeaderIcon(
+                        icon = Icons.Rounded.Search,
+                        description = "Search library",
+                        active = searchOpen,
+                        activeColor = InkColors.InkBlue,
+                        onClick = {
+                            searchOpen = !searchOpen
+                            if (!searchOpen) query = ""
+                        },
+                    )
+                    HeaderIcon(
+                        icon = Icons.Rounded.VisibilityOff,
+                        description = "Incognito mode",
+                        active = settings.incognito,
+                        activeColor = InkColors.Teal,
+                        onClick = onToggleIncognito,
+                    )
+                    HeaderIcon(
+                        icon = Icons.Rounded.Security,
+                        description = "Security and privacy",
+                        active = false,
+                        activeColor = InkColors.InkBlue,
+                        onClick = onOpenSecurity,
+                    )
+                    HeaderIcon(
+                        icon = Icons.Rounded.Settings,
+                        description = "Settings",
+                        active = false,
+                        activeColor = InkColors.InkBlue,
+                        onClick = onOpenSettings,
+                    )
+                }
+            }
+
+            // ---------- Search field ----------
+            item(key = "search") {
+                AnimatedVisibility(
+                    visible = searchOpen,
+                    enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { -it / 2 },
+                    exit = fadeOut(tween(0)),
+                ) {
+                    LibrarySearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            // ---------- Incognito banner ----------
+            if (settings.incognito) {
+                item(key = "incognito-banner") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(InkColors.Teal.copy(alpha = 0.10f))
+                            .border(1.dp, InkColors.Teal.copy(alpha = 0.38f), RoundedCornerShape(16.dp))
+                            .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.VisibilityOff,
+                            contentDescription = null,
+                            tint = InkColors.Teal,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text("Incognito is on", color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Recents, progress, bookmarks and per-file settings aren't saved. Screenshots are blocked.",
+                                color = InkColors.Muted,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                            )
+                        }
+                        Text(
+                            text = "Turn off",
+                            color = InkColors.Teal,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onToggleIncognito)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            // ---------- Hero / Continue reading ----------
+            item(key = "hero") {
+                if (recent != null) {
+                    HeroContinueCard(
+                        entry = recent,
+                        onOpen = { onOpenEntry(recent) },
+                    )
+                } else {
+                    WelcomeCard(onOpenFile = { launchPicker() })
+                }
+            }
+
+            // ---------- Tools ----------
+            item(key = "tools") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ToolTile(
+                        icon = Icons.Rounded.Bolt,
+                        title = "Automation",
+                        subtitle = "Rules · backup · updates",
+                        accent = InkColors.Ember,
+                        onClick = onOpenAutomation,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ToolTile(
+                        icon = Icons.Rounded.Info,
+                        title = "About",
+                        subtitle = "v${BuildConfig.VERSION_NAME} · signed updates",
+                        accent = InkColors.Teal,
+                        onClick = onOpenAbout,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            if (entries.isEmpty()) {
+                // ---------- First-run showcase ----------
+                item(key = "showcase") {
+                    FormatShowcaseCard()
+                }
+                item(key = "showcase-note") {
+                    Text(
+                        text = "PDF, EPUB, Word, images and archives are intentionally left out. InkDark is a text-first reader.",
+                        color = InkColors.Faint,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(horizontal = 6.dp),
+                    )
+                }
+            } else {
+                // ---------- Library header ----------
+                item(key = "library-header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, start = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Library", color = InkColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (hasFilters) "${filtered.size} of ${entries.size}" else "${entries.size} ${if (entries.size == 1) "file" else "files"}",
+                            color = InkColors.Faint,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        val sortLabel = when (sortMode) {
+                            "name" -> "A–Z"
+                            "progress" -> "Progress"
+                            else -> "Recent"
+                        }
+                        PillChip(
+                            label = sortLabel,
+                            selected = false,
+                            onClick = {
+                                sortMode = when (sortMode) {
+                                    "recent" -> "name"
+                                    "name" -> "progress"
+                                    else -> "recent"
+                                }
+                            },
+                            leadingIcon = Icons.AutoMirrored.Rounded.Sort,
+                        )
+                    }
+                }
+
+                // ---------- Filter chips ----------
+                item(key = "filters") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HorizontalChipRow {
+                            for (cat in HomeCategory.entries) {
+                                PillChip(
+                                    label = cat.label,
+                                    selected = category == cat,
+                                    onClick = { category = if (category == cat && cat != HomeCategory.ALL) HomeCategory.ALL else cat },
+                                )
+                            }
+                        }
+                        HorizontalChipRow {
+                            PillChip(
+                                label = "Starred",
+                                selected = favoritesOnly,
+                                onClick = { favoritesOnly = !favoritesOnly },
+                                accent = InkColors.Ember,
+                                leadingIcon = Icons.Rounded.Star,
+                            )
+                            if (hasFilters) {
+                                PillChip(
+                                    label = "Clear filters",
+                                    selected = false,
+                                    onClick = {
+                                        category = HomeCategory.ALL
+                                        favoritesOnly = false
+                                        query = ""
+                                    },
+                                    leadingIcon = Icons.Rounded.Close,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // ---------- Library items ----------
+                if (filtered.isEmpty()) {
+                    item(key = "no-matches") {
+                        InkCard(modifier = Modifier.fillMaxWidth()) {
+                            Text("No files match those filters", color = InkColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Try another category, clear the search, or open a new file.",
+                                color = InkColors.Muted,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                            )
+                            OutlineButton(
+                                text = "Clear filters",
+                                onClick = {
+                                    category = HomeCategory.ALL
+                                    favoritesOnly = false
+                                    query = ""
+                                },
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
+                } else {
+                    itemsIndexed(filtered, key = { _, e -> e.uri }) { index, entry ->
+                        StaggeredItem(index = index) {
+                            LibraryItemCard(
+                                entry = entry,
+                                highlight = trimmedQuery,
+                                onOpen = { onOpenEntry(entry) },
+                                onToggleFavorite = { onToggleFavorite(entry.uri) },
+                                onRemove = { onRemoveEntry(entry.uri) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------- Bottom fade + Open file pill ----------
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(116.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, InkColors.Void.copy(alpha = 0.86f), InkColors.Void),
+                    ),
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            GradientButton(
+                text = "Open file",
+                icon = Icons.Rounded.FolderOpen,
+                onClick = { launchPicker() },
+                modifier = Modifier.shadow(
+                    elevation = 18.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    ambientColor = InkColors.InkBlue.copy(alpha = 0.5f),
+                    spotColor = InkColors.InkBlue.copy(alpha = 0.6f),
+                ),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "TXT · MD · HTML · JSON · XML · CSV · CODE",
+                color = InkColors.Faint,
+                fontSize = 9.sp,
+                letterSpacing = 1.1.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeaderIcon(
+    icon: ImageVector,
+    description: String,
+    active: Boolean,
+    activeColor: Color,
+    onClick: () -> Unit,
+) {
+    val shape = CircleShape
+    Box(
+        modifier = Modifier
+            .padding(start = 2.dp)
+            .size(38.dp)
+            .clip(shape)
+            .background(if (active) activeColor.copy(alpha = 0.16f) else Color.Transparent)
+            .border(1.dp, if (active) activeColor.copy(alpha = 0.5f) else Color.Transparent, shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = if (active) activeColor else InkColors.Muted,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun LibrarySearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(InkColors.Card)
+            .border(1.dp, InkColors.InkBlue.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+            .padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Search,
+            contentDescription = null,
+            tint = InkColors.Muted,
+            modifier = Modifier.size(18.dp),
+        )
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = TextStyle(color = InkColors.Text, fontSize = 15.sp),
+            cursorBrush = SolidColor(InkColors.InkBlue),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp, vertical = 13.dp),
+            decorationBox = { inner ->
+                Box {
+                    if (query.isEmpty()) {
+                        Text("Search by name or format", color = InkColors.Faint, fontSize = 15.sp)
+                    }
+                    inner()
+                }
+            },
+        )
+        if (query.isNotEmpty()) {
+            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Clear search",
+                    tint = InkColors.Muted,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroContinueCard(
+    entry: DocEntry,
+    onOpen: () -> Unit,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    val accent = badgeColor(entry.formatGroup, entry.formatBadge)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF18254C), InkColors.Card, Color(0xFF0F2A2B)),
+                ),
+            )
+            .border(1.dp, InkColors.Stroke, shape)
+            .clickable(onClick = onOpen)
+            .padding(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoStories,
+                        contentDescription = null,
+                        tint = InkColors.InkBlueSoft,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "CONTINUE READING",
+                        color = InkColors.InkBlueSoft,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.4.sp,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = entry.name,
+                    color = InkColors.Text,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 24.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FormatBadge(entry.formatBadge, accent)
+                    Text(
+                        text = "${entry.formatLabel} · ${relativeTime(entry.lastOpenedAt)}",
+                        color = InkColors.Muted,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(InkColors.InkBlue, InkColors.Teal))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = "Resume reading",
+                    tint = Color(0xFF06101C),
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        ProgressTrack(progress = entry.progressPercent, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(9.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (entry.progressPercent > 0.005f) {
+                    "${(entry.progressPercent * 100).roundToInt()}% read · tap to resume"
+                } else {
+                    "Not started yet · tap to read"
+                },
+                color = InkColors.Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (entry.progressPercent > 0.005f) "Resume" else "Read",
+                color = InkColors.InkBlueSoft,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WelcomeCard(onOpenFile: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF18254C), InkColors.Card, Color(0xFF0F2A2B)),
+                ),
+            )
+            .border(1.dp, InkColors.Stroke, shape)
+            .padding(18.dp),
+    ) {
+        Text(
+            text = "YOUR PRIVATE READING ROOM",
+            color = InkColors.InkBlueSoft,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.4.sp,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Every text file, read your way.",
+            color = InkColors.Text,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 27.sp,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Open a TXT, MD, HTML, JSON, XML, CSV or code file. InkDark renders it on-device — no accounts, no uploads, no telemetry.",
+            color = InkColors.Muted,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+        )
+        Spacer(Modifier.height(14.dp))
+        GradientButton(
+            text = "Open a file",
+            icon = Icons.Rounded.FolderOpen,
+            onClick = onOpenFile,
+        )
+    }
+}
+
+@Composable
+private fun ProgressTrack(progress: Float, modifier: Modifier = Modifier) {
+    val p = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .height(6.dp)
+            .clip(CircleShape)
+            .background(InkColors.Stroke),
+    ) {
+        if (p > 0.004f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(p.coerceAtLeast(0.03f))
+                    .clip(CircleShape)
+                    .background(Brush.horizontalGradient(listOf(InkColors.InkBlue, InkColors.Teal))),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToolTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    InkCard(
+        modifier = modifier,
+        onClick = onClick,
+        contentPadding = PaddingValues(13.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(9.dp))
+            Column {
+                Text(title, color = InkColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(
+                    subtitle,
+                    color = InkColors.Muted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormatShowcaseCard() {
+    InkCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("What InkDark reads", color = InkColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        ShowcaseRow(
+            badges = listOf("TXT", "LOG"),
+            color = InkColors.InkBlueSoft,
+            title = "Text & logs",
+            detail = "TXT, LOG, INI, CFG, ENV, properties. Log lines are tinted by level.",
+        )
+        ShowcaseRow(
+            badges = listOf("MD"),
+            color = InkColors.Teal,
+            title = "Markdown",
+            detail = "Rendered headings, lists, tables, quotes and code — or raw source.",
+        )
+        ShowcaseRow(
+            badges = listOf("<>"),
+            color = InkColors.EmberDeep,
+            title = "HTML",
+            detail = "On-device reader mode, dark-styled original view, or highlighted source.",
+        )
+        ShowcaseRow(
+            badges = listOf("{ }", "</>", "CSV"),
+            color = InkColors.InkBlue,
+            title = "Data",
+            detail = "JSON/JSONC/JSONL trees, XML trees with error positions, CSV/TSV tables.",
+        )
+        ShowcaseRow(
+            badges = listOf("KT", "PY", "SH"),
+            color = InkColors.Ember,
+            title = "Code",
+            detail = "34 languages and configs, line numbers, syntax colours, copyable blocks.",
+        )
+    }
+}
+
+@Composable
+private fun ShowcaseRow(
+    badges: List<String>,
+    color: Color,
+    title: String,
+    detail: String,
+) {
+    Row(verticalAlignment = Alignment.Top) {
+        Row(
+            modifier = Modifier.width(88.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            badges.forEach { b -> FormatBadge(b, color) }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = InkColors.Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 1.dp))
+        }
+    }
+}
+
+@Composable
+private fun StaggeredItem(index: Int, content: @Composable () -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay((index.coerceAtMost(8)) * 38L)
+        visible = true
+    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(240)) + slideInVertically(tween(300)) { it / 4 },
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun LibraryItemCard(
+    entry: DocEntry,
+    highlight: String,
+    onOpen: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val accent = badgeColor(entry.formatGroup, entry.formatBadge)
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(InkColors.Card.copy(alpha = 0.94f))
+            .border(1.dp, InkColors.Stroke, shape)
+            .clickable(onClick = onOpen)
+            .padding(start = 12.dp, end = 4.dp, top = 11.dp, bottom = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(accent.copy(alpha = 0.13f))
+                .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = entry.formatBadge,
+                color = accent,
+                fontSize = if (entry.formatBadge.length >= 3) 11.sp else 12.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(
+                text = highlighted(entry.name, highlight, InkColors.Text, InkColors.InkBlueSoft),
+                color = InkColors.Text,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = buildString {
+                    append(entry.formatLabel)
+                    val size = humanSize(entry.sizeBytes)
+                    if (size.isNotEmpty()) append(" · $size")
+                    if (entry.bookmarks.isNotEmpty()) append(" · ${entry.bookmarks.size} ${if (entry.bookmarks.size == 1) "mark" else "marks"}")
+                    append(" · ${relativeTime(entry.lastOpenedAt)}")
+                },
+                color = InkColors.Muted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (entry.progressPercent > 0.005f) {
+                Spacer(Modifier.height(7.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ProgressTrack(progress = entry.progressPercent, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = "${(entry.progressPercent * 100).roundToInt()}%",
+                        color = InkColors.Muted,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleFavorite),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (entry.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    contentDescription = if (entry.favorite) "Unstar" else "Star",
+                    tint = if (entry.favorite) InkColors.Ember else InkColors.Faint,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onRemove),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Remove from library",
+                    tint = InkColors.Faint,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
+    }
+}

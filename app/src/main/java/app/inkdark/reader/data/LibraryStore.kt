@@ -1,0 +1,246 @@
+package app.inkdark.reader.data
+
+import android.content.Context
+import app.inkdark.reader.core.AppSettings
+import app.inkdark.reader.core.Prefs
+import app.inkdark.reader.core.ReaderPrefs
+import app.inkdark.reader.core.appSettingsFromJson
+import app.inkdark.reader.core.appSettingsToJson
+import app.inkdark.reader.core.readerPrefsFromJson
+import app.inkdark.reader.core.readerPrefsToJson
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+data class Bookmark(
+    val id: String,
+    val label: String,
+    val percent: Float,
+    val anchor: Int,
+    val createdAt: Long,
+)
+
+data class DocEntry(
+    val uri: String,
+    val name: String,
+    val sizeBytes: Long,
+    val formatGroup: String,
+    val formatLabel: String,
+    val formatBadge: String,
+    val addedAt: Long,
+    val lastOpenedAt: Long,
+    val openCount: Int = 1,
+    val progressPercent: Float = 0f,
+    val anchor: Int = 0,
+    val favorite: Boolean = false,
+    val settings: ReaderPrefs? = null,
+    val bookmarks: List<Bookmark> = emptyList(),
+)
+
+fun bookmarkToJson(b: Bookmark): JSONObject = JSONObject().apply {
+    put("id", b.id); put("label", b.label); put("percent", b.percent.toDouble())
+    put("anchor", b.anchor); put("createdAt", b.createdAt)
+}
+
+fun bookmarkFromJson(o: JSONObject): Bookmark = Bookmark(
+    id = o.optString("id", UUID.randomUUID().toString()),
+    label = o.optString("label", "Bookmark"),
+    percent = o.optDouble("percent", 0.0).toFloat(),
+    anchor = o.optInt("anchor", 0),
+    createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+)
+
+fun entryToJson(e: DocEntry): JSONObject = JSONObject().apply {
+    put("uri", e.uri); put("name", e.name); put("sizeBytes", e.sizeBytes)
+    put("formatGroup", e.formatGroup); put("formatLabel", e.formatLabel); put("formatBadge", e.formatBadge)
+    put("addedAt", e.addedAt); put("lastOpenedAt", e.lastOpenedAt); put("openCount", e.openCount)
+    put("progressPercent", e.progressPercent.toDouble()); put("anchor", e.anchor); put("favorite", e.favorite)
+    if (e.settings != null) put("settings", readerPrefsToJson(e.settings))
+    put("bookmarks", JSONArray().apply { e.bookmarks.forEach { put(bookmarkToJson(it)) } })
+}
+
+fun entryFromJson(o: JSONObject): DocEntry = DocEntry(
+    uri = o.optString("uri"),
+    name = o.optString("name", "Untitled"),
+    sizeBytes = o.optLong("sizeBytes", -1L),
+    formatGroup = o.optString("formatGroup", "TEXT"),
+    formatLabel = o.optString("formatLabel", "Text"),
+    formatBadge = o.optString("formatBadge", "TXT"),
+    addedAt = o.optLong("addedAt", System.currentTimeMillis()),
+    lastOpenedAt = o.optLong("lastOpenedAt", System.currentTimeMillis()),
+    openCount = o.optInt("openCount", 1),
+    progressPercent = o.optDouble("progressPercent", 0.0).toFloat().coerceIn(0f, 1f),
+    anchor = o.optInt("anchor", 0),
+    favorite = o.optBoolean("favorite", false),
+    settings = o.optJSONObject("settings")?.let { readerPrefsFromJson(it) },
+    bookmarks = o.optJSONArray("bookmarks")?.let { arr ->
+        (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { bookmarkFromJson(it) } }
+    } ?: emptyList(),
+)
+
+/**
+ * Library of opened documents: recents, favorites, progress, bookmarks and per-file
+ * reader settings. Persisted as one small JSON blob in app-private SharedPreferences.
+ * Local only — reading and library data never touch the network.
+ */
+class LibraryStore(context: Context) {
+
+    private val sp = context.applicationContext.getSharedPreferences("inkdark_library", Context.MODE_PRIVATE)
+    private val _entries = MutableStateFlow(load())
+    val entries: StateFlow<List<DocEntry>> = _entries
+
+    private fun load(): List<DocEntry> = runCatching {
+        val raw = sp.getString(KEY, null) ?: return@runCatching emptyList()
+        val arr = JSONArray(raw)
+        (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { entryFromJson(it) } }
+            .filter { it.uri.isNotBlank() }
+    }.getOrDefault(emptyList())
+
+    private fun persist() {
+        val arr = JSONArray()
+        _entries.value.forEach { arr.put(entryToJson(it)) }
+        sp.edit().putString(KEY, arr.toString()).apply()
+    }
+
+    private fun mutate(transform: (List<DocEntry>) -> List<DocEntry>) {
+        _entries.value = transform(_entries.value)
+        persist()
+    }
+
+    fun get(uri: String): DocEntry? = _entries.value.firstOrNull { it.uri == uri }
+
+    /**
+     * Records an open in the library. When [incognito] is true the document is NOT stored:
+     * an ephemeral entry is returned so the reader can work normally without leaving a trace.
+     */
+    fun recordOpen(
+        uri: String,
+        name: String,
+        sizeBytes: Long,
+        formatGroup: String,
+        formatLabel: String,
+        formatBadge: String,
+        incognito: Boolean,
+    ): DocEntry {
+        val now = System.currentTimeMillis()
+        val ephemeral = DocEntry(
+            uri = uri, name = name, sizeBytes = sizeBytes,
+            formatGroup = formatGroup, formatLabel = formatLabel, formatBadge = formatBadge,
+            addedAt = now, lastOpenedAt = now, openCount = 1,
+        )
+        if (incognito) return ephemeral
+        val existing = get(uri)
+        val updated = (existing ?: ephemeral).copy(
+            name = name,
+            sizeBytes = sizeBytes,
+            formatGroup = formatGroup,
+            formatLabel = formatLabel,
+            formatBadge = formatBadge,
+            lastOpenedAt = now,
+            openCount = (existing?.openCount ?: 0) + 1,
+        )
+        mutate { list ->
+            (list.filter { it.uri != uri } + updated).sortedByDescending { it.lastOpenedAt }.take(MAX_ENTRIES)
+        }
+        return updated
+    }
+
+    fun updateProgress(uri: String, percent: Float, anchor: Int, incognito: Boolean) {
+        if (incognito) return
+        val p = percent.coerceIn(0f, 1f)
+        mutate { list ->
+            list.map {
+                if (it.uri == uri) it.copy(progressPercent = p, anchor = anchor.coerceAtLeast(0)) else it
+            }
+        }
+    }
+
+    fun updateSettings(uri: String, settings: ReaderPrefs, incognito: Boolean) {
+        if (incognito) return
+        mutate { list -> list.map { if (it.uri == uri) it.copy(settings = settings) else it } }
+    }
+
+    /** Drops the per-file override so the file falls back to the format baseline again. */
+    fun clearSettings(uri: String) {
+        mutate { list -> list.map { if (it.uri == uri) it.copy(settings = null) else it } }
+    }
+
+    fun toggleFavorite(uri: String) {
+        mutate { list -> list.map { if (it.uri == uri) it.copy(favorite = !it.favorite) else it } }
+    }
+
+    fun setFavorite(uri: String, favorite: Boolean) {
+        mutate { list -> list.map { if (it.uri == uri) it.copy(favorite = favorite) else it } }
+    }
+
+    fun addBookmark(uri: String, label: String, percent: Float, anchor: Int) {
+        val bm = Bookmark(UUID.randomUUID().toString(), label, percent.coerceIn(0f, 1f), anchor.coerceAtLeast(0), System.currentTimeMillis())
+        mutate { list -> list.map { if (it.uri == uri) it.copy(bookmarks = it.bookmarks + bm) else it } }
+    }
+
+    fun removeBookmark(uri: String, id: String) {
+        mutate { list -> list.map { if (it.uri == uri) it.copy(bookmarks = it.bookmarks.filterNot { b -> b.id == id }) else it } }
+    }
+
+    fun remove(uri: String) {
+        mutate { list -> list.filterNot { it.uri == uri } }
+    }
+
+    fun clearRecents() {
+        mutate { emptyList() }
+    }
+
+    fun mergeEntries(imported: List<DocEntry>) {
+        mutate { current ->
+            val map = LinkedHashMap<String, DocEntry>()
+            current.forEach { map[it.uri] = it }
+            for (inc in imported) {
+                if (inc.uri.isBlank()) continue
+                val existing = map[inc.uri]
+                map[inc.uri] = if (existing == null) inc else existing.copy(
+                    name = inc.name.ifBlank { existing.name },
+                    sizeBytes = if (inc.sizeBytes >= 0) inc.sizeBytes else existing.sizeBytes,
+                    lastOpenedAt = maxOf(existing.lastOpenedAt, inc.lastOpenedAt),
+                    openCount = maxOf(existing.openCount, inc.openCount),
+                    progressPercent = maxOf(existing.progressPercent, inc.progressPercent),
+                    anchor = if (inc.progressPercent > existing.progressPercent) inc.anchor else existing.anchor,
+                    favorite = existing.favorite || inc.favorite,
+                    settings = inc.settings ?: existing.settings,
+                    bookmarks = (existing.bookmarks + inc.bookmarks).distinctBy { it.id },
+                )
+            }
+            map.values.sortedByDescending { it.lastOpenedAt }.take(MAX_ENTRIES)
+        }
+    }
+
+    companion object {
+        private const val KEY = "entries_v1"
+        private const val MAX_ENTRIES = 300
+    }
+}
+
+/** Offline, user-controlled backup of library metadata and reading settings (never the PIN). */
+object BackupCodec {
+
+    fun export(settings: AppSettings, entries: List<DocEntry>): String = JSONObject().apply {
+        put("app", "InkDark")
+        put("version", 1)
+        put("exportedAt", System.currentTimeMillis())
+        put("settings", appSettingsToJson(settings.copy(incognito = false)))
+        put("entries", JSONArray().apply { entries.forEach { put(entryToJson(it)) } })
+    }.toString(2)
+
+    /** Returns a human summary. Throws [IllegalArgumentException] on malformed input. */
+    fun import(json: String, prefs: Prefs, library: LibraryStore): String {
+        val root = runCatching { JSONObject(json) }.getOrElse { throw IllegalArgumentException("Not a valid InkDark backup file") }
+        if (root.optString("app") != "InkDark") throw IllegalArgumentException("This file was not exported by InkDark")
+        val settingsObj = root.optJSONObject("settings")
+        if (settingsObj != null) prefs.replaceAll(appSettingsFromJson(settingsObj))
+        val arr = root.optJSONArray("entries") ?: JSONArray()
+        val entries = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { entryFromJson(it) } }
+        library.mergeEntries(entries)
+        return "Restored ${entries.size} ${if (entries.size == 1) "file" else "files"} and reading settings"
+    }
+}

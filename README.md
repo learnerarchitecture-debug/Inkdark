@@ -1,0 +1,301 @@
+# InkDark
+
+**Read anything. Stay in the dark.**
+
+InkDark is a local-first, read-only Android reader for text-based documents. It opens the
+formats phones actually receive as text — logs, configs, Markdown, HTML, JSON, XML, CSV and
+source code — and gives them a first-class dark reading surface. No accounts, no ads, no
+telemetry. Reading, decoding and your library never touch the network: the only network
+capability is the built-in updater for verified, signed releases.
+
+- **App ID:** `app.inkdark.reader`
+- **Version:** 1.1.0
+- **Platform:** Android 8.0+ (min SDK 26), target/compile SDK 35
+- **UI:** Kotlin 2.0.21 · Jetpack Compose · Material 3
+- **Tagline:** *Read anything. Stay in the dark.*
+
+---
+
+## What's new in 1.1.0
+
+- **Signed updates** — checks the official release channel at most once every 24 hours (or on
+  demand in Automation → Software updates), downloads over HTTPS from an allowlisted host set,
+  and verifies the SHA-256 checksum, package name, version and signing certificate before
+  handing the package to Android's system installer. Nothing is ever installed without your
+  confirmation.
+- **Keep screen on** — a per-file reader toggle plus a default in Settings so long reads do not
+  get interrupted by the display timeout.
+- **Clear clipboard now** — an instant clipboard wipe next to the auto-clear timer in Settings.
+- Privacy copy across the app now spells out the exact model: reading stays on-device, and
+  network access is used only for signed updates.
+
+---
+
+## What it does
+
+### Reading Mode Suite
+- Five page themes: **Void**, **AMOLED** (true black), **Sepia**, **Paper** and **Gray**.
+- **Night filter** (warm amber overlay) and **extra dim**, each 0–100 %, applied over the
+  document without dimming the controls.
+- Serif / Sans / Mono reading type with font size, line height, word wrap and line numbers.
+- **Focus ruler** that highlights the line you are reading.
+- **Keep screen on** per file (optional default) so the display stays awake while reading.
+- **Per-file settings memory**: every document keeps its own theme, typography and view mode;
+  reset to the format baseline at any time.
+- Immersive **focus mode** (hides system bars and chrome; controls return with a tap).
+- **Auto-scroll** at five speed levels and **read-aloud** through the device's TTS engine.
+
+### Formats and views
+
+| Group | Extensions | Views |
+| --- | --- | --- |
+| Plain text & config | `txt`, `text`, `nfo`, `me`, `ini`, `cfg`, `conf`, `env`, `properties`, `diz`, plus dotfiles/names like `.gitignore`, `.editorconfig`, `README`, `LICENSE`, `AUTHORS`, `CHANGELOG` | Line reader with optional line numbers, word wrap and focus ruler |
+| Markdown | `md`, `markdown`, `mdx`, `mdown`, `mkd` | Rendered blocks (headings, lists, task lists, tables, quotes, code blocks with copy) or raw source |
+| HTML | `html`, `htm`, `xhtml` | Reader mode (on-device article extraction), Original (locked-down WebView) or Source |
+| JSON family | `json`, `jsonc`, `json5`, `geojson`, `webmanifest`, `jsonl`, `ndjson` | Validated collapsible tree with search, or highlighted source with a positioned error card. JSONC/JSON5 accept comments and trailing commas; JSON Lines gets a virtual array root |
+| XML family | `xml`, `xsd`, `xsl`, `xslt`, `xaml`, `plist`, `svg`, `rss`, `atom`, `opml` | Collapsible element tree with element/attribute counts, or highlighted source with line/column errors |
+| CSV / TSV | `csv`, `tsv` | RFC 4180 table with sticky header, shared horizontal scroll, delimiter auto-detection, or raw source |
+| Code & config | 34 languages incl. Kotlin, Java, Python, JS/TS, C/C++/C#, Go, Rust, Swift, Ruby, PHP, Dart, Lua, R, Shell, PowerShell, SQL, CSS, YAML, TOML, Dockerfile, Makefile | Highlighted line reader with line numbers |
+
+**Out of scope by design:** PDF, EPUB, MOBI, Office documents (DOCX/XLSX/PPTX), images and
+archives. Unsupported files are politely refused instead of silently mangled.
+
+Large files are capped at **12 MB / 2.5M characters** with a clear banner; binary files are
+detected and offered a legacy-encoding retry. Text decoding is fully on-device: BOM sniffing,
+strict UTF-8 with Windows-1252 fallback, manual encoding override (UTF-8, UTF-16 LE/BE,
+Windows-1252, ISO-8859-1), and CSV row cap of 5,000 rows.
+
+### Automation
+- **Smart per-format profiles** pick the right font, spacing, line numbers and view mode the
+  first time a format is opened.
+- **Auto-resume** restores the exact line, block, tree item or table row.
+- **Auto-night schedule** warms new documents during your local night hours (local clock only,
+  no network time or location).
+- **Auto-scroll**, **read-aloud speed**, and **JSON backup & restore** through the system file
+  picker (library metadata, progress, bookmarks and settings — never your PIN, biometric flag
+  or the documents themselves).
+- **Software updates**: automatic check at launch (on by default, at most once every 24 hours,
+  can be turned off), a manual **Check for updates** action, download progress and a verified
+  hand-off to Android's system installer.
+
+### Privacy & security
+- **Reading stays on-device.** Document text, library entries, progress and bookmarks are
+  never uploaded. The only network traffic is the updater contacting the official release
+  channel over HTTPS from an allowlisted host set; update requests contain no documents,
+  library entries or identifiers. The gate (`scripts/verify-offline.ps1`) enforces the
+  network boundary in source, dependencies, manifests and the built APK.
+- **Verified updates**: the latest release's APK must match its published SHA-256 digest, the
+  same package name, a strictly newer version and the same signing certificate as the
+  installed app before the system installer is opened. Redirects are followed manually and
+  every hop is re-validated; sizes are capped. Debug builds never auto-check and never install
+  release updates.
+- **App lock**: 4–6 digit PIN stored as salted **PBKDF2-HMAC-SHA256** (60,000 rounds), with
+  exponential lockout after repeated failures, plus **biometric unlock** via AndroidX
+  BiometricPrompt.
+- **Incognito mode**: nothing opened while it is on touches the library, progress, bookmarks or
+  per-file settings.
+- **`FLAG_SECURE`** whenever app lock or incognito is active: blocks screenshots, screen
+  recording and app-switcher previews.
+- **Clipboard hygiene**: **auto-clear** (off / 15 s / 30 s / 1 min / 2 min) for copied passages
+  plus **Clear clipboard now** for an instant wipe.
+- **No Android cloud backup or device transfer**; app data stays in app-private storage.
+- **`filterTouchesWhenObscured`** to reject tapjacking overlays.
+- **Locked-down HTML viewer**: JavaScript off, network loads blocked, images and media hidden,
+  file/content access off, strict `default-src 'none'` CSP, navigation intercepted, every
+  subresource request answered locally.
+- **In-app Security audit** that reports the actual state of every protection.
+
+See [SECURITY.md](SECURITY.md) for the full model and verification steps.
+
+---
+
+## Download & install
+
+Signed release APKs (`InkDark-1.1.0.apk`) are attached to GitHub Releases. The debug APK is
+also available from the latest **Android CI** workflow run (artifact `inkdark-debug-apk`), or
+build it yourself:
+
+```powershell
+# From the InkDark folder, with JDK 17 and Android SDK 35 available:
+$env:JAVA_HOME = "C:\path\to\jdk-17"
+$env:ANDROID_HOME = "C:\path\to\android-sdk"
+.\gradlew.bat :app:assembleDebug --no-daemon
+# -> app\build\outputs\apk\debug\app-debug.apk
+```
+
+On macOS/Linux use `./gradlew :app:assembleDebug`. The debug build installs alongside a
+release build as `app.inkdark.reader.debug` ("InkDark debug").
+
+### Requirements
+- **JDK 17** (Gradle 8.9 wrapper is included)
+- **Android SDK** with platform `android-35` and build-tools `35.0.0` (34.0.0 also works)
+- Android device or emulator on API 26+
+
+`local.properties` (pointing at your SDK) is git-ignored; set `ANDROID_HOME` or create it.
+
+### Tests and the privacy gate
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 62 unit tests: parsers, profiles, decoding, formats, updater helpers
+.\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
+```
+
+`scripts/verify-offline.ps1` keeps its v1.0 filename for continuity but enforces the v1.1
+boundary: reading stays offline, and network access is limited to verified signed updates. It
+fails the build if:
+
+1. source code outside `update/UpdateClient.kt` references `java.net`, sockets, HTTP clients,
+   network/analytics SDKs or enables WebView JavaScript / bridges / loadUrl to anything but
+   `about:blank`;
+2. the updater's URL literals are not HTTPS on the allowlisted release hosts, or its hardening
+   (manual redirect validation, size caps, required SHA-256 digest) is missing;
+3. the update checksum, package/version and signing-certificate verification or the system
+   installer hand-off are missing;
+4. a dependency declaration pulls in a network, analytics or ad library;
+5. the source manifest declares anything other than `INTERNET` and `REQUEST_INSTALL_PACKAGES`,
+   or enables backup / cleartext traffic;
+6. a merged manifest contains anything other than `INTERNET`, `REQUEST_INSTALL_PACKAGES`, the
+   two normal biometric permissions (`USE_BIOMETRIC`, `USE_FINGERPRINT`) and androidx.core's
+   self-defined signature permission;
+7. a built APK requests any other permission or lacks the two update permissions
+   (`aapt2 dump permissions`).
+
+### Release builds
+
+Release output is minified and resource-shrunk. Signing is supplied from the environment so no
+key material is ever committed:
+
+```powershell
+$env:INKDARK_KEYSTORE_FILE = "C:\keys\inkdark-release.jks"
+$env:INKDARK_KEYSTORE_PASSWORD = "..."
+$env:INKDARK_KEY_ALIAS = "inkdark"
+$env:INKDARK_KEY_PASSWORD = "..."
+.\gradlew.bat :app:assembleRelease --no-daemon
+```
+
+Without those variables `assembleRelease` produces an unsigned APK. Updates are only accepted
+when signed with the same key as the installed app, so keep the release keystore safe: losing
+it means future signed updates cannot be installed over an existing copy.
+
+### CI
+
+`.github/workflows/android.yml` runs on Ubuntu with JDK 17 and Android SDK 35:
+privacy gate (source scan) → unit tests → debug build → privacy gate (merged manifest + APK) →
+uploads the test report and debug APK. It runs on pushes to `main`/`master`, tags `v*`, pull
+requests and manual dispatch.
+
+---
+
+## Using InkDark
+
+1. **First launch** shows a short brand intro. Tap **Open a file** to pick a text document via
+   the system picker (no storage permission needed), or share text/files into InkDark from
+   another app.
+2. **Home** lists recents with a format badge, reading progress, search, category filters,
+   favorites and sort. The toolbar toggles library search, **incognito**, **Security & privacy**
+   and **Settings**.
+3. **Reader** opens full-screen. The top bar has Back, search, a **⋯** menu (reading settings,
+   bookmarks, add bookmark, focus mode, reload) and the dock has settings, auto-scroll,
+   read-aloud, add bookmark and focus mode.
+4. **Security & privacy** → app lock, biometrics, auto-lock timer, incognito, lock timeout and
+   the live security audit.
+5. **Automation** → format profiles, rules, auto-scroll/TTS defaults, backup/restore, software
+   updates, and the danger zone for clearing library history (files on disk are never touched).
+6. **About** → version, privacy model, supported formats and credits.
+
+---
+
+## Project structure
+
+```
+InkDark/
+├─ app/src/main/java/app/inkdark/reader/
+│  ├─ MainActivity.kt            FragmentActivity host, splash, edge-to-edge, incoming intents
+│  ├─ InkDarkApp.kt              Application graph (SharedPreferences-backed stores + updater)
+│  ├─ core/                      Formats, TextDecode, Prefs, Util, DocumentLoader
+│  ├─ data/                      LibraryStore (recents/progress/bookmarks/settings) + BackupCodec
+│  ├─ security/                  AppLockStore (PBKDF2 PIN), LockManager, Privacy (FLAG_SECURE, clipboard, biometric)
+│  ├─ automation/                AutoProfiles (per-format baselines, auto-night)
+│  ├─ update/                    UpdateModels, UpdateClient (only network code), UpdateManager (verify + install)
+│  ├─ engines/
+│  │  ├─ code/                   34 syntax definitions + highlighter
+│  │  ├─ markdown/               Block model, Markdown parser, inline renderer, plain-text projection
+│  │  ├─ html/                   Offline reader-mode extraction (Jsoup)
+│  │  ├─ json/                   Strict/lenient JSON + JSON Lines parser and tree model
+│  │  ├─ xml/                    XmlPullParser-based tree/error model
+│  │  ├─ csv/                    RFC 4180 CSV/TSV parser with delimiter detection
+│  │  └─ text/                   Search range/highlight helpers
+│  ├─ tts/                       System TextToSpeech wrapper
+│  └─ ui/
+│     ├─ theme/                  InkColors, PageThemes, syntax palettes, Material theme
+│     ├─ brand/                  InkAurora, InkMark, Wordmark, FormatBadge, BrandLockup
+│     ├─ components/             Shared cards, chips, sliders, switches, swatches
+│     ├─ intro/                  First-launch brand animation
+│     ├─ home/                   Library
+│     ├─ reader/                 ReaderScreen + line/block/JSON/XML/CSV/HTML views + chrome + settings sheet
+│     ├─ lock/                   Lock screen (PIN keypad + biometrics)
+│     ├─ settings/               Settings
+│     ├─ security/               Security & privacy + audit + PIN dialogs
+│     ├─ automation/             Automation + backup/restore + update card
+│     ├─ about/                  About
+│     └─ navigation/             InkDarkRoot (routes, intents, lock gate, snackbars)
+├─ app/src/test/                 62 JVM unit tests
+├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
+├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
+├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)
+└─ .github/workflows/android.yml CI
+```
+
+State is kept in plain `SharedPreferences` + `org.json` (no Room, DataStore or navigation
+library), so the APK stays small and fully transparent. Navigation is a single saveable route
+plus a serialized reader target, and the lock screen is composed on top of everything as a gate.
+
+---
+
+## Permissions
+
+InkDark's **own** manifest declares only the two permissions needed for signed updates. The
+complete set in the merged manifest and final APK is:
+
+| Permission | Why | Type |
+| --- | --- | --- |
+| `android.permission.INTERNET` | Check the official release channel and download a newer signed package over HTTPS. Never used for reading, telemetry or anything else | Normal, granted at install |
+| `android.permission.REQUEST_INSTALL_PACKAGES` | Hand a verified update package to Android's system installer; the user must also allow installs from InkDark in system settings | Special app access, off until the user allows it |
+| `android.permission.USE_BIOMETRIC` | Fingerprint/face unlock via AndroidX BiometricPrompt | Normal, granted at install |
+| `android.permission.USE_FINGERPRINT` | Legacy alias used by the same library on older Android versions | Normal, granted at install |
+| `app.inkdark.reader(.debug).DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Signature-level self permission generated by `androidx.core` for safe runtime receivers | Signature |
+
+There is **no storage, location, camera, microphone, contacts, notifications or overlay
+permission**. File access happens only through the system picker or URIs handed over by other
+apps. Network access is confined by code and the gate to the updater's allowlisted HTTPS
+release hosts.
+
+---
+
+## Changelog
+
+### 1.1.0
+- Auto-update center with throttled automatic checks (24 h, on by default, can be disabled),
+  manual checks, download progress, checksum verification (SHA-256), package/version and
+  signing-certificate checks, and hand-off to the system installer. Debug builds reject
+  release installs.
+- "Keep screen on" reader toggle and default.
+- "Clear clipboard now" Settings action.
+- Truthful network/permission copy in the intro, Home, About, Security and Automation screens;
+  "34 languages" correction.
+- Reworked privacy & network gate (same script path) with updater allowlist and verification
+  checks; 8 new updater unit tests.
+
+### 1.0.0
+- Initial release: offline read-only reader with 34-language highlighting, Markdown/HTML/JSON/
+  XML/CSV views, reading themes, focus ruler, auto-scroll, TTS, app lock, incognito, clipboard
+  auto-clear and in-app security audit.
+
+---
+
+## Documentation
+
+- [BRANDING.md](BRANDING.md) — logo, palette, typography, motion and voice
+- [SECURITY.md](SECURITY.md) — security & privacy model, threat boundaries and verification
+
+Built for long nights and long documents.

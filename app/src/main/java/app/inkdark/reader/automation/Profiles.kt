@@ -1,0 +1,61 @@
+package app.inkdark.reader.automation
+
+import app.inkdark.reader.core.AppSettings
+import app.inkdark.reader.core.DocFormat
+import app.inkdark.reader.core.FormatGroup
+import app.inkdark.reader.core.ReaderFont
+import app.inkdark.reader.core.ReaderPrefs
+import app.inkdark.reader.core.isNightNow
+
+/**
+ * Smart per-format reading profiles. Applied automatically the first time a file is opened
+ * (when "Auto profiles" is on) and used as the baseline for per-file overrides.
+ */
+object AutoProfiles {
+
+    data class Profile(
+        val group: FormatGroup,
+        val title: String,
+        val detail: String,
+    )
+
+    val profiles: List<Profile> = listOf(
+        Profile(FormatGroup.TEXT, "Plain text", "Serif type, 17sp, comfortable line height"),
+        Profile(FormatGroup.LOG, "Logs", "Monospace 13sp · line numbers · level tinting"),
+        Profile(FormatGroup.MARKDOWN, "Markdown", "Rendered view with serif reading type"),
+        Profile(FormatGroup.HTML, "HTML", "Offline reader mode · dark CSS injected"),
+        Profile(FormatGroup.JSON, "JSON", "Validated tree view · monospace raw fallback"),
+        Profile(FormatGroup.XML, "XML", "Collapsible tree · malformed input shown with line/column"),
+        Profile(FormatGroup.CSV, "CSV / TSV", "Table view with sticky header · delimiter auto-detect"),
+        Profile(FormatGroup.CODE, "Code", "Monospace 13sp · line numbers · wrap off"),
+    )
+
+    fun apply(format: DocFormat, base: ReaderPrefs): ReaderPrefs = when (format.group) {
+        FormatGroup.TEXT -> base.copy(font = ReaderFont.SERIF)
+        FormatGroup.LOG -> base.copy(
+            font = ReaderFont.MONO, fontSize = 13f, lineHeight = 1.45f,
+            lineNumbers = true, wordWrap = true, focusRuler = false,
+        )
+        FormatGroup.MARKDOWN -> base.copy(font = ReaderFont.SERIF, mdRendered = true)
+        FormatGroup.HTML -> base.copy(font = ReaderFont.SERIF, htmlMode = "reader")
+        FormatGroup.JSON -> base.copy(font = ReaderFont.MONO, fontSize = 13f, lineHeight = 1.4f, jsonTree = true, wordWrap = false)
+        FormatGroup.XML -> base.copy(font = ReaderFont.MONO, fontSize = 13f, lineHeight = 1.4f, xmlTree = true, wordWrap = false)
+        FormatGroup.CSV -> base.copy(font = ReaderFont.SANS, fontSize = 14f, lineHeight = 1.4f, csvTable = true)
+        FormatGroup.CODE -> base.copy(
+            font = ReaderFont.MONO, fontSize = 13f, lineHeight = 1.4f,
+            lineNumbers = true, wordWrap = false, focusRuler = false,
+        )
+    }
+
+    /**
+     * Baseline settings for a document opened for the first time: global defaults, optionally
+     * auto night filter based on the local schedule, then the format's smart profile.
+     */
+    fun baseline(format: DocFormat, settings: AppSettings): ReaderPrefs {
+        var base = settings.defaults
+        if (settings.autoNight && isNightNow(settings.nightStartHour, settings.nightEndHour)) {
+            base = base.copy(nightFilter = maxOf(base.nightFilter, 55))
+        }
+        return if (settings.autoProfiles) apply(format, base) else base
+    }
+}

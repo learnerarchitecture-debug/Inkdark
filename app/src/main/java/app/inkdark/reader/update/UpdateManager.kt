@@ -1,0 +1,316 @@
+package app.inkdark.reader.update
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.content.pm.Signature
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import app.inkdark.reader.BuildConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.io.File
+import java.security.MessageDigest
+
+enum class InstallOutcome { STARTED, NEEDS_PERMISSION, FAILED }
+
+/**
+ * Owns the update lifecycle: throttled automatic checks, manual checks, download, strict
+ * verification (SHA-256 + package + version + signing certificate) and handing the verified
+ * package to Android's system installer.
+ *
+ * No reading data, library metadata or identifiers are ever sent with an update request.
+ */
+class UpdateManager(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val sp = appContext.getSharedPreferences("inkdark_update", Context.MODE_PRIVATE)
+    private val lock = Any()
+
+    private val _state = MutableStateFlow(
+        UpdateUiState(lastCheckedAt = sp.getLong(KEY_LAST_CHECKED, 0L)),
+    )
+    val state: StateFlow<UpdateUiState> = _state
+
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice
+
+    @Volatile
+    private var readyApk: File? = null
+
+    @Volatile
+    private var checkInFlight = false
+
+    @Volatile
+    private var downloadInFlight = false
+
+    /** Runs a check at most once per [CHECK_INTERVAL_MS] when enabled in settings. */
+    fun autoCheckIfDue() {
+        if (BuildConfig.DEBUG) return
+        val now = System.currentTimeMillis()
+        val last = sp.getLong(KEY_LAST_CHECKED, 0L)
+        val elapsed = now - last
+        if (elapsed in 0 until CHECK_INTERVAL_MS) return
+        val phase = _state.value.phase
+        if (phase == UpdatePhase.AVAILABLE || phase == UpdatePhase.READY ||
+            phase == UpdatePhase.DOWNLOADING || phase == UpdatePhase.VERIFYING
+        ) {
+            return
+        }
+        startCheck(manual = false)
+    }
+
+    /** User-initiated check; ignores the 24-hour throttle. */
+    fun checkNow() {
+        if (BuildConfig.DEBUG) {
+            _state.value = UpdateUiState(
+                phase = UpdatePhase.ERROR,
+                message = "Development builds don't install release updates",
+                lastCheckedAt = _state.value.lastCheckedAt,
+                manual = true,
+            )
+            return
+        }
+        startCheck(manual = true)
+    }
+
+    private fun startCheck(manual: Boolean) {
+        synchronized(lock) {
+            if (checkInFlight || downloadInFlight) return
+            checkInFlight = true
+        }
+        _state.value = UpdateUiState(
+            phase = UpdatePhase.CHECKING,
+            lastCheckedAt = _state.value.lastCheckedAt,
+            manual = manual,
+        )
+        scope.launch {
+            try {
+                val release = UpdateClient.fetchLatestRelease()
+                val checkedAt = System.currentTimeMillis()
+                sp.edit().putLong(KEY_LAST_CHECKED, checkedAt).apply()
+                if (compareVersions(release.version, BuildConfig.VERSION_NAME) > 0) {
+                    _state.value = UpdateUiState(
+                        phase = UpdatePhase.AVAILABLE,
+                        release = release,
+                        lastCheckedAt = checkedAt,
+                        manual = manual,
+                    )
+                    if (!manual && sp.getString(KEY_LAST_NOTIFIED, null) != release.version) {
+                        sp.edit().putString(KEY_LAST_NOTIFIED, release.version).apply()
+                        _notice.value = "InkDark v${release.version} is available — open Automation → Software updates"
+                    }
+                } else {
+                    _state.value = UpdateUiState(
+                        phase = UpdatePhase.UP_TO_DATE,
+                        release = release,
+                        lastCheckedAt = checkedAt,
+                        manual = manual,
+                    )
+                }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                val checkedAt = System.currentTimeMillis()
+                sp.edit().putLong(KEY_LAST_CHECKED, checkedAt).apply()
+                _state.value = UpdateUiState(
+                    phase = UpdatePhase.ERROR,
+                    lastCheckedAt = checkedAt,
+                    manual = manual,
+                    message = userMessage(e),
+                )
+            } finally {
+                checkInFlight = false
+            }
+        }
+    }
+
+    /** Downloads and verifies the release offered by the last check. */
+    fun download() {
+        val current = _state.value
+        val release = current.release ?: return
+        if (current.phase != UpdatePhase.AVAILABLE && !(current.phase == UpdatePhase.ERROR && current.retryDownload)) return
+        synchronized(lock) {
+            if (downloadInFlight || checkInFlight) return
+            downloadInFlight = true
+        }
+        readyApk = null
+        _state.value = UpdateUiState(
+            phase = UpdatePhase.DOWNLOADING,
+            release = release,
+            progress = 0f,
+            lastCheckedAt = current.lastCheckedAt,
+            manual = current.manual,
+        )
+        scope.launch {
+            val dir = File(appContext.cacheDir, "updates")
+            runCatching { dir.mkdirs() }
+            val dest = File(dir, "update-${release.version}.apk")
+            try {
+                // Keep only the package currently being fetched.
+                runCatching {
+                    dir.listFiles()?.forEach { old ->
+                        if (old.name != dest.name && old.name != dest.name + ".part") old.delete()
+                    }
+                }
+                UpdateClient.downloadApk(release.asset.url, dest, release.asset.size) { progress ->
+                    val s = _state.value
+                    if (s.phase == UpdatePhase.DOWNLOADING && s.progress != progress) {
+                        _state.value = s.copy(progress = progress)
+                    }
+                }
+                _state.value = _state.value.copy(
+                    phase = UpdatePhase.VERIFYING,
+                    progress = null,
+                    message = null,
+                    retryDownload = false,
+                )
+                verifyPackage(dest, release)
+                readyApk = dest
+                _state.value = _state.value.copy(
+                    phase = UpdatePhase.READY,
+                    progress = null,
+                    message = null,
+                    retryDownload = false,
+                )
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                runCatching { dest.delete() }
+                runCatching { File(dir, dest.name + ".part").delete() }
+                readyApk = null
+                _state.value = _state.value.copy(
+                    phase = UpdatePhase.ERROR,
+                    progress = null,
+                    message = userMessage(e),
+                    retryDownload = true,
+                )
+            } finally {
+                downloadInFlight = false
+            }
+        }
+    }
+
+    /** Clears the pending in-app update notification after it has been shown. */
+    fun consumeNotice() {
+        _notice.value = null
+    }
+
+    fun canInstallPackages(): Boolean =
+        appContext.packageManager.canRequestPackageInstalls()
+
+    /** Settings screen where the user can allow installs from InkDark. */
+    fun installPermissionIntent(): Intent =
+        Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:" + appContext.packageName),
+        )
+
+    /**
+     * Opens the system package installer for the verified package. The system installer performs
+     * the final signature check and shows its own confirmation screen.
+     */
+    fun install(): InstallOutcome {
+        val file = readyApk
+        if (file == null || !file.isFile) {
+            _state.value = _state.value.copy(
+                phase = UpdatePhase.ERROR,
+                message = "The downloaded update is missing — download it again",
+                retryDownload = true,
+            )
+            return InstallOutcome.FAILED
+        }
+        if (!canInstallPackages()) return InstallOutcome.NEEDS_PERMISSION
+        return runCatching {
+            val uri = FileProvider.getUriForFile(appContext, BuildConfig.APPLICATION_ID + ".files", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            appContext.startActivity(intent)
+            InstallOutcome.STARTED
+        }.getOrDefault(InstallOutcome.FAILED)
+    }
+
+    // ---------- Verification ----------
+
+    private fun verifyPackage(file: File, release: ReleaseInfo) {
+        if (!file.isFile || file.length() <= 0L) {
+            throw UpdateException("The downloaded update is missing")
+        }
+        val expected = parseSha256Digest(release.asset.digest)
+            ?: throw UpdateException("The release is missing a SHA-256 checksum")
+        val actual = sha256Hex(file)
+        if (!MessageDigest.isEqual(
+                expected.toByteArray(Charsets.US_ASCII),
+                actual.toByteArray(Charsets.US_ASCII),
+            )
+        ) {
+            throw UpdateException("The update failed its checksum check")
+        }
+
+        val pm = appContext.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val archive = pm.getPackageArchiveInfo(file.absolutePath, flags)
+            ?: throw UpdateException("The downloaded file isn't a valid app package")
+        if (archive.packageName != appContext.packageName) {
+            throw UpdateException("The update package is for a different app")
+        }
+        val archiveVersion = archive.versionName?.trim().orEmpty()
+        if (archiveVersion.isEmpty() || compareVersions(release.version, archiveVersion) != 0) {
+            throw UpdateException("The downloaded package doesn't match the release version")
+        }
+        val installed = runCatching { pm.getPackageInfo(appContext.packageName, flags) }.getOrNull()
+            ?: throw UpdateException("Couldn't read the installed app signature")
+        if (versionCodeOf(archive) <= versionCodeOf(installed)) {
+            throw UpdateException("The downloaded package isn't newer than the installed app")
+        }
+        val archiveSigners = signerDigests(archive)
+        val installedSigners = signerDigests(installed)
+        if (archiveSigners.isEmpty() || installedSigners.isEmpty() ||
+            archiveSigners.none { it in installedSigners }
+        ) {
+            throw UpdateException("The update isn't signed by the same key as this app")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun versionCodeOf(info: PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+
+    @Suppress("DEPRECATION")
+    private fun signerDigests(info: PackageInfo): Set<String> {
+        val signatures: Array<Signature>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            info.signatures
+        }
+        return signatures
+            ?.mapNotNull { sig -> runCatching { sha256Hex(sig.toByteArray()) }.getOrNull() }
+            ?.toSet()
+            ?: emptySet()
+    }
+
+    private fun userMessage(e: Throwable): String = when (e) {
+        is UpdateException -> e.message?.takeIf { it.isNotBlank() } ?: "Update failed"
+        else -> "Update failed"
+    }
+
+    private companion object {
+        const val KEY_LAST_CHECKED = "last_checked_at"
+        const val KEY_LAST_NOTIFIED = "last_notified_version"
+        const val CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
+    }
+}
