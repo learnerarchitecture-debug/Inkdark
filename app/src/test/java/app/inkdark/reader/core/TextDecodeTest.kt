@@ -124,4 +124,30 @@ class TextDecodeTest {
         assertTrue(r.truncated)
         assertEquals("short", r.text)
     }
+
+    @Test
+    fun `bom-less utf-16 le text is decoded instead of refused`() {
+        val body = "Hello InkDark\nSecond line\n".toByteArray(Charsets.UTF_16LE)
+        val r = TextDecode.decode(body)
+        assertFalse(r.binary)
+        assertEquals("Hello InkDark\nSecond line\n", r.text)
+        assertEquals("UTF-16 LE (no BOM)", r.charsetLabel)
+    }
+
+    @Test
+    fun `bom-less utf-16 be text is decoded instead of refused`() {
+        val body = "Hello InkDark\nSecond line\n".toByteArray(Charsets.UTF_16BE)
+        val r = TextDecode.decode(body)
+        assertFalse(r.binary)
+        assertEquals("Hello InkDark\nSecond line\n", r.text)
+        assertEquals("UTF-16 BE (no BOM)", r.charsetLabel)
+    }
+
+    @Test
+    fun `nul-heavy binary data is still refused`() {
+        val binary = ByteArray(512) { i -> if (i % 4 == 0) 0 else 0x9A.toByte() }
+        val r = TextDecode.decode(binary)
+        assertTrue(r.binary)
+        assertEquals("binary", r.charsetLabel)
+    }
 }

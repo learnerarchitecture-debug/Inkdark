@@ -378,6 +378,7 @@ fun AutomationScreen(
                     autoUpdate = settings.autoUpdateCheck,
                     onAutoUpdateChange = { value -> onUpdateSettings { it.copy(autoUpdateCheck = value) } },
                     onMessage = onMessage,
+                    onBeforeExternal = { lockManager.beginExternalFlow() },
                 )
 
                 // ---------- Clear library ----------

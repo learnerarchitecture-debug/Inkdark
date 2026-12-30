@@ -54,8 +54,11 @@ object TextDecode {
         }
 
         if (auto) {
-            // Binary heuristic: NUL bytes in a non-UTF-16 file mean it is not text.
-            if (looksBinary(bytes)) {
+            // Binary heuristic: NUL bytes in a non-UTF-16 file mean it is not text. BOM-less
+            // UTF-16 is also NUL-heavy, so it gets a second chance before being refused.
+            if (isNulHeavy(bytes)) {
+                val utf16 = utf16Text(bytes)
+                if (utf16 != null) return finish(utf16.first, utf16.second, truncatedBytes)
                 return Result("", "binary", truncatedBytes, binary = true)
             }
             // 1) strict UTF-8
@@ -84,12 +87,46 @@ object TextDecode {
         return Result(cut, label, truncatedBytes || text.length > MAX_CHARS, binary = false)
     }
 
-    private fun looksBinary(bytes: ByteArray): Boolean {
+    private fun isNulHeavy(bytes: ByteArray): Boolean {
         val n = minOf(bytes.size, 8192)
         if (n == 0) return false
         var nul = 0
         for (i in 0 until n) if (bytes[i] == 0.toByte()) nul++
         return nul > 0 && nul * 100 / n > 2
+    }
+
+    /**
+     * Decodes BOM-less UTF-16 text. Only the better byte order is kept, and only when it
+     * decodes to mostly ordinary text; random binary data scores far below the threshold.
+     */
+    private fun utf16Text(bytes: ByteArray): Pair<String, String>? {
+        val n = minOf(bytes.size, 8192)
+        if (n < 4 || n % 2 != 0) return null
+        val sample = if (n == bytes.size) bytes else bytes.copyOf(n)
+        val le = decodeWith(sample, 0, charset("UTF-16LE"), strict = false)
+        val be = decodeWith(sample, 0, charset("UTF-16BE"), strict = false)
+        val leScore = textScore(le)
+        val beScore = textScore(be)
+        return when {
+            leScore >= beScore && leScore >= 0.8f -> le to "UTF-16 LE (no BOM)"
+            beScore > leScore && beScore >= 0.8f -> be to "UTF-16 BE (no BOM)"
+            else -> null
+        }
+    }
+
+    /** Fraction of characters that are ordinary text (ASCII, Latin-1 and common punctuation). */
+    private fun textScore(s: String): Float {
+        if (s.isEmpty()) return 0f
+        var good = 0
+        for (c in s) {
+            if (c == '\t' || c == '\n' || c == '\r' ||
+                (c >= ' ' && c <= '\u007E') ||
+                (c >= '\u00A0' && c <= '\u00FF') ||
+                c == '\u2013' || c == '\u2014' || c == '\u2018' || c == '\u2019' ||
+                c == '\u201C' || c == '\u201D' || c == '\u2026'
+            ) good++
+        }
+        return good.toFloat() / s.length
     }
 
     private fun decodeStrict(bytes: ByteArray): String? = runCatching {

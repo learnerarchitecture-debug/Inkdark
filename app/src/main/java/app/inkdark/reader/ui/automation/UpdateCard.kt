@@ -50,6 +50,7 @@ fun UpdateCard(
     autoUpdate: Boolean,
     onAutoUpdateChange: (Boolean) -> Unit,
     onMessage: (String) -> Unit,
+    onBeforeExternal: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by updateManager.state.collectAsState()
@@ -58,22 +59,27 @@ fun UpdateCard(
         ActivityResultContracts.StartActivityForResult(),
     ) {
         if (updateManager.canInstallPackages()) {
+            onBeforeExternal()
             when (updateManager.install()) {
                 InstallOutcome.STARTED -> onMessage("Opening the system installer")
-                InstallOutcome.NEEDS_PERMISSION -> onMessage("Allow installs from InkDark, then tap Install again")
+                InstallOutcome.NEEDS_PERMISSION -> onMessage("Allow “Install unknown apps” for InkDark, then tap Install update again")
                 InstallOutcome.FAILED -> onMessage("Couldn't open the system installer")
             }
         } else {
-            onMessage("Allow installs from InkDark to finish updating")
+            onMessage("Allow “Install unknown apps” for InkDark in system settings, then tap Install update")
         }
     }
 
     fun startInstall() {
         when (updateManager.install()) {
-            InstallOutcome.STARTED -> onMessage("Opening the system installer")
+            InstallOutcome.STARTED -> {
+                onBeforeExternal()
+                onMessage("Opening the system installer")
+            }
             InstallOutcome.NEEDS_PERMISSION -> {
+                onBeforeExternal()
                 runCatching { permissionLauncher.launch(updateManager.installPermissionIntent()) }
-                    .onFailure { onMessage("Open system settings and allow installs from InkDark") }
+                    .onFailure { onMessage("Open system settings and allow “Install unknown apps” for InkDark") }
             }
             InstallOutcome.FAILED -> onMessage("Couldn't open the system installer")
         }

@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.1-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.1" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.2-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.2" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.1">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.2.1-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.1" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.2">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.2.2-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.2" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.2.1-7C5CFF?style=flat-square" alt="Version 1.2.1" />
+  <img src="https://img.shields.io/badge/Version-1.2.2-7C5CFF?style=flat-square" alt="Version 1.2.2" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-92_passing-2EA043?style=flat-square" alt="92 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-95_passing-2EA043?style=flat-square" alt="95 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,12 +47,12 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%94%84_Fixed_in_1.2.1-Reliable_auto--update_detection-2EA043?style=for-the-badge" alt="Fixed in 1.2.1: reliable auto-update detection" />
+  <img src="https://img.shields.io/badge/%F0%9F%94%84_Fixed_in_1.2.2-No_surprise_permission_pages-2EA043?style=for-the-badge" alt="Fixed in 1.2.2: no surprise permission pages" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
 | :--- | :--- | :--- |
-| 🎨 **5 page themes** — Void, AMOLED, Sepia, Paper, Gray<br>🔆 **Night filter & extra dim** (0–100 %)<br>📏 **Focus ruler** & per-file settings memory<br>👆 **Keep screen on** while reading<br>🎯 **Focus mode**, auto-scroll & read-aloud | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting<br>📚 **PDF, EPUB, MOBI, Office, images & archives** on-device | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — one optional one-time permission & system picker<br>🚫 **No analytics, ads, cloud backup or telemetry** |
+| 🎨 **5 page themes** — Void, AMOLED, Sepia, Paper, Gray<br>🔆 **Night filter & extra dim** (0–100 %)<br>📏 **Focus ruler** & per-file settings memory<br>👆 **Keep screen on** while reading<br>🎯 **Focus mode**, auto-scroll & read-aloud | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting<br>📚 **PDF, EPUB, MOBI, Office, images & archives** on-device | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — system picker, opt-in read-only storage access<br>🚫 **No analytics, ads, cloud backup or telemetry** |
 
 <p align="center">
   <sub>💡 Reading, decoding, extraction and your library never touch the network. The only network capability is the built-in updater for verified, signed releases.</sub>
@@ -60,17 +60,18 @@
 
 ---
 
-## 🚀 What's fixed in 1.2.1
+## 🚀 What's fixed in 1.2.2
 
-- **Foreground checks**: automatic checks now run when InkDark returns to the foreground (for
-  example, reopened from recents), not only once on first launch — a long-lived process no
-  longer misses a release published later.
-- **Faster detection, faster recovery**: successful checks are throttled to every 6 hours
-  instead of 24, and a failed or offline check retries after 15 minutes instead of blocking
-  checks for the rest of the day. Upgrading the app version also triggers a fresh check.
-- **Persistent update visibility**: an available release is cached locally and shown as a
-  banner on Home and on the Automation tile until installed, surviving restarts and missed
-  launch snackbars. The update still downloads, verifies and installs only with your action.
+- **No surprise permission pages**: InkDark no longer jumps to a system settings screen after
+  the intro. Read-only storage access is now opt-in from **Security & privacy** ("Allow
+  access"), and the system file picker keeps opening every document without any permission.
+- **Update installer hand-off hardened**: the verified package path is persisted, so a verified
+  update survives a process restart (including one caused by opening the "Install unknown
+  apps" screen) instead of silently reverting to "Download update". Returning from system
+  settings no longer risks re-locking the app, and the prompts now use the system's own
+  "Install unknown apps" wording.
+- **Reads more file types**: BOM-less UTF-16 text (common from Windows tools) is now detected
+  and decoded instead of being refused as binary, and provider refusals show a clearer message.
 
 ## 🚀 What's new in 1.2.0
 
@@ -79,7 +80,7 @@
 | 📚 | **PDF, EPUB and MOBI** | Pure-Kotlin extractors pull the text layer from PDFs and chapters from EPUB and unencrypted MOBI books — entirely on-device, no new dependencies. |
 | 📄 | **Word, Excel and PowerPoint** | DOCX/XLSX/PPTX, ODT, RTF and legacy DOC/XLS/PPT are extracted to readable text. Spreadsheet cells stay tab-separated per sheet and slides keep slide headers. |
 | 🖼️ | **Images and archives** | PNG, JPEG, GIF, WebP, BMP and device-supported HEIC/HEIF open in a zoomable full-screen viewer. ZIP, TAR, GZ and TGZ archives list their contents and preview text, documents and images in memory. |
-| 🔐 | **One-time storage permission** | The storage-scan hub is gone. InkDark asks once after onboarding (never nags) and **Open a file** always uses the system file picker. Declining the permission leaves everything working. |
+| 🔐 | **Opt-in storage access** | The storage-scan hub is gone and InkDark never opens a permission page on its own. **Open a file** always uses the system file picker; read-only access can be granted deliberately in **Security & privacy**. Everything works without it. |
 | 🧭 | **Honest limits** | No OCR (scanned PDFs need text elsewhere), encrypted/DRM e-books are refused with a clear message, legacy Office extraction is best-effort, and RAR/7Z/BZ2/XZ are recognised but not unpacked. |
 
 ---
@@ -183,9 +184,9 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.1-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.1" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.2-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.2" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.1/InkDark-1.2.1.apk">
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.2/InkDark-1.2.2.apk">
     <img src="https://img.shields.io/badge/Direct_APK-1F6FEB?style=for-the-badge&logo=android&logoColor=white" alt="Direct APK download" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases">
@@ -193,7 +194,7 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
   </a>
 </p>
 
-Signed release APKs (`InkDark-1.2.1.apk`) are attached to GitHub Releases. The latest release
+Signed release APKs (`InkDark-1.2.2.apk`) are attached to GitHub Releases. The latest release
 also ships inside the app: **Automation → Software updates** can check, download and verify it
 for you, and Home shows a banner whenever an update is available. The debug APK is available from the latest **Android CI** workflow run (artifact
 `inkdark-debug-apk`), or build it yourself:
@@ -209,11 +210,11 @@ $env:ANDROID_HOME = "C:\path\to\android-sdk"
 On macOS/Linux use `./gradlew :app:assembleDebug`. The debug build installs alongside a
 release build as `app.inkdark.reader.debug` ("InkDark debug").
 
-**🔐 Release 1.2.1 checksum**
+**🔐 Release 1.2.2 checksum**
 
 ```text
-SHA-256 (InkDark-1.2.1.apk):
-aaeb0e6c0b86993cccd07f2c19f58f216aac16e8868a6cfa0ba641806af27815
+SHA-256 (InkDark-1.2.2.apk):
+49b01f6ec1d51552519e440b798d8941f2c544189015e8d24b867eb5cc6e1692
 ```
 
 ### 🧰 Requirements
@@ -226,7 +227,7 @@ aaeb0e6c0b86993cccd07f2c19f58f216aac16e8868a6cfa0ba641806af27815
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 92 unit tests: parsers, extractors, archives, profiles, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 95 unit tests: parsers, extractors, archives, profiles, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -279,10 +280,11 @@ requests and manual dispatch.
 
 ## 📖 Using InkDark
 
-1. **First launch** shows a short brand intro. After onboarding InkDark asks once, optionally,
-   for read-only storage access (runtime permission on Android 8–10, "All files access" on
-   Android 11+); it never asks again. **Open a file** always uses the system file picker. You
-   can also share or open documents, images and archives in InkDark from another app.
+1. **First launch** shows a short brand intro. InkDark never requests permissions on its own:
+   **Open a file** always uses the system file picker, and read-only storage access (runtime
+   permission on Android 8–10, "All files access" on Android 11+) can be granted deliberately
+   from **Security & privacy**. You can also share or open documents, images and archives in
+   InkDark from another app.
 2. **Home** lists recents with a format badge, reading progress, search, category filters,
    favorites and sort. The toolbar toggles library search, **incognito**, **Security & privacy**
    and **Settings**.
@@ -333,7 +335,7 @@ InkDark/
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 92 JVM unit tests
+├─ app/src/test/                 95 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)
@@ -355,22 +357,34 @@ read-only storage access. The complete set in the merged manifest and final APK 
 | --- | --- | --- |
 | `android.permission.INTERNET` | Check the official release channel and download a newer signed package over HTTPS. Never used for reading, extraction, telemetry or anything else | Normal, granted at install |
 | `android.permission.REQUEST_INSTALL_PACKAGES` | Hand a verified update package to Android's system installer; the user must also allow installs from InkDark in system settings | Special app access, off until the user allows it |
-| `android.permission.READ_EXTERNAL_STORAGE` (`maxSdkVersion="29"`) | Optional read-only access on Android 8–10 so InkDark can read documents shared from other apps. Requested at runtime at most once after onboarding; never used to write | Runtime on Android 8–10 only |
-| `android.permission.MANAGE_EXTERNAL_STORAGE` | Optional read-only access on Android 11+. The system "All files access" screen opens at most once after onboarding; InkDark never writes | Special app access, off until the user allows it |
+| `android.permission.READ_EXTERNAL_STORAGE` (`maxSdkVersion="29"`) | Optional read-only access on Android 8–10 so InkDark can read documents shared from other apps. Granted only when you allow it in Security; never used to write | Runtime on Android 8–10 only |
+| `android.permission.MANAGE_EXTERNAL_STORAGE` | Optional read-only access on Android 11+. The system "All files access" screen opens only when you ask for it in Security; InkDark never writes | Special app access, off until the user allows it |
 | `android.permission.USE_BIOMETRIC` | Fingerprint/face unlock via AndroidX BiometricPrompt | Normal, granted at install |
 | `android.permission.USE_FINGERPRINT` | Legacy alias used by the same library on older Android versions | Normal, granted at install |
 | `app.inkdark.reader(.debug).DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Signature-level self permission generated by `androidx.core` for safe runtime receivers | Signature |
 
-Both storage permissions are optional: you can decline them and still open files through the
-system file picker or by sharing/opening a document from another app. InkDark asks at most
-once after onboarding, never nags, only reads files you open, and never modifies or uploads
-anything. There is **no write-storage, media-library, location, camera, microphone, contacts,
-notifications or overlay permission**. Network access is confined by code and the gate to the
-updater's allowlisted HTTPS release hosts.
+Both storage permissions are optional: InkDark never opens a system permission page on its own,
+and everything works through the system file picker or by sharing/opening a document from
+another app. InkDark only reads files you open, and never modifies or uploads anything. There
+is **no write-storage, media-library, location, camera, microphone, contacts, notifications or
+overlay permission**. Network access is confined by code and the gate to the updater's
+allowlisted HTTPS release hosts.
 
 ---
 
 ## 🕰️ Changelog
+
+### 1.2.2
+- **No automatic permission pages**: InkDark no longer jumps to a system settings screen after
+  the intro. Read-only storage access is now opt-in from **Security & privacy** ("Allow
+  access"), and the system file picker keeps working without any permission.
+- **Update installer hardening**: the verified package path is persisted, so a verified update
+  survives a process restart (including one caused by opening the "Install unknown apps"
+  screen) instead of silently reverting to "Download update". Returning from system settings
+  no longer risks re-locking the app, and permission prompts use the system's own wording.
+- Clearer reader errors when a provider refuses or removes a file.
+- 3 new decoder tests (95 total); in-app copy, README, SECURITY and the privacy gate updated
+  for the opt-in storage model.
 
 ### 1.2.1
 - **Auto-update detection fixed**: automatic checks run on launch and whenever InkDark returns

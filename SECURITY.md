@@ -136,14 +136,14 @@ The privacy gate is documented in [README.md](README.md).
 ## 3. Permissions
 
 `app/src/main/AndroidManifest.xml` declares exactly four permissions: two for the signed
-updater and two optional read-only storage permissions requested at most once.
+updater and two optional read-only storage permissions granted only when the user allows them.
 
 | Permission | Origin | Protection level | Why it is there |
 | --- | --- | --- | --- |
 | `android.permission.INTERNET` | InkDark manifest | Normal (install-time) | Contact the allowlisted release hosts over HTTPS to check for and download signed updates. Reading, extraction and archives never use the network. |
 | `android.permission.REQUEST_INSTALL_PACKAGES` | InkDark manifest | Special app access (off until the user allows "Install unknown apps" for InkDark) | Hand a verified update package to Android's system installer |
-| `android.permission.READ_EXTERNAL_STORAGE` (`android:maxSdkVersion="29"`) | InkDark manifest | Runtime on Android 8–10 only; not requested on Android 11+ | Optional read-only access on Android 8–10 so documents shared from other apps can be opened. The runtime dialog appears at most once after onboarding; if declined, InkDark never asks again. |
-| `android.permission.MANAGE_EXTERNAL_STORAGE` | InkDark manifest | Special app access ("All files access", off until the user allows it in system settings); Android 11+ only | Optional read-only access on Android 11+. The system settings screen opens at most once after onboarding; if declined, InkDark never asks again. |
+| `android.permission.READ_EXTERNAL_STORAGE` (`android:maxSdkVersion="29"`) | InkDark manifest | Runtime on Android 8–10 only; not requested on Android 11+ | Optional read-only access on Android 8–10 so documents shared from other apps can be opened. The runtime dialog appears only when the user taps "Allow access" in Security; InkDark never opens it on its own. |
+| `android.permission.MANAGE_EXTERNAL_STORAGE` | InkDark manifest | Special app access ("All files access", off until the user allows it in system settings); Android 11+ only | Optional read-only access on Android 11+. The system settings screen opens only when the user taps "Allow access" in Security; InkDark never opens it on its own. |
 
 AndroidX libraries merge two more permissions and define one signature permission:
 
@@ -155,10 +155,10 @@ AndroidX libraries merge two more permissions and define one signature permissio
 
 ### Read-only storage access
 
-- **Asked once, optional:** after the intro is dismissed and the app is unlocked, `InkDarkRoot`
-  requests read-only access at most once (`inkdark_ui` flag `storage_asked`): the
+- **Opt-in only:** InkDark never requests storage access automatically and never opens a system
+  permission page on its own. The Security screen offers an explicit "Allow access" action: the
   `READ_EXTERNAL_STORAGE` runtime dialog on Android 8–10, or the system "All files access"
-  settings screen on Android 11+. It never asks again and never blocks reading.
+  settings screen on Android 11+. Reading is never blocked by the permission state.
 - **Only the system picker opens files:** **Open a file** launches
   `ACTION_OPEN_DOCUMENT` (`*/*`, falling back to `ACTION_GET_CONTENT`) via the system file
   picker; there is no storage scanner, folder browser or directory listing in the app.
@@ -415,8 +415,8 @@ Manual checks on a release candidate (requires a device or emulator, API 26+):
    `*.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` self-permission.
 2. Settings → apps → InkDark shows Internet, "Install unknown apps" (off by default),
    storage access (runtime on Android 8–10, "All files access" optional on Android 11+), and
-   no Location/Camera/Microphone/Contacts permissions. After onboarding the storage request
-   appears at most once; declining leaves it off and it is never asked again.
+   no Location/Camera/Microphone/Contacts permissions. Fresh installs show no storage request:
+   it appears only after the user taps "Allow access" in Security.
 3. Enable app lock with a PIN → cold start locks; wrong PIN five times → 1-minute lockout;
    force-stop and relaunch during lockout → countdown still enforced; Back does not dismiss.
 4. Background the app longer than the auto-lock timeout → locked on return. Open the file
@@ -444,13 +444,13 @@ Manual checks on a release candidate (requires a device or emulator, API 26+):
     opens after allowing installs from InkDark; cancelling leaves the app unchanged.
 13. Tapjack/overlay and recents checks: `adb shell dumpsys package app.inkdark.reader` →
     `grantedPermissions` contains no location/camera/contacts permissions and never contains
-    write-storage; storage access appears only if the user allowed the one-time request, and
+    write-storage; storage access appears only if the user allowed it from Security, and
     `flags` shows `REQUEST_INSTALL_PACKAGES` (install permission) is not granted until the
     user allows it.
-14. Storage and format flows: first launch after onboarding shows the optional storage request
-    once (runtime dialog on Android 8–10, "All files access" settings screen on Android 11+);
-    deny it and relaunch → no second prompt; **Open a file** always opens the system file
-    picker and opens a `.txt`/`.md`/`.json`/code file read-only. Open a PDF with a text layer
+14. Storage and format flows: a fresh install never opens a permission page by itself;
+    Security → "Allow access" shows the runtime dialog (Android 8–10) or the "All files access"
+    settings screen (Android 11+); deny it and relaunch → still no prompt; **Open a file**
+    always opens the system file picker and opens a `.txt`/`.md`/`.json`/code file read-only. Open a PDF with a text layer
     (text extracted; a scanned PDF shows the "no extractable text" message), an EPUB, a
     DOCX/XLSX/PPTX, a PNG/JPEG (zoom/pan), and a ZIP/TAR/GZ archive (listing + text/image
     entry preview); open a RAR/7Z file → clear unsupported message. Share a PDF/DOCX/image

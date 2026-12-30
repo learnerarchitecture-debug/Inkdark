@@ -13,8 +13,9 @@ import androidx.core.content.ContextCompat
 /**
  * Read-only storage permission helpers.
  *
- * InkDark asks for storage access once after onboarding, then opens documents through the
- * system file picker. Nothing here scans folders, writes to storage or touches the network.
+ * InkDark never requests storage access automatically: documents are opened through the system
+ * file picker, and read-only access can only be granted deliberately from the Security screen.
+ * Nothing here scans folders, writes to storage or touches the network.
  * Android 8-10 (API 26-29) uses the READ_EXTERNAL_STORAGE runtime permission; Android 11+
  * (API 30+) uses the "All files access" special permission (MANAGE_EXTERNAL_STORAGE).
  */

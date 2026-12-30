@@ -38,14 +38,14 @@ class UpdateManager(context: Context) {
     private val sp = appContext.getSharedPreferences("inkdark_update", Context.MODE_PRIVATE)
     private val lock = Any()
 
+    @Volatile
+    private var readyApk: File? = null
+
     private val _state = MutableStateFlow(initialState())
     val state: StateFlow<UpdateUiState> = _state
 
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice
-
-    @Volatile
-    private var readyApk: File? = null
 
     @Volatile
     private var checkInFlight = false
@@ -169,6 +169,7 @@ class UpdateManager(context: Context) {
             downloadInFlight = true
         }
         readyApk = null
+        clearReadyApk()
         _state.value = UpdateUiState(
             phase = UpdatePhase.DOWNLOADING,
             release = release,
@@ -201,6 +202,7 @@ class UpdateManager(context: Context) {
                 )
                 verifyPackage(dest, release)
                 readyApk = dest
+                persistReadyApk(dest, release.version)
                 _state.value = _state.value.copy(
                     phase = UpdatePhase.READY,
                     progress = null,
@@ -212,6 +214,7 @@ class UpdateManager(context: Context) {
                 runCatching { dest.delete() }
                 runCatching { File(dir, dest.name + ".part").delete() }
                 readyApk = null
+                clearReadyApk()
                 _state.value = _state.value.copy(
                     phase = UpdatePhase.ERROR,
                     progress = null,
@@ -244,7 +247,17 @@ class UpdateManager(context: Context) {
      * the final signature check and shows its own confirmation screen.
      */
     fun install(): InstallOutcome {
-        val file = readyApk
+        var file = readyApk
+        if (file == null || !file.isFile) {
+            // The verified package can outlive a process restart: restore it from the persisted
+            // path when it still matches the cached release.
+            val release = _state.value.release ?: loadCachedRelease()
+            val restored = if (release != null) restoreReadyApk(release) else null
+            if (restored != null) {
+                readyApk = restored
+                file = restored
+            }
+        }
         if (file == null || !file.isFile) {
             _state.value = _state.value.copy(
                 phase = UpdatePhase.ERROR,
@@ -271,6 +284,17 @@ class UpdateManager(context: Context) {
         val lastChecked = sp.getLong(KEY_LAST_CHECKED, 0L)
         val cached = loadCachedRelease()
         if (cached != null && compareVersions(cached.version, BuildConfig.VERSION_NAME) > 0) {
+            // A verified package survives a restart: restore READY when the stored path and the
+            // cached release still agree, so the installer hand-off isn't lost to process death.
+            val ready = restoreReadyApk(cached)
+            if (ready != null) {
+                readyApk = ready
+                return UpdateUiState(
+                    phase = UpdatePhase.READY,
+                    release = cached,
+                    lastCheckedAt = lastChecked,
+                )
+            }
             return UpdateUiState(
                 phase = UpdatePhase.AVAILABLE,
                 release = cached,
@@ -279,6 +303,28 @@ class UpdateManager(context: Context) {
         }
         if (cached != null) clearCachedRelease()
         return UpdateUiState(lastCheckedAt = lastChecked)
+    }
+
+    /** The verified package when it is still present and matches the given release. */
+    private fun restoreReadyApk(release: ReleaseInfo): File? {
+        val version = sp.getString(KEY_READY_VERSION, null) ?: return null
+        if (version != release.version) return null
+        val path = sp.getString(KEY_READY_APK, null) ?: return null
+        val file = File(path)
+        if (!file.isFile || file.length() <= 0L) return null
+        if (file.name != "update-${release.version}.apk") return null
+        return file
+    }
+
+    private fun persistReadyApk(file: File, version: String) {
+        sp.edit()
+            .putString(KEY_READY_APK, file.absolutePath)
+            .putString(KEY_READY_VERSION, version)
+            .apply()
+    }
+
+    private fun clearReadyApk() {
+        sp.edit().remove(KEY_READY_APK).remove(KEY_READY_VERSION).apply()
     }
 
     private fun saveCachedRelease(release: ReleaseInfo) {
@@ -319,7 +365,7 @@ class UpdateManager(context: Context) {
     }
 
     private fun clearCachedRelease() {
-        sp.edit().remove(KEY_CACHED_RELEASE).apply()
+        sp.edit().remove(KEY_CACHED_RELEASE).remove(KEY_READY_APK).remove(KEY_READY_VERSION).apply()
     }
 
     // ---------- Verification ----------
@@ -398,6 +444,8 @@ class UpdateManager(context: Context) {
         const val KEY_LAST_CHECKED_VERSION = "last_checked_version"
         const val KEY_LAST_NOTIFIED = "last_notified_version"
         const val KEY_CACHED_RELEASE = "cached_available_release"
+        const val KEY_READY_APK = "ready_apk_path"
+        const val KEY_READY_VERSION = "ready_apk_version"
         const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
         const val RETRY_INTERVAL_MS = 15L * 60L * 1000L
     }

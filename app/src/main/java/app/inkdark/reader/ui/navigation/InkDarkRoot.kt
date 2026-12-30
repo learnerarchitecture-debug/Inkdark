@@ -1,6 +1,5 @@
 package app.inkdark.reader.ui.navigation
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -39,7 +38,6 @@ import app.inkdark.reader.MainActivity
 import app.inkdark.reader.core.DocMeta
 import app.inkdark.reader.core.DocumentLoader
 import app.inkdark.reader.core.Formats
-import app.inkdark.reader.core.StorageAccess
 import app.inkdark.reader.security.ApplySecureFlag
 import app.inkdark.reader.ui.about.AboutScreen
 import app.inkdark.reader.ui.automation.AutomationScreen
@@ -115,29 +113,9 @@ fun InkDarkRoot(activity: MainActivity) {
         }
     }
 
-    // ---------- One-time storage permission request (after intro, never repeated) ----------
-    val legacyPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) showMessage("Storage access granted — files open read-only")
-    }
-    LaunchedEffect(showIntro, locked) {
-        if (showIntro || locked) return@LaunchedEffect
-        if (uiPrefs.getBoolean("storage_asked", false)) return@LaunchedEffect
-        if (StorageAccess.hasRawAccess(context)) {
-            uiPrefs.edit().putBoolean("storage_asked", true).apply()
-            return@LaunchedEffect
-        }
-        uiPrefs.edit().putBoolean("storage_asked", true).apply()
-        app.lockManager.beginExternalFlow()
-        if (StorageAccess.needsLegacyRuntimePermission()) {
-            runCatching { legacyPermission.launch(Manifest.permission.READ_EXTERNAL_STORAGE) }
-        } else {
-            for (intent in StorageAccess.allFilesSettingsIntents(context)) {
-                if (runCatching { context.startActivity(intent) }.isSuccess) break
-            }
-        }
-    }
+    // Storage access is never requested automatically. InkDark opens every document through the
+    // system file picker without any permission, and read-only access can be granted deliberately
+    // from the Security screen. The app itself never jumps to a system permission page.
 
     // ---------- Update check (throttled; only when enabled and unlocked) ----------
     LaunchedEffect(showIntro, locked, settings.autoUpdateCheck) {

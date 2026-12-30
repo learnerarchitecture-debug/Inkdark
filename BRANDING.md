@@ -170,11 +170,12 @@ limits.
   network access is only for signed updates"** and spell out the permission model: `INTERNET`
   and `REQUEST_INSTALL_PACKAGES` for the built-in signed updater, optional read-only
   `READ_EXTERNAL_STORAGE` (Android 8–10, `maxSdkVersion 29`) and `MANAGE_EXTERNAL_STORAGE`
-  (Android 11+, "All files access") requested at most once after onboarding, plus the two
-  normal biometric permissions (`USE_BIOMETRIC`, `USE_FINGERPRINT`) merged by AndroidX
-  BiometricPrompt. Never claim "zero permissions" or "no storage permission"; always say the
-  storage permission is optional, read-only, asked at most once and can be declined — the
-  system file picker and incoming share/open intents still work. Update checks send no
+  (Android 11+, "All files access") granted only when the user allows them in Security, plus
+  the two normal biometric permissions (`USE_BIOMETRIC`, `USE_FINGERPRINT`) merged by
+  AndroidX BiometricPrompt. Never claim "zero permissions" or "no storage permission"; always
+  say the storage permission is optional, read-only, opt-in and can be declined — InkDark
+  never opens a permission page on its own, and the system file picker and incoming share/open
+  intents still work. Update checks send no
   documents, library entries or identifiers and never install anything without the user's
   confirmation. The About and Security screens spell this out.
 - **Honest limits, stated plainly:** PDFs are read from their text layer (no OCR for scanned

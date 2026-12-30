@@ -344,6 +344,7 @@ fun ReaderScreen(
                 val message = when (e) {
                     is SecurityException -> "InkDark can't read this file. Re-open it from Open a file — if it came from another app, share it to InkDark again."
                     is java.io.FileNotFoundException -> "The file could not be found. It may have been moved, renamed or deleted."
+                    is IllegalStateException -> "Couldn't open this file. The provider may have removed it or refused access — pick it again with Open a file."
                     else -> e.message?.takeIf { it.isNotBlank() } ?: "Unknown error while reading the file."
                 }
                 loadState = LoadState.Error(message)

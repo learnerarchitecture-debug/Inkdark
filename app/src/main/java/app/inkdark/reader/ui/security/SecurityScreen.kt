@@ -1,5 +1,8 @@
 package app.inkdark.reader.ui.security
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +36,7 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockClock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.LockPerson
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
@@ -132,12 +136,42 @@ fun SecurityScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val rawStorageGranted by rememberRawStorageGranted()
+    val rawStorageState = rememberRawStorageGranted()
+    val rawStorageGranted by rawStorageState
     var flow by remember { mutableStateOf<PinFlow?>(null) }
     var step by remember { mutableIntStateOf(0) }
     var draft by remember { mutableStateOf("") }
     var entry by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+
+    // Read-only storage access is opt-in: it is only requested when the user taps "Allow access"
+    // here. InkDark never opens a system permission page on its own.
+    val legacyStoragePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        rawStorageState.value = StorageAccess.hasRawAccess(context)
+        onMessage(
+            if (granted) "Storage access granted — files open read-only"
+            else "Storage access declined — the system file picker still works",
+        )
+    }
+
+    fun requestStorageAccess() {
+        if (StorageAccess.needsLegacyRuntimePermission()) {
+            runCatching { legacyStoragePermission.launch(Manifest.permission.READ_EXTERNAL_STORAGE) }
+                .onFailure { onMessage("Open system settings and allow storage access for InkDark") }
+        } else {
+            lockManager.beginExternalFlow()
+            var opened = false
+            for (intent in StorageAccess.allFilesSettingsIntents(context)) {
+                if (runCatching { context.startActivity(intent) }.isSuccess) {
+                    opened = true
+                    break
+                }
+            }
+            if (!opened) onMessage("Open system settings and allow “All files access” for InkDark")
+        }
+    }
 
     fun startFlow(f: PinFlow) {
         flow = f
@@ -493,7 +527,7 @@ fun SecurityScreen(
                     AuditRow(
                         icon = Icons.Rounded.SystemUpdate,
                         title = "Update-only network access",
-                        detail = "Reading, decoding, extraction and library data never leave this device. INTERNET is used only to check the official release channel and download a newer package over HTTPS from an allowlisted host set; every redirect is re-validated and sizes are capped. REQUEST_INSTALL_PACKAGES exists only to hand a verified package to Android's installer. Storage access is optional and requested at most once, so InkDark can read documents you pick; files are never modified or uploaded, and no location, camera, contacts or analytics access is requested.",
+                        detail = "Reading, decoding, extraction and library data never leave this device. INTERNET is used only to check the official release channel and download a newer package over HTTPS from an allowlisted host set; every redirect is re-validated and sizes are capped. REQUEST_INSTALL_PACKAGES exists only to hand a verified package to Android's installer. Storage access is optional and only granted when you allow it here, so InkDark can read documents you pick; files are never modified or uploaded, and no location, camera, contacts or analytics access is requested.",
                         ok = true,
                         status = "LIMITED",
                     )
@@ -569,17 +603,9 @@ fun SecurityScreen(
                         ok = settings.clipboardClearSeconds > 0,
                         status = if (settings.clipboardClearSeconds > 0) "${settings.clipboardClearSeconds}s" else "OFF",
                     )
-                    AuditRow(
-                        icon = Icons.Rounded.Storage,
-                        title = "Read-only storage access",
-                        detail = if (rawStorageGranted) {
-                            "Granted — InkDark asked once after onboarding and only reads a document when you open it. Files stay read-only and are never modified or uploaded."
-                        } else {
-                            "Not granted. The system file picker still opens any document. You can grant read-only access once in Android settings if you want InkDark to read files shared from other apps."
-                        },
-                        ok = rawStorageGranted,
-                        status = if (rawStorageGranted) "GRANTED" else "SKIPPED",
-                        neutralWhenOff = true,
+                    StorageAccessRow(
+                        granted = rawStorageGranted,
+                        onRequest = { requestStorageAccess() },
                     )
                     AuditRow(
                         icon = Icons.Rounded.Lock,
@@ -628,6 +654,58 @@ fun SecurityScreen(
             onConfirm = { submit(entry) },
             onDismiss = { closeFlow() },
         )
+    }
+}
+
+@Composable
+private fun StorageAccessRow(
+    granted: Boolean,
+    onRequest: () -> Unit,
+) {
+    val tone = if (granted) InkColors.Good else InkColors.Muted
+    Row(verticalAlignment = Alignment.Top) {
+        Box(
+            modifier = Modifier
+                .padding(top = 1.dp)
+                .size(30.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(tone.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Storage, contentDescription = null, tint = tone, modifier = Modifier.size(16.dp))
+        }
+        Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Read-only storage access",
+                    color = InkColors.Text,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(6.dp))
+                StatusPill(text = if (granted) "GRANTED" else "OFF", color = tone)
+            }
+            Text(
+                text = if (granted) {
+                    "Granted — InkDark only reads a document when you open it. Files stay read-only and are never modified or uploaded."
+                } else {
+                    "Optional. The system file picker opens any document without it. Allow read-only access so files shared from other apps can be opened too — InkDark never writes or uploads, and it never asks on its own."
+                },
+                color = InkColors.Muted,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(top = 3.dp),
+            )
+            if (!granted) {
+                Spacer(Modifier.height(8.dp))
+                OutlineButton(
+                    text = "Allow access",
+                    onClick = onRequest,
+                    icon = Icons.Rounded.LockOpen,
+                )
+            }
+        }
     }
 }
 
