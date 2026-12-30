@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.2-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.2" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.3-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.3" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.2">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.2.2-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.2" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.3">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.2.3-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.3" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.2.2-7C5CFF?style=flat-square" alt="Version 1.2.2" />
+  <img src="https://img.shields.io/badge/Version-1.2.3-7C5CFF?style=flat-square" alt="Version 1.2.3" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-95_passing-2EA043?style=flat-square" alt="95 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-102_passing-2EA043?style=flat-square" alt="102 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,7 +47,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%94%84_Fixed_in_1.2.2-No_surprise_permission_pages-2EA043?style=for-the-badge" alt="Fixed in 1.2.2: no surprise permission pages" />
+  <img src="https://img.shields.io/badge/%F0%9F%94%84_Fixed_in_1.2.3-Compressed_PDF_object_streams-2EA043?style=for-the-badge" alt="Fixed in 1.2.3: compressed PDF object streams" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -59,6 +59,13 @@
 </p>
 
 ---
+
+## 🚀 What's fixed in 1.2.3
+
+- **Compressed PDFs open**: PDFs that store their objects in compressed object streams — the
+  layout most modern Word, Acrobat and LibreOffice exports use — no longer fail with "no
+  extractable text". The object-stream offset parsing now follows the PDF specification, so the
+  text layer of these files is extracted again.
 
 ## 🚀 What's fixed in 1.2.2
 
@@ -184,9 +191,9 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.2-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.2" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.3-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.3" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.2/InkDark-1.2.2.apk">
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.3/InkDark-1.2.3.apk">
     <img src="https://img.shields.io/badge/Direct_APK-1F6FEB?style=for-the-badge&logo=android&logoColor=white" alt="Direct APK download" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases">
@@ -194,7 +201,7 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
   </a>
 </p>
 
-Signed release APKs (`InkDark-1.2.2.apk`) are attached to GitHub Releases. The latest release
+Signed release APKs (`InkDark-1.2.3.apk`) are attached to GitHub Releases. The latest release
 also ships inside the app: **Automation → Software updates** can check, download and verify it
 for you, and Home shows a banner whenever an update is available. The debug APK is available from the latest **Android CI** workflow run (artifact
 `inkdark-debug-apk`), or build it yourself:
@@ -210,11 +217,11 @@ $env:ANDROID_HOME = "C:\path\to\android-sdk"
 On macOS/Linux use `./gradlew :app:assembleDebug`. The debug build installs alongside a
 release build as `app.inkdark.reader.debug` ("InkDark debug").
 
-**🔐 Release 1.2.2 checksum**
+**🔐 Release 1.2.3 checksum**
 
 ```text
-SHA-256 (InkDark-1.2.2.apk):
-49b01f6ec1d51552519e440b798d8941f2c544189015e8d24b867eb5cc6e1692
+SHA-256 (InkDark-1.2.3.apk):
+7429a8d08c9dbdd3c07a4d0cff60e1d6f2fde3109fd3378c0e4e86698f4d8d00
 ```
 
 ### 🧰 Requirements
@@ -227,7 +234,7 @@ SHA-256 (InkDark-1.2.2.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 95 unit tests: parsers, extractors, archives, profiles, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 102 unit tests: parsers, extractors, archives, profiles, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -335,7 +342,7 @@ InkDark/
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 95 JVM unit tests
+├─ app/src/test/                 102 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)
@@ -373,6 +380,14 @@ allowlisted HTTPS release hosts.
 ---
 
 ## 🕰️ Changelog
+
+### 1.2.3
+- **PDF object-stream fix**: compressed PDFs — objects stored in ObjStm streams, as produced by
+  most modern Word/Acrobat/LibreOffice exports — no longer extract to "no extractable text". The
+  object-stream offset parser now handles the spec's absolute offsets (and the relative-offset
+  variant), so the text layer is read again.
+- 7 new PDF structure tests (102 total) covering compressed content streams, object streams,
+  /Contents arrays, inherited resources, Type0/ToUnicode fonts, TJ kerning and multi-page files.
 
 ### 1.2.2
 - **No automatic permission pages**: InkDark no longer jumps to a system settings screen after

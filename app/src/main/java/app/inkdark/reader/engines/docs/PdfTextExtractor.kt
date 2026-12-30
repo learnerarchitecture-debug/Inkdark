@@ -85,14 +85,22 @@ object PdfTextExtractor {
                 val first = intInDict(stm.dict, "First") ?: continue
                 if (first <= 0 || first > text.length) continue
                 val header = text.substring(0, first).trim().split(Regex("\\s+"))
+                val pairs = ArrayList<Pair<Int, Int>>()
                 for (i in 0 until minOf(count, header.size / 2)) {
                     val objNum = header[i * 2].toIntOrNull() ?: continue
                     val off = header[i * 2 + 1].toIntOrNull() ?: continue
+                    if (off >= 0) pairs += objNum to off
+                }
+                // Per ISO 32000 the offsets are byte offsets from the start of the decoded stream,
+                // so the first object lands at /First. A few writers store them relative to /First
+                // instead; pick the base that places every object inside the data section.
+                val base = if (pairs.isNotEmpty() && pairs[0].second >= first) 0 else first
+                for (i in pairs.indices) {
+                    val (objNum, off) = pairs[i]
                     if (objects.containsKey(objNum)) continue
-                    val objStart = first + off
-                    if (objStart !in text.indices) continue
-                    val nextOff = if (i + 1 < count) header[(i + 1) * 2 + 1].toIntOrNull() else null
-                    val objEnd = if (nextOff != null) (first + nextOff).coerceIn(objStart, text.length) else text.length
+                    val objStart = base + off
+                    if (objStart < first || objStart >= text.length) continue
+                    val objEnd = if (i + 1 < pairs.size) (base + pairs[i + 1].second).coerceIn(objStart, text.length) else text.length
                     val body = text.substring(objStart, objEnd)
                     objects[objNum] = PdfObj(objNum, body)
                     added = true
