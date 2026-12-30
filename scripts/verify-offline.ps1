@@ -305,7 +305,7 @@ if (-not (Test-Path -LiteralPath $updateManagerPath)) {
         @{ Label = 'signing certificate match'; Check = (($umText -match 'signingInfo') -and ($umText -match 'signerDigests') -and ($umText -match 'signed by the same key')) },
         @{ Label = 'verification runs before READY/install'; Check = ($umText -match 'verifyPackage\(dest,\s*release\)') },
         @{ Label = 'system installer handoff'; Check = (($umText -match 'canRequestPackageInstalls') -and ($umText -match 'FileProvider\.getUriForFile') -and ($umText -match 'application/vnd\.android\.package-archive')) },
-        @{ Label = '24-hour auto-check throttle'; Check = (($umText -match 'CHECK_INTERVAL_MS') -and ($umText -match 'autoCheckIfDue')) }
+        @{ Label = 'throttled auto-check with failure retry and version trigger'; Check = (($umText -match 'CHECK_INTERVAL_MS') -and ($umText -match 'RETRY_INTERVAL_MS') -and ($umText -match 'isAutoCheckDue\(') -and ($umText -match 'autoCheckIfDue')) }
     )
     $verifyHits = 0
     foreach ($c in $checks) {

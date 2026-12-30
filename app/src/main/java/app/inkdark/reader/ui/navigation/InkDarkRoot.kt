@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.inkdark.reader.BuildConfig
 import app.inkdark.reader.InkDarkApp
 import app.inkdark.reader.MainActivity
@@ -51,6 +53,7 @@ import app.inkdark.reader.ui.reader.readerTargetToJson
 import app.inkdark.reader.ui.security.SecurityScreen
 import app.inkdark.reader.ui.settings.SettingsScreen
 import app.inkdark.reader.ui.theme.InkColors
+import app.inkdark.reader.update.UpdatePhase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,6 +69,7 @@ fun InkDarkRoot(activity: MainActivity) {
     val locked by app.lockManager.locked.collectAsState()
     val pendingOpen by activity.pendingOpen.collectAsState()
     val updateNotice by app.updateManager.notice.collectAsState()
+    val updateState by app.updateManager.state.collectAsState()
 
     val uiPrefs = remember { context.getSharedPreferences("inkdark_ui", Context.MODE_PRIVATE) }
     var showIntro by rememberSaveable { mutableStateOf(!uiPrefs.getBoolean("intro_seen", false)) }
@@ -135,8 +139,15 @@ fun InkDarkRoot(activity: MainActivity) {
         }
     }
 
-    // ---------- Update check (at most once per 24h, only when enabled and unlocked) ----------
+    // ---------- Update check (throttled; only when enabled and unlocked) ----------
     LaunchedEffect(showIntro, locked, settings.autoUpdateCheck) {
+        if (!showIntro && !locked && settings.autoUpdateCheck) {
+            app.updateManager.autoCheckIfDue()
+        }
+    }
+    // Re-check whenever InkDark returns to the foreground (e.g. reopened from recents),
+    // so a long-lived process doesn't miss a release published after its first launch.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
         if (!showIntro && !locked && settings.autoUpdateCheck) {
             app.updateManager.autoCheckIfDue()
         }
@@ -237,6 +248,10 @@ fun InkDarkRoot(activity: MainActivity) {
                     onOpenSecurity = { route = "security" },
                     onOpenAutomation = { route = "automation" },
                     onOpenAbout = { route = "about" },
+                    updateVersion = updateState.release?.version?.takeIf {
+                        updateState.phase == UpdatePhase.AVAILABLE || updateState.phase == UpdatePhase.READY
+                    },
+                    updateReady = updateState.phase == UpdatePhase.READY,
                 )
             }
         }

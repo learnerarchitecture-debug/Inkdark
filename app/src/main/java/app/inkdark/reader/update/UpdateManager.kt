@@ -17,15 +17,17 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 
 enum class InstallOutcome { STARTED, NEEDS_PERMISSION, FAILED }
 
 /**
- * Owns the update lifecycle: throttled automatic checks, manual checks, download, strict
- * verification (SHA-256 + package + version + signing certificate) and handing the verified
- * package to Android's system installer.
+ * Owns the update lifecycle: throttled automatic checks (on launch and on foreground resume),
+ * manual checks, download, strict verification (SHA-256 + package + version + signing
+ * certificate) and handing the verified package to Android's system installer. The last
+ * available release is cached locally so the update banner survives a restart.
  *
  * No reading data, library metadata or identifiers are ever sent with an update request.
  */
@@ -36,9 +38,7 @@ class UpdateManager(context: Context) {
     private val sp = appContext.getSharedPreferences("inkdark_update", Context.MODE_PRIVATE)
     private val lock = Any()
 
-    private val _state = MutableStateFlow(
-        UpdateUiState(lastCheckedAt = sp.getLong(KEY_LAST_CHECKED, 0L)),
-    )
+    private val _state = MutableStateFlow(initialState())
     val state: StateFlow<UpdateUiState> = _state
 
     private val _notice = MutableStateFlow<String?>(null)
@@ -57,19 +57,34 @@ class UpdateManager(context: Context) {
     fun autoCheckIfDue() {
         if (BuildConfig.DEBUG) return
         val now = System.currentTimeMillis()
-        val last = sp.getLong(KEY_LAST_CHECKED, 0L)
-        val elapsed = now - last
-        if (elapsed in 0 until CHECK_INTERVAL_MS) return
-        val phase = _state.value.phase
+        val lastChecked = sp.getLong(KEY_LAST_CHECKED, 0L)
+        val lastAttempt = sp.getLong(KEY_LAST_ATTEMPT, 0L)
+        val lastFailed = sp.getBoolean(KEY_LAST_ATTEMPT_FAILED, false)
+        val versionChanged = sp.getString(KEY_LAST_CHECKED_VERSION, null) != BuildConfig.VERSION_NAME
+        if (!isAutoCheckDue(
+                now = now,
+                lastCheckedAt = lastChecked,
+                lastAttemptAt = lastAttempt,
+                lastAttemptFailed = lastFailed,
+                intervalMs = CHECK_INTERVAL_MS,
+                retryIntervalMs = RETRY_INTERVAL_MS,
+                force = versionChanged,
+            )
+        ) {
+            return
+        }
+        val current = _state.value
+        val phase = current.phase
         if (phase == UpdatePhase.AVAILABLE || phase == UpdatePhase.READY ||
-            phase == UpdatePhase.DOWNLOADING || phase == UpdatePhase.VERIFYING
+            phase == UpdatePhase.DOWNLOADING || phase == UpdatePhase.VERIFYING ||
+            (phase == UpdatePhase.ERROR && current.retryDownload)
         ) {
             return
         }
         startCheck(manual = false)
     }
 
-    /** User-initiated check; ignores the 24-hour throttle. */
+    /** User-initiated check; ignores the automatic check throttle. */
     fun checkNow() {
         if (BuildConfig.DEBUG) {
             _state.value = UpdateUiState(
@@ -97,8 +112,14 @@ class UpdateManager(context: Context) {
             try {
                 val release = UpdateClient.fetchLatestRelease()
                 val checkedAt = System.currentTimeMillis()
-                sp.edit().putLong(KEY_LAST_CHECKED, checkedAt).apply()
+                sp.edit()
+                    .putLong(KEY_LAST_CHECKED, checkedAt)
+                    .putLong(KEY_LAST_ATTEMPT, checkedAt)
+                    .putBoolean(KEY_LAST_ATTEMPT_FAILED, false)
+                    .putString(KEY_LAST_CHECKED_VERSION, BuildConfig.VERSION_NAME)
+                    .apply()
                 if (compareVersions(release.version, BuildConfig.VERSION_NAME) > 0) {
+                    saveCachedRelease(release)
                     _state.value = UpdateUiState(
                         phase = UpdatePhase.AVAILABLE,
                         release = release,
@@ -110,6 +131,7 @@ class UpdateManager(context: Context) {
                         _notice.value = "InkDark v${release.version} is available — open Automation → Software updates"
                     }
                 } else {
+                    clearCachedRelease()
                     _state.value = UpdateUiState(
                         phase = UpdatePhase.UP_TO_DATE,
                         release = release,
@@ -120,10 +142,14 @@ class UpdateManager(context: Context) {
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 val checkedAt = System.currentTimeMillis()
-                sp.edit().putLong(KEY_LAST_CHECKED, checkedAt).apply()
+                // A failed attempt must not consume the full check interval; retry quickly.
+                sp.edit()
+                    .putLong(KEY_LAST_ATTEMPT, checkedAt)
+                    .putBoolean(KEY_LAST_ATTEMPT_FAILED, true)
+                    .apply()
                 _state.value = UpdateUiState(
                     phase = UpdatePhase.ERROR,
-                    lastCheckedAt = checkedAt,
+                    lastCheckedAt = sp.getLong(KEY_LAST_CHECKED, 0L),
                     manual = manual,
                     message = userMessage(e),
                 )
@@ -239,6 +265,63 @@ class UpdateManager(context: Context) {
         }.getOrDefault(InstallOutcome.FAILED)
     }
 
+    // ---------- Persistence ----------
+
+    private fun initialState(): UpdateUiState {
+        val lastChecked = sp.getLong(KEY_LAST_CHECKED, 0L)
+        val cached = loadCachedRelease()
+        if (cached != null && compareVersions(cached.version, BuildConfig.VERSION_NAME) > 0) {
+            return UpdateUiState(
+                phase = UpdatePhase.AVAILABLE,
+                release = cached,
+                lastCheckedAt = lastChecked,
+            )
+        }
+        if (cached != null) clearCachedRelease()
+        return UpdateUiState(lastCheckedAt = lastChecked)
+    }
+
+    private fun saveCachedRelease(release: ReleaseInfo) {
+        val json = JSONObject().apply {
+            put("version", release.version)
+            put("tagName", release.tagName)
+            put("notes", release.notes)
+            put("publishedAt", release.publishedAt)
+            put("assetName", release.asset.name)
+            put("assetUrl", release.asset.url)
+            put("assetSize", release.asset.size)
+            put("assetDigest", release.asset.digest ?: "")
+        }
+        sp.edit().putString(KEY_CACHED_RELEASE, json.toString()).apply()
+    }
+
+    private fun loadCachedRelease(): ReleaseInfo? {
+        val raw = sp.getString(KEY_CACHED_RELEASE, null) ?: return null
+        val o = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        val version = o.optString("version", "")
+        val tagName = o.optString("tagName", "")
+        val notes = o.optString("notes", "")
+        val publishedAt = o.optString("publishedAt", "")
+        val name = o.optString("assetName", "")
+        val url = o.optString("assetUrl", "")
+        val size = o.optLong("assetSize", -1L)
+        val digest = o.optString("assetDigest", "")
+        if (parseVersionParts(version) == null) return null
+        if (!UpdateClient.isValidUpdateUrl(url)) return null
+        if (parseSha256Digest(digest) == null) return null
+        return ReleaseInfo(
+            version = version,
+            tagName = tagName,
+            notes = notes,
+            publishedAt = publishedAt,
+            asset = ReleaseAsset(name = name, url = url, size = size, digest = digest),
+        )
+    }
+
+    private fun clearCachedRelease() {
+        sp.edit().remove(KEY_CACHED_RELEASE).apply()
+    }
+
     // ---------- Verification ----------
 
     private fun verifyPackage(file: File, release: ReleaseInfo) {
@@ -310,7 +393,12 @@ class UpdateManager(context: Context) {
 
     private companion object {
         const val KEY_LAST_CHECKED = "last_checked_at"
+        const val KEY_LAST_ATTEMPT = "last_attempt_at"
+        const val KEY_LAST_ATTEMPT_FAILED = "last_attempt_failed"
+        const val KEY_LAST_CHECKED_VERSION = "last_checked_version"
         const val KEY_LAST_NOTIFIED = "last_notified_version"
-        const val CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
+        const val KEY_CACHED_RELEASE = "cached_available_release"
+        const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
+        const val RETRY_INTERVAL_MS = 15L * 60L * 1000L
     }
 }

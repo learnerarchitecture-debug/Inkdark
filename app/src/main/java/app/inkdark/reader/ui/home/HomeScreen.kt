@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -136,6 +137,8 @@ fun HomeScreen(
     onOpenSecurity: () -> Unit,
     onOpenAutomation: () -> Unit,
     onOpenAbout: () -> Unit,
+    updateVersion: String? = null,
+    updateReady: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -278,6 +281,17 @@ fun HomeScreen(
                 }
             }
 
+            // ---------- Available update banner ----------
+            if (updateVersion != null) {
+                item(key = "update-banner") {
+                    UpdateBanner(
+                        version = updateVersion,
+                        ready = updateReady,
+                        onClick = onOpenAutomation,
+                    )
+                }
+            }
+
             // ---------- Hero / Continue reading ----------
             item(key = "hero") {
                 if (recent != null) {
@@ -299,7 +313,11 @@ fun HomeScreen(
                     ToolTile(
                         icon = Icons.Rounded.Bolt,
                         title = "Automation",
-                        subtitle = "Rules · backup · updates",
+                        subtitle = when {
+                            updateVersion == null -> "Rules · backup · updates"
+                            updateReady -> "v$updateVersion ready to install"
+                            else -> "v$updateVersion available"
+                        },
                         accent = InkColors.Ember,
                         onClick = onOpenAutomation,
                         modifier = Modifier.weight(1f),
@@ -477,6 +495,55 @@ fun HomeScreen(
                 fontWeight = FontWeight.Medium,
             )
         }
+    }
+}
+
+@Composable
+private fun UpdateBanner(
+    version: String,
+    ready: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(InkColors.Ember.copy(alpha = 0.10f))
+            .border(1.dp, InkColors.Ember.copy(alpha = 0.38f), RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.SystemUpdate,
+            contentDescription = null,
+            tint = InkColors.Ember,
+            modifier = Modifier.size(18.dp),
+        )
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(
+                text = if (ready) "InkDark v$version is ready to install" else "InkDark v$version is available",
+                color = InkColors.Text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = if (ready) {
+                    "Verified in Software updates and ready for the system installer."
+                } else {
+                    "Open Software updates to download and verify the signed update."
+                },
+                color = InkColors.Muted,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+            )
+        }
+        Text(
+            text = if (ready) "Install" else "View",
+            color = InkColors.Ember,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

@@ -79,6 +79,31 @@ class UpdateModelsTest {
     }
 
     @Test
+    fun autoCheckThrottleHonorsSuccessAndForce() {
+        val interval = 6L * 60L * 60L * 1000L
+        val retry = 15L * 60L * 1000L
+        val now = 1_000_000_000L
+        assertTrue(isAutoCheckDue(now, 0L, 0L, false, interval, retry))
+        assertFalse(isAutoCheckDue(now, now - 60_000L, now - 60_000L, false, interval, retry))
+        assertTrue(isAutoCheckDue(now, now - interval, now - interval, false, interval, retry))
+        assertTrue(isAutoCheckDue(now, now + 60_000L, now + 60_000L, false, interval, retry))
+        assertTrue(isAutoCheckDue(now, now - 60_000L, now - 60_000L, false, interval, retry, force = true))
+    }
+
+    @Test
+    fun failedAutoCheckRetriesQuicklyWithoutConsumingSuccessInterval() {
+        val interval = 6L * 60L * 60L * 1000L
+        val retry = 15L * 60L * 1000L
+        val now = 1_000_000_000L
+        assertFalse(isAutoCheckDue(now, 0L, now - 5L * 60_000L, true, interval, retry))
+        assertTrue(isAutoCheckDue(now, 0L, now - retry, true, interval, retry))
+        // A failed attempt also respects the retry delay even when a version change forces a check.
+        assertFalse(isAutoCheckDue(now, 0L, now - 60_000L, true, interval, retry, force = true))
+        // The prior successful check still throttles normal checks after the retry window.
+        assertFalse(isAutoCheckDue(now, now - 60L * 60_000L, now - retry, true, interval, retry))
+    }
+
+    @Test
     fun updateUrlRejectsUnsafeTargets() {
         assertFalse(UpdateClient.isValidUpdateUrl("http://github.com/x"))
         assertFalse(UpdateClient.isValidUpdateUrl("https://example.com/x"))

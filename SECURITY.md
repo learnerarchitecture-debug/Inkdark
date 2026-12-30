@@ -45,9 +45,11 @@ and the privacy gate fails the build if any other source file imports `java.net`
   `X-GitHub-Api-Version: 2022-11-28`. No cookies, tokens, account data or app data are sent.
 - If the latest release is newer, a download `GET` (plus at most 5 manual redirects) for the
   APK asset to the allowlisted HTTPS hosts.
-- Manual update checks ignore the 24-hour throttle; automatic checks run at launch at most once
-  every 24 hours when "Automatic update checks" is enabled (default on). Checks never run
-  while the intro or lock gate is showing.
+- Manual update checks ignore the automatic throttle. Automatic checks run at launch and
+  whenever InkDark returns to the foreground, at most once every 6 hours after a successful
+  check, when "Automatic update checks" is enabled (default on). A failed or offline check is
+  retried after 15 minutes instead of consuming the full interval, and an app-version change
+  triggers a fresh check. Checks never run while the intro or lock gate is showing.
 
 ### Host allowlist and transport hardening
 
@@ -201,8 +203,11 @@ Everything InkDark remembers lives in **app-private SharedPreferences** in the a
   was already shown;
 - app-lock configuration: enabled flag, PIN length, biometric flag, failure count, lockout
   timestamp, and the PIN verifier (16-byte random salt + PBKDF2 hash);
-- updater state (`inkdark_update`): only the timestamp of the last check and the last version
-  the user was notified about, so launch checks stay throttled and do not repeat banners.
+- updater state (`inkdark_update`): the timestamp and app version of the last successful
+  check, the last attempt timestamp/result, the last version the user was notified about, and
+  the cached public metadata (version, release notes, asset URL, size and SHA-256 digest) of
+  an available release so the Home update banner survives a restart. No documents, library
+  entries, account data or identifiers are stored here.
 
 Documents themselves are **never copied into app storage**. They are streamed from their
 content URIs or read-only file paths into memory on demand. Two cache exceptions exist:
@@ -392,9 +397,9 @@ Automated checks (all run in CI, `.github/workflows/android.yml`):
 # 1. Source, dependency, updater and manifest rules (works before any build)
 ./scripts/verify-offline.ps1 -SkipApk
 
-# 2. JVM unit tests (90 tests: formats, text decoding, binary magic refusal,
+# 2. JVM unit tests (92 tests: formats, text decoding, binary magic refusal,
 #    Markdown/HTML/JSON/CSV parsers, PDF/EPUB/MOBI/Office extractors, format sniffer,
-#    archive listing/preview, auto profiles, text search, updater helpers)
+#    archive listing/preview, auto profiles, text search, updater helpers and scheduler)
 ./gradlew.bat :app:testDebugUnitTest --no-daemon
 
 # 3. Build, then re-run the gate so merged manifests and the APK are scanned
@@ -428,8 +433,12 @@ Manual checks on a release candidate (requires a device or emulator, API 26+):
 10. Debug build: Automation → Software updates → Check for updates reports "Development builds
     don't install release updates"; no automatic check runs at launch.
 11. Release build without connectivity: manual check reports that the update server cannot be
-    reached; with connectivity and current version it reports "up to date"; turning off
-    "Automatic update checks" prevents launch checks.
+    reached; an automatic check fails quietly and becomes eligible again after 15 minutes
+    (not 24 hours). With connectivity and current version it reports "up to date"; returning
+    to the foreground can trigger a check once 6 hours have passed. Turning off "Automatic
+    update checks" prevents launch and foreground checks. With a newer release published, the
+    Home banner and Automation tile show the available version after an automatic or manual
+    check and survive an app restart; download and verification remain user-initiated.
 12. With an older signed release installed (versionCode lower, same signing key), check →
     Download → Verify → Install: progress appears, checksum/signer pass, the system installer
     opens after allowing installs from InkDark; cancelling leaves the app unchanged.

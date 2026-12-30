@@ -259,7 +259,7 @@ fun UpdateCard(
 
         SwitchRow(
             title = "Automatic update checks",
-            subtitle = "Check quietly at launch at most once every 24 hours. Updates are never installed without your approval.",
+            subtitle = "Check quietly when you open InkDark, at most once every 6 hours. Updates are never installed without your approval.",
             checked = autoUpdate,
             onChange = onAutoUpdateChange,
         )

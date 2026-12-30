@@ -33,6 +33,33 @@ data class UpdateUiState(
     val retryDownload: Boolean = false,
 )
 
+/**
+ * Decides whether an automatic update check is due.
+ *
+ * [lastCheckedAt] is the timestamp of the last successful check (0 when never). A failed
+ * attempt only blocks retries for [retryIntervalMs] instead of consuming the full
+ * [intervalMs], and [force] lets a changed app version trigger an immediate fresh check.
+ * Negative elapsed times (the clock moved backwards) are treated as due.
+ */
+fun isAutoCheckDue(
+    now: Long,
+    lastCheckedAt: Long,
+    lastAttemptAt: Long,
+    lastAttemptFailed: Boolean,
+    intervalMs: Long,
+    retryIntervalMs: Long,
+    force: Boolean = false,
+): Boolean {
+    if (lastAttemptFailed && lastAttemptAt > 0L) {
+        val sinceAttempt = now - lastAttemptAt
+        if (sinceAttempt in 0 until retryIntervalMs) return false
+    }
+    if (force) return true
+    if (lastCheckedAt <= 0L) return true
+    val elapsed = now - lastCheckedAt
+    return elapsed !in 0 until intervalMs
+}
+
 /** Numeric version comparison: "v1.10.0" > "1.9.3". Suffixes after "-" or "+" are ignored. */
 fun parseVersionParts(version: String): List<Int>? {
     val cleaned = version.trim().removePrefix("v").removePrefix("V")

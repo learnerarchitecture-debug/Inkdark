@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.0" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.1-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.1" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.0">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.2.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.0" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.1">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.2.1-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.1" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.2.0-7C5CFF?style=flat-square" alt="Version 1.2.0" />
+  <img src="https://img.shields.io/badge/Version-1.2.1-7C5CFF?style=flat-square" alt="Version 1.2.1" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-90_passing-2EA043?style=flat-square" alt="90 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-92_passing-2EA043?style=flat-square" alt="92 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,7 +47,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%E2%9C%A8_New_in_1.2.0-PDF_%C2%B7_EPUB_%C2%B7_Office_%C2%B7_images_%C2%B7_archives-EC4899?style=for-the-badge" alt="New in 1.2.0: PDF, EPUB, Office, images, archives" />
+  <img src="https://img.shields.io/badge/%F0%9F%94%84_Fixed_in_1.2.1-Reliable_auto--update_detection-2EA043?style=for-the-badge" alt="Fixed in 1.2.1: reliable auto-update detection" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -59,6 +59,18 @@
 </p>
 
 ---
+
+## 🚀 What's fixed in 1.2.1
+
+- **Foreground checks**: automatic checks now run when InkDark returns to the foreground (for
+  example, reopened from recents), not only once on first launch — a long-lived process no
+  longer misses a release published later.
+- **Faster detection, faster recovery**: successful checks are throttled to every 6 hours
+  instead of 24, and a failed or offline check retries after 15 minutes instead of blocking
+  checks for the rest of the day. Upgrading the app version also triggers a fresh check.
+- **Persistent update visibility**: an available release is cached locally and shown as a
+  banner on Home and on the Automation tile until installed, surviving restarts and missed
+  launch snackbars. The update still downloads, verifies and installs only with your action.
 
 ## 🚀 What's new in 1.2.0
 
@@ -129,9 +141,11 @@ and CSV row cap of 5,000 rows. All extractors are pure Kotlin/JVM and never touc
 - ▶️ **Auto-scroll**, **read-aloud speed**, and 💾 **JSON backup & restore** through the system
   file picker (library metadata, progress, bookmarks and settings — never your PIN, biometric
   flag or the documents themselves).
-- 🔄 **Software updates**: automatic check at launch (on by default, at most once every 24 hours,
-  can be turned off), a manual **Check for updates** action, download progress and a verified
-  hand-off to Android's system installer.
+- 🔄 **Software updates**: automatic checks at launch and whenever InkDark returns to the
+  foreground (on by default, at most once every 6 hours after a successful check; failed checks
+  retry after 15 minutes; can be turned off), a persistent Home banner when a release is
+  available, a manual **Check for updates** action, download progress and a verified hand-off
+  to Android's system installer.
 
 ### 🛡️ Privacy & security
 - 🏠 **Reading, decoding and extraction stay on-device.** Document text, extracted content,
@@ -169,9 +183,9 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.0" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.1-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.1" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.0/InkDark-1.2.0.apk">
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.1/InkDark-1.2.1.apk">
     <img src="https://img.shields.io/badge/Direct_APK-1F6FEB?style=for-the-badge&logo=android&logoColor=white" alt="Direct APK download" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases">
@@ -179,9 +193,9 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
   </a>
 </p>
 
-Signed release APKs (`InkDark-1.2.0.apk`) are attached to GitHub Releases. The latest release
+Signed release APKs (`InkDark-1.2.1.apk`) are attached to GitHub Releases. The latest release
 also ships inside the app: **Automation → Software updates** can check, download and verify it
-for you. The debug APK is available from the latest **Android CI** workflow run (artifact
+for you, and Home shows a banner whenever an update is available. The debug APK is available from the latest **Android CI** workflow run (artifact
 `inkdark-debug-apk`), or build it yourself:
 
 ```powershell
@@ -195,11 +209,11 @@ $env:ANDROID_HOME = "C:\path\to\android-sdk"
 On macOS/Linux use `./gradlew :app:assembleDebug`. The debug build installs alongside a
 release build as `app.inkdark.reader.debug` ("InkDark debug").
 
-**🔐 Release 1.2.0 checksum**
+**🔐 Release 1.2.1 checksum**
 
 ```text
-SHA-256 (InkDark-1.2.0.apk):
-318a1a8af5af29a3a75c2ac82d39a2266c324152777080090dea9cbe30085f70
+SHA-256 (InkDark-1.2.1.apk):
+aaeb0e6c0b86993cccd07f2c19f58f216aac16e8868a6cfa0ba641806af27815
 ```
 
 ### 🧰 Requirements
@@ -212,7 +226,7 @@ SHA-256 (InkDark-1.2.0.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 90 unit tests: parsers, extractors, archives, profiles, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 92 unit tests: parsers, extractors, archives, profiles, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -319,7 +333,7 @@ InkDark/
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 90 JVM unit tests
+├─ app/src/test/                 92 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)
@@ -357,6 +371,17 @@ updater's allowlisted HTTPS release hosts.
 ---
 
 ## 🕰️ Changelog
+
+### 1.2.1
+- **Auto-update detection fixed**: automatic checks run on launch and whenever InkDark returns
+  to the foreground (not only once per process), successful checks are throttled to 6 hours,
+  failed/offline checks retry after 15 minutes instead of consuming the full interval, and an
+  app-version change triggers a fresh check.
+- **Persistent update visibility**: the latest available release is cached locally and shown as
+  a Home banner and Automation tile state until installed; the launch snackbar is no longer the
+  only hint. Download, verification and system-installer hand-off are unchanged.
+- 2 new scheduler tests (92 total); in-app copy, README, SECURITY and the privacy gate updated
+  for the 6-hour interval and failure retry.
 
 ### 1.2.0
 - **PDF, EPUB and MOBI** text extraction on-device with pure-Kotlin/JVM readers (PDF text
