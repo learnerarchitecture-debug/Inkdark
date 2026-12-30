@@ -3,8 +3,12 @@ package app.inkdark.reader.engines.archive
 import app.inkdark.reader.core.DocFormat
 import app.inkdark.reader.engines.docs.ByteHelpers
 import app.inkdark.reader.engines.docs.ExtractionException
+import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
@@ -18,9 +22,10 @@ data class ArchiveListing(
 )
 
 /**
- * Read-only archive listing and entry preview for ZIP, TAR, GZ and TGZ files. RAR, 7z, BZ2
- * and XZ are recognised by the format registry but reported as unsupported with a clear
- * message. Everything is pure JVM and strictly size-capped.
+ * Read-only archive listing and entry preview for ZIP, TAR, GZ, TGZ, BZ2, XZ and 7z files. RAR is
+ * recognised by the format registry but reported as unsupported with a clear message. Reading 7z
+ * needs a short-lived scratch file in the supplied cache directory (deleted right after); everything
+ * is pure JVM and strictly size-capped.
  */
 object ArchiveReader {
 
@@ -28,18 +33,20 @@ object ArchiveReader {
     const val PREVIEW_CAP = 16 * 1024 * 1024
     private const val DECOMPRESS_CAP = 64 * 1024 * 1024
 
-    fun list(bytes: ByteArray, format: DocFormat, fileName: String? = null): ArchiveListing {
+    fun list(bytes: ByteArray, format: DocFormat, fileName: String? = null, scratchDir: File? = null): ArchiveListing {
         if (bytes.isEmpty()) throw ExtractionException("This archive is empty.")
         return when (format.badge.uppercase()) {
             "ZIP" -> listZip(bytes)
             "TAR" -> listTar(bytes)
-            "GZ", "TGZ" -> listGzip(bytes, format, fileName)
-            "RAR", "7Z", "BZ2", "XZ" -> throw unsupported(format.badge.uppercase())
+            "GZ", "TGZ", "BZ2", "XZ" -> listSingleStream(bytes, format, fileName)
+            "7Z" -> list7z(bytes, scratchDir)
+            "RAR" -> throw unsupported()
             else -> when {
                 isZip(bytes) -> listZip(bytes)
                 looksLikeTar(bytes) -> listTar(bytes)
-                isGzip(bytes) -> listGzip(bytes, format, fileName)
-                else -> throw ExtractionException("This doesn't look like a ZIP, TAR or GZ archive InkDark can read.")
+                isGzip(bytes) || isBz2(bytes) || isXz(bytes) -> listSingleStream(bytes, format, fileName)
+                is7z(bytes) -> list7z(bytes, scratchDir)
+                else -> throw ExtractionException("This doesn't look like a ZIP, TAR, GZ, BZ2, XZ or 7Z archive InkDark can read.")
             }
         }
     }
@@ -50,30 +57,28 @@ object ArchiveReader {
         entryName: String,
         fileName: String? = null,
         cap: Int = PREVIEW_CAP,
+        scratchDir: File? = null,
     ): ByteArray {
         if (bytes.isEmpty()) throw ExtractionException("This archive is empty.")
         val badge = format.badge.uppercase()
         return when (badge) {
             "ZIP" -> readZipEntry(bytes, entryName, cap)
             "TAR" -> readTarEntry(bytes, entryName, cap)
-            "GZ", "TGZ" -> readGzipEntry(bytes, format, fileName, entryName, cap)
-            "RAR", "7Z", "BZ2", "XZ" -> throw unsupported(badge)
+            "GZ", "TGZ", "BZ2", "XZ" -> readSingleStreamEntry(bytes, format, fileName, entryName, cap)
+            "7Z" -> read7zEntry(bytes, entryName, cap, scratchDir)
+            "RAR" -> throw unsupported()
             else -> when {
                 isZip(bytes) -> readZipEntry(bytes, entryName, cap)
                 looksLikeTar(bytes) -> readTarEntry(bytes, entryName, cap)
-                isGzip(bytes) -> readGzipEntry(bytes, format, fileName, entryName, cap)
-                else -> throw ExtractionException("This doesn't look like a ZIP, TAR or GZ archive InkDark can read.")
+                isGzip(bytes) || isBz2(bytes) || isXz(bytes) -> readSingleStreamEntry(bytes, format, fileName, entryName, cap)
+                is7z(bytes) -> read7zEntry(bytes, entryName, cap, scratchDir)
+                else -> throw ExtractionException("This doesn't look like a ZIP, TAR, GZ, BZ2, XZ or 7Z archive InkDark can read.")
             }
         }
     }
 
-    private fun unsupported(badge: String): ExtractionException = ExtractionException(
-        when (badge) {
-            "RAR" -> "RAR archives aren't supported yet. InkDark lists and previews ZIP, TAR, GZ and TGZ archives — extract this one with another app first."
-            "7Z" -> "7Z archives aren't supported yet. InkDark lists and previews ZIP, TAR, GZ and TGZ archives — extract this one with another app first."
-            "BZ2" -> "BZ2 files aren't supported yet. InkDark previews GZ, TGZ, ZIP and TAR archives."
-            else -> "XZ files aren't supported yet. InkDark previews GZ, TGZ, ZIP and TAR archives."
-        },
+    private fun unsupported(): ExtractionException = ExtractionException(
+        "RAR archives aren't supported yet — RAR is a proprietary format. InkDark lists and previews ZIP, TAR, GZ, TGZ, BZ2, XZ and 7Z archives; extract this RAR with another app first.",
     )
 
     // ---------------------------------------------------------------------------------------
@@ -400,22 +405,42 @@ object ArchiveReader {
     }
 
     // ---------------------------------------------------------------------------------------
-    // GZ / TGZ
+    // GZ / BZ2 / XZ single-stream decompression (and the TAR-inside variants)
     // ---------------------------------------------------------------------------------------
 
     private fun isGzip(bytes: ByteArray): Boolean =
         bytes.size >= 2 && bytes[0] == 0x1F.toByte() && bytes[1] == 0x8B.toByte()
 
-    private fun gunzip(bytes: ByteArray, cap: Int): ByteArray {
-        if (!isGzip(bytes)) throw ExtractionException("This doesn't look like a valid GZIP stream.")
-        try {
-            GZIPInputStream(ByteArrayInputStream(bytes)).use { gz ->
-                return readBudgeted(gz, cap)
+    private fun isBz2(bytes: ByteArray): Boolean =
+        bytes.size >= 3 && bytes[0] == 'B'.code.toByte() && bytes[1] == 'Z'.code.toByte() && bytes[2] == 'h'.code.toByte()
+
+    private fun isXz(bytes: ByteArray): Boolean =
+        bytes.size >= 6 && bytes[0] == 0xFD.toByte() && bytes[1] == 0x37.toByte() && bytes[2] == 0x7A.toByte() &&
+            bytes[3] == 0x58.toByte() && bytes[4] == 0x5A.toByte() && bytes[5] == 0x00.toByte()
+
+    private fun codecName(bytes: ByteArray): String = when {
+        isGzip(bytes) -> "GZIP"
+        isBz2(bytes) -> "BZIP2"
+        isXz(bytes) -> "XZ"
+        else -> "compressed"
+    }
+
+    private fun decompress(bytes: ByteArray, cap: Int): ByteArray {
+        val input = ByteArrayInputStream(bytes)
+        val stream = when {
+            isGzip(bytes) -> GZIPInputStream(input)
+            isBz2(bytes) -> BZip2CompressorInputStream(input)
+            isXz(bytes) -> XZCompressorInputStream(input)
+            else -> throw ExtractionException("This doesn't look like a valid GZ, BZ2 or XZ stream.")
+        }
+        return stream.use {
+            try {
+                readBudgeted(it, cap)
+            } catch (e: ExtractionException) {
+                throw e
+            } catch (_: Exception) {
+                throw ExtractionException("This ${codecName(bytes)} file is damaged or isn't a valid stream.")
             }
-        } catch (e: ExtractionException) {
-            throw e
-        } catch (_: Exception) {
-            throw ExtractionException("This GZ file is damaged or isn't a valid GZIP stream.")
         }
     }
 
@@ -433,72 +458,51 @@ object ArchiveReader {
         return out.toByteArray()
     }
 
-    private fun isTarGz(format: DocFormat, fileName: String?, decompressed: ByteArray?): Boolean {
+    private fun tarHints(format: DocFormat, fileName: String?): Boolean {
         if (format.badge.uppercase() == "TGZ") return true
         val lower = fileName?.lowercase().orEmpty()
-        if (lower.endsWith(".tar.gz") || lower.endsWith(".tgz")) return true
-        return decompressed != null && looksLikeTar(decompressed)
+        return lower.endsWith(".tar.gz") || lower.endsWith(".tgz") ||
+            lower.endsWith(".tar.bz2") || lower.endsWith(".tbz2") || lower.endsWith(".tbz") ||
+            lower.endsWith(".tar.xz") || lower.endsWith(".txz")
     }
 
-    private fun gzipInnerName(fileName: String?, format: DocFormat): String {
+    private fun innerName(fileName: String?, format: DocFormat): String {
         val base = fileName?.substringAfterLast('/')?.substringAfterLast('\\')
         if (!base.isNullOrBlank()) {
             val lower = base.lowercase()
-            if (lower.endsWith(".tar.gz")) return base.dropLast(7) + ".tar"
-            if (lower.endsWith(".tgz")) return base.dropLast(4) + ".tar"
-            if (lower.endsWith(".gz")) return base.dropLast(3).ifBlank { "decompressed" }
-            if (lower.endsWith(".gzip")) return base.dropLast(5).ifBlank { "decompressed" }
-        }
-        return if (format.badge.uppercase() == "TGZ") "archive.tar" else "decompressed"
-    }
-
-    private fun listGzip(bytes: ByteArray, format: DocFormat, fileName: String?): ArchiveListing {
-        if (!isGzip(bytes)) {
-            throw ExtractionException("This doesn't look like a valid GZIP stream.")
-        }
-        // Fast path: .tgz / .tar.gz known from the name.
-        val knownTar = format.badge.uppercase() == "TGZ" ||
-            fileName?.lowercase()?.let { it.endsWith(".tar.gz") || it.endsWith(".tgz") } == true
-        if (!knownTar) {
-            // Peek at the start of the decompressed stream to see whether it is a TAR.
-            val decompressed = gunzip(bytes, DECOMPRESS_CAP)
-            if (looksLikeTar(decompressed)) {
-                val (items, total) = scanTar(decompressed)
-                val entries = items.map { it.entry }
-                val note = if (total > entries.size) {
-                    "Showing the first ${entries.size} of $total files"
-                } else null
-                return ArchiveListing(entries, note, total)
+            for (ext in listOf(".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".tbz2", ".tbz", ".txz")) {
+                if (lower.endsWith(ext)) return base.dropLast(ext.length) + ".tar"
             }
-            val name = gzipInnerName(fileName, format)
-            val note = "GZIP-compressed file · ${decompressed.size} bytes decompressed · tap to preview"
-            return ArchiveListing(listOf(ArchiveEntry(name, decompressed.size.toLong())), note, 1)
+            for (ext in listOf(".gz", ".gzip", ".bz2", ".xz")) {
+                if (lower.endsWith(ext)) return base.dropLast(ext.length).ifBlank { "decompressed" }
+            }
         }
-        val tar = gunzip(bytes, DECOMPRESS_CAP)
-        if (!looksLikeTar(tar)) {
-            throw ExtractionException("This TAR.GZ file doesn't contain a TAR archive — it may be damaged.")
-        }
-        val (items, total) = scanTar(tar)
-        val entries = items.map { it.entry }
-        val note = if (total > entries.size) "Showing the first ${entries.size} of $total files" else null
-        return ArchiveListing(entries, note, total)
+        return "decompressed"
     }
 
-    private fun readGzipEntry(
+    private fun listSingleStream(bytes: ByteArray, format: DocFormat, fileName: String?): ArchiveListing {
+        val decompressed = decompress(bytes, DECOMPRESS_CAP)
+        if (tarHints(format, fileName) || looksLikeTar(decompressed)) {
+            val (items, total) = scanTar(decompressed)
+            val entries = items.map { it.entry }
+            val note = if (total > entries.size) "Showing the first ${entries.size} of $total files" else null
+            return ArchiveListing(entries, note, total)
+        }
+        val name = innerName(fileName, format)
+        val note = "${codecName(bytes)}-compressed file · ${decompressed.size} bytes decompressed · tap to preview"
+        return ArchiveListing(listOf(ArchiveEntry(name, decompressed.size.toLong())), note, 1)
+    }
+
+    private fun readSingleStreamEntry(
         bytes: ByteArray,
         format: DocFormat,
         fileName: String?,
         entryName: String,
         cap: Int,
     ): ByteArray {
-        val knownTar = format.badge.uppercase() == "TGZ" ||
-            fileName?.lowercase()?.let { it.endsWith(".tar.gz") || it.endsWith(".tgz") } == true
-        if (!knownTar) {
-            // Decompress once and re-check whether it is actually a TAR in disguise.
-            val decompressed = gunzip(bytes, cap.coerceAtLeast(PREVIEW_CAP))
-            if (!looksLikeTar(decompressed)) {
-                return decompressed
-            }
+        val knownTar = tarHints(format, fileName)
+        val decompressed = decompress(bytes, if (knownTar) DECOMPRESS_CAP else cap.coerceAtLeast(PREVIEW_CAP))
+        if (knownTar || looksLikeTar(decompressed)) {
             val (items, _) = scanTar(decompressed)
             val target = items.firstOrNull { it.entry.name == entryName }
                 ?: throw ExtractionException("That entry couldn't be found inside this archive.")
@@ -506,11 +510,73 @@ object ArchiveReader {
             if (size > cap) throw ExtractionException(tooBigMessage(cap))
             return decompressed.copyOfRange(target.dataStart, target.dataEnd)
         }
-        val tar = gunzip(bytes, DECOMPRESS_CAP)
-        if (!looksLikeTar(tar)) {
-            throw ExtractionException("This TAR.GZ file doesn't contain a TAR archive — it may be damaged.")
+        return decompressed
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // 7Z (the 7z library reads from a File, so a short-lived scratch file is required)
+    // ---------------------------------------------------------------------------------------
+
+    private fun is7z(bytes: ByteArray): Boolean =
+        bytes.size >= 6 && bytes[0] == 0x37.toByte() && bytes[1] == 0x7A.toByte() && bytes[2] == 0xBC.toByte() &&
+            bytes[3] == 0xAF.toByte() && bytes[4] == 0x27.toByte() && bytes[5] == 0x1C.toByte()
+
+    private fun writeScratch(bytes: ByteArray, scratchDir: File?): File {
+        val dir = scratchDir
+            ?: throw ExtractionException("7z archives need a temporary working directory, which isn't available right now.")
+        val f = File.createTempFile("inkdark-7z-", ".7z", dir)
+        f.writeBytes(bytes)
+        return f
+    }
+
+    private fun list7z(bytes: ByteArray, scratchDir: File?): ArchiveListing {
+        val file = writeScratch(bytes, scratchDir)
+        try {
+            val entries = ArrayList<ArchiveEntry>()
+            var total = 0
+            SevenZFile(file).use { sevenZ ->
+                var entry = sevenZ.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory) {
+                        total++
+                        if (entries.size < MAX_ENTRIES) {
+                            entries += ArchiveEntry(entry.name.replace('\\', '/'), entry.getSize())
+                        }
+                    }
+                    entry = sevenZ.nextEntry
+                }
+            }
+            val note = if (total > entries.size) "Showing the first ${entries.size} of $total files" else null
+            return ArchiveListing(entries, note, total)
+        } catch (e: ExtractionException) {
+            throw e
+        } catch (_: Exception) {
+            throw ExtractionException("This 7Z archive is damaged or uses a compression method InkDark can't read.")
+        } finally {
+            file.delete()
         }
-        return readTarEntry(tar, entryName, cap)
+    }
+
+    private fun read7zEntry(bytes: ByteArray, entryName: String, cap: Int, scratchDir: File?): ByteArray {
+        val file = writeScratch(bytes, scratchDir)
+        try {
+            SevenZFile(file).use { sevenZ ->
+                var entry = sevenZ.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory && entry.name.replace('\\', '/') == entryName) {
+                        return sevenZ.getInputStream(entry).use { input -> readBudgeted(input, cap) }
+                    }
+                    entry = sevenZ.nextEntry
+                }
+            }
+        } catch (e: ExtractionException) {
+            throw e
+        } catch (_: Exception) {
+            throw ExtractionException("This 7Z archive entry couldn't be read — the file may be damaged.")
+        } finally {
+            file.delete()
+        }
+        throw ExtractionException("That entry couldn't be found inside this archive.")
     }
 
     private fun tooBigMessage(cap: Int): String {

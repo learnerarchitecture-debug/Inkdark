@@ -25,8 +25,8 @@ android {
         applicationId = "app.inkdark.reader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.2.3"
+        versionCode = 9
+        versionName = "1.2.4"
         manifestPlaceholders["appLabel"] = "InkDark"
 
         vectorDrawables {
@@ -108,6 +108,10 @@ dependencies {
 
     // Offline HTML extraction (reader mode). Pure JVM library, no network code used.
     implementation("org.jsoup:jsoup:1.18.3")
+
+    // Offline archive extraction (BZ2/7Z/XZ). Pure-Java decompression, no network code used.
+    implementation("org.apache.commons:commons-compress:1.21")
+    implementation("org.tukaani:xz:1.9")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

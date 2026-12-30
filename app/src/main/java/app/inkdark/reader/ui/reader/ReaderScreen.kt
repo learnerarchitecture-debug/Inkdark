@@ -242,7 +242,7 @@ fun ReaderScreen(
                         throw ExtractionException("This document is larger than 32 MB, too large for on-device extraction in InkDark.")
                     }
                     if (fmt.group == FormatGroup.ARCHIVE) {
-                        val listing = ArchiveReader.list(bytes.data, fmt, target.name)
+                        val listing = ArchiveReader.list(bytes.data, fmt, target.name, scratchDir = context.cacheDir)
                         return LoadState.Archive(listing, fmt, bytes.data)
                     }
                     val extracted = DocumentExtractor.extract(fmt, bytes.data)
@@ -359,7 +359,7 @@ fun ReaderScreen(
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val data = ArchiveReader.readEntry(state.bytes, state.format, entry.name, target.name)
+                    val data = ArchiveReader.readEntry(state.bytes, state.format, entry.name, target.name, scratchDir = context.cacheDir)
                     val entryFormat = Formats.fromName(entry.name) ?: FormatSniffer.sniff(data)
                         ?: DocFormat(FormatGroup.TEXT, "Plain text")
                     when {

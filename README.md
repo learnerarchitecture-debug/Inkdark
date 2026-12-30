@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.3-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.3" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.4-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.4" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.3">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.2.3-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.3" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.4">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.2.4-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.4" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.2.3-7C5CFF?style=flat-square" alt="Version 1.2.3" />
+  <img src="https://img.shields.io/badge/Version-1.2.4-7C5CFF?style=flat-square" alt="Version 1.2.4" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-102_passing-2EA043?style=flat-square" alt="102 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-106_passing-2EA043?style=flat-square" alt="106 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,7 +47,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%94%84_Fixed_in_1.2.3-Compressed_PDF_object_streams-2EA043?style=for-the-badge" alt="Fixed in 1.2.3: compressed PDF object streams" />
+  <img src="https://img.shields.io/badge/%F0%9F%94%84_Fixed_in_1.2.4-7z_BZ2_XZ_archives_%C2%B7_DOCX_text_boxes-2EA043?style=for-the-badge" alt="Fixed in 1.2.4: 7z, BZ2, XZ archives and DOCX text boxes" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -59,6 +59,13 @@
 </p>
 
 ---
+
+## 🚀 What's fixed in 1.2.4
+
+- **7z, BZ2 and XZ archives**: InkDark now lists and previews 7z, BZ2 and XZ archives (including
+  `.tar.bz2` and `.tar.xz`), alongside ZIP, TAR, GZ and TGZ. RAR is proprietary and is refused
+  with a clear message.
+- **DOCX text boxes**: text inside Word text boxes and shapes is now extracted, not skipped.
 
 ## 🚀 What's fixed in 1.2.3
 
@@ -86,7 +93,7 @@
 | :---: | :--- | :--- |
 | 📚 | **PDF, EPUB and MOBI** | Pure-Kotlin extractors pull the text layer from PDFs and chapters from EPUB and unencrypted MOBI books — entirely on-device, no new dependencies. |
 | 📄 | **Word, Excel and PowerPoint** | DOCX/XLSX/PPTX, ODT, RTF and legacy DOC/XLS/PPT are extracted to readable text. Spreadsheet cells stay tab-separated per sheet and slides keep slide headers. |
-| 🖼️ | **Images and archives** | PNG, JPEG, GIF, WebP, BMP and device-supported HEIC/HEIF open in a zoomable full-screen viewer. ZIP, TAR, GZ and TGZ archives list their contents and preview text, documents and images in memory. |
+| 🖼️ | **Images and archives** | PNG, JPEG, GIF, WebP, BMP and device-supported HEIC/HEIF open in a zoomable full-screen viewer. ZIP, TAR, GZ, TGZ, BZ2, XZ and 7z archives list their contents and preview text, documents and images. |
 | 🔐 | **Opt-in storage access** | The storage-scan hub is gone and InkDark never opens a permission page on its own. **Open a file** always uses the system file picker; read-only access can be granted deliberately in **Security & privacy**. Everything works without it. |
 | 🧭 | **Honest limits** | No OCR (scanned PDFs need text elsewhere), encrypted/DRM e-books are refused with a clear message, legacy Office extraction is best-effort, and RAR/7Z/BZ2/XZ are recognised but not unpacked. |
 
@@ -123,7 +130,7 @@
 | 📊 Spreadsheets | `xlsx`, `xls` | Cell text per sheet with `## Sheet:` headers, tab-separated rows (shared strings, numbers, booleans, formulas) |
 | 📽️ Slides | `pptx`, `ppt` | Slide text in presentation order with `## Slide N` headers; legacy PPT is best-effort |
 | 🖼️ Images | `png`, `jpg`, `jpeg`, `gif`, `webp`, `bmp`, `heic`, `heif` | Full-screen on-device viewer with pinch zoom, pan and double-tap zoom (sub-sampled for large images) |
-| 🗜️ Archives | `zip`, `tar`, `gz`, `tgz`, `rar`, `7z`, `bz2`, `xz` | ZIP/TAR/GZ/TGZ contents listed with sizes; tap an entry to preview text, documents or images in memory. RAR/7Z/BZ2/XZ are recognised with a clear unsupported message |
+| 🗜️ Archives | `zip`, `tar`, `gz`, `tgz`, `rar`, `7z`, `bz2`, `xz` | ZIP/TAR/GZ/TGZ/BZ2/XZ/7z contents listed with sizes; tap an entry to preview text, documents or images. RAR is proprietary and refused with a clear message |
 
 **Honest limits:** PDFs are read from their text layer, so scanned image-only PDFs produce a
 clear "no extractable text" message — InkDark doesn't do OCR. Encrypted or DRM-protected e-books
@@ -191,9 +198,9 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.3-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.3" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.4-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.4" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.3/InkDark-1.2.3.apk">
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.4/InkDark-1.2.4.apk">
     <img src="https://img.shields.io/badge/Direct_APK-1F6FEB?style=for-the-badge&logo=android&logoColor=white" alt="Direct APK download" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases">
@@ -201,7 +208,7 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
   </a>
 </p>
 
-Signed release APKs (`InkDark-1.2.3.apk`) are attached to GitHub Releases. The latest release
+Signed release APKs (`InkDark-1.2.4.apk`) are attached to GitHub Releases. The latest release
 also ships inside the app: **Automation → Software updates** can check, download and verify it
 for you, and Home shows a banner whenever an update is available. The debug APK is available from the latest **Android CI** workflow run (artifact
 `inkdark-debug-apk`), or build it yourself:
@@ -217,11 +224,11 @@ $env:ANDROID_HOME = "C:\path\to\android-sdk"
 On macOS/Linux use `./gradlew :app:assembleDebug`. The debug build installs alongside a
 release build as `app.inkdark.reader.debug` ("InkDark debug").
 
-**🔐 Release 1.2.3 checksum**
+**🔐 Release 1.2.4 checksum**
 
 ```text
-SHA-256 (InkDark-1.2.3.apk):
-7429a8d08c9dbdd3c07a4d0cff60e1d6f2fde3109fd3378c0e4e86698f4d8d00
+SHA-256 (InkDark-1.2.4.apk):
+b8401e11da951ae665df47efc4cd41c79e9a623637d7bf0a35ffbb10e4313cbc
 ```
 
 ### 🧰 Requirements
@@ -234,7 +241,7 @@ SHA-256 (InkDark-1.2.3.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 102 unit tests: parsers, extractors, archives, profiles, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 106 unit tests: parsers, extractors, archives, profiles, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -342,7 +349,7 @@ InkDark/
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 102 JVM unit tests
+├─ app/src/test/                 106 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)
@@ -380,6 +387,15 @@ allowlisted HTTPS release hosts.
 ---
 
 ## 🕰️ Changelog
+
+### 1.2.4
+- **7z, BZ2 and XZ archives**: listing and in-memory preview for 7z (via a short-lived, auto-deleted
+  scratch file in the app's private cache), BZ2 and XZ, including `.tar.bz2` / `.tar.xz`. RAR is
+  proprietary and refused with a clear message.
+- **DOCX text boxes**: text inside Word text boxes / shapes (`w:txbxContent`, DrawingML & VML) is
+  now extracted.
+- 4 new tests (106 total) covering 7z listing/reading, damaged-7z handling, BZ2/XZ single files and
+  tar-inside variants, and DOCX text boxes.
 
 ### 1.2.3
 - **PDF object-stream fix**: compressed PDFs — objects stored in ObjStm streams, as produced by

@@ -25,7 +25,7 @@ guarantees are enforced automatically, and where the limits are.
 | Clipboard hygiene | Copied passages auto-clear after 15 s / 30 s / 1 / 2 min (configurable, off switch) plus **Clear clipboard now** for an instant wipe | `ClipboardGuard` |
 | Tapjacking protection | `filterTouchesWhenObscured = true` on the window decor view | `MainActivity` |
 | HTML isolation | Reader mode extracts text with Jsoup; "Original" mode runs a fully locked-down WebView | `HtmlArticle`, `HtmlOriginalView` |
-| Read-only document access | Files open via the system file picker, incoming share/open intents, or an optional one-time read-only storage grant; every extractor and archive reader works in memory and the app never writes to user storage | Manifest, `DocumentLoader`, `StorageAccess`, `engines/docs`, `engines/archive` |
+| Read-only document access | Files open via the system file picker, incoming share/open intents, or an optional one-time read-only storage grant; every extractor and archive reader works in memory (7z listing uses a short-lived scratch file in the app's private cache, deleted immediately) and the app never writes to user storage | Manifest, `DocumentLoader`, `StorageAccess`, `engines/docs`, `engines/archive` |
 
 ---
 
@@ -166,7 +166,7 @@ AndroidX libraries merge two more permissions and define one signature permissio
 - **Read-only:** the app declares no `WRITE_EXTERNAL_STORAGE`, no `READ_MEDIA_*` and no write
   API is used on user storage. `StorageAccess` contains permission-state helpers only.
 - **Local only:** picked bytes are streamed into memory, decoded or extracted on-device and
-  never sent anywhere. Archive previews stay in memory and are never written to disk.
+  never sent anywhere. Archive previews stay in memory; the one exception is 7z listing/preview, which uses a short-lived scratch file in the app's private cache directory that is deleted immediately after reading. Original files are never modified.
 - **Legacy request flag:** `android:requestLegacyExternalStorage="true"` lets raw `file://`
   reads work on Android 10 with `READ_EXTERNAL_STORAGE`; Android 11+ ignores it and uses
   `MANAGE_EXTERNAL_STORAGE` instead.

@@ -339,6 +339,22 @@ class DocumentExtractorTest {
     }
 
     @Test
+    fun `docx text box content is extracted`() {
+        val doc =
+            """<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:r><w:t>Before box</w:t></w:r></w:p><w:p><w:r><w:pict><v:shape><v:textbox><w:txbxContent><w:p><w:r><w:t>Text box content</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p></w:body></w:document>"""
+        val bytes = zipText(
+            listOf(
+                "[Content_Types].xml" to
+                    """<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>""",
+                "word/document.xml" to doc,
+            ),
+        )
+        val out = DocumentExtractor.extract(Formats.fromName("doc.docx")!!, bytes)
+        assertTrue(out.text.contains("Before box"))
+        assertTrue(out.text.contains("Text box content"))
+    }
+
+    @Test
     fun `xlsx sheets cells are extracted tab separated`() {
         val bytes = zipText(
             listOf(

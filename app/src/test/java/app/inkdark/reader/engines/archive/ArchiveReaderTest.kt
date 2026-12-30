@@ -2,6 +2,8 @@ package app.inkdark.reader.engines.archive
 
 import app.inkdark.reader.core.Formats
 import app.inkdark.reader.engines.docs.ExtractionException
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -29,6 +31,18 @@ class ArchiveReaderTest {
     private fun gzip(data: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write(data) }
+        return out.toByteArray()
+    }
+
+    private fun bz2(data: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        BZip2CompressorOutputStream(out).use { it.write(data) }
+        return out.toByteArray()
+    }
+
+    private fun xz(data: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        XZCompressorOutputStream(out).use { it.write(data) }
         return out.toByteArray()
     }
 
@@ -105,7 +119,39 @@ class ArchiveReaderTest {
     }
 
     @Test
-    fun `unsupported archives fail with clear messages`() {
+    fun `bz2 and xz single files are listed and read`() {
+        val bz2Fmt = Formats.fromName("hello.txt.bz2")!!
+        val bz2Bytes = bz2("hello bzip2".toByteArray(Charsets.UTF_8))
+        val bz2Listing = ArchiveReader.list(bz2Bytes, bz2Fmt, "hello.txt.bz2")
+        assertEquals(1, bz2Listing.entries.size)
+        assertEquals("hello.txt", bz2Listing.entries[0].name)
+        assertArrayEquals("hello bzip2".toByteArray(Charsets.UTF_8), ArchiveReader.readEntry(bz2Bytes, bz2Fmt, "hello.txt", "hello.txt.bz2"))
+
+        val xzFmt = Formats.fromName("hello.txt.xz")!!
+        val xzBytes = xz("hello xz".toByteArray(Charsets.UTF_8))
+        val xzListing = ArchiveReader.list(xzBytes, xzFmt, "hello.txt.xz")
+        assertEquals(1, xzListing.entries.size)
+        assertEquals("hello.txt", xzListing.entries[0].name)
+        assertArrayEquals("hello xz".toByteArray(Charsets.UTF_8), ArchiveReader.readEntry(xzBytes, xzFmt, "hello.txt", "hello.txt.xz"))
+    }
+
+    @Test
+    fun `tar dot bz2 and tar dot xz list their entries`() {
+        val tbz2Fmt = Formats.fromName("bundle.tar.bz2")!!
+        val tbz2Bytes = bz2(tar(listOf("inside.txt" to "hello tar bz2")))
+        val tbz2Listing = ArchiveReader.list(tbz2Bytes, tbz2Fmt, "bundle.tar.bz2")
+        assertEquals(listOf("inside.txt"), tbz2Listing.entries.map { it.name })
+        assertEquals("hello tar bz2", String(ArchiveReader.readEntry(tbz2Bytes, tbz2Fmt, "inside.txt", "bundle.tar.bz2"), Charsets.UTF_8))
+
+        val txzFmt = Formats.fromName("bundle.tar.xz")!!
+        val txzBytes = xz(tar(listOf("inside.txt" to "hello tar xz")))
+        val txzListing = ArchiveReader.list(txzBytes, txzFmt, "bundle.tar.xz")
+        assertEquals(listOf("inside.txt"), txzListing.entries.map { it.name })
+        assertEquals("hello tar xz", String(ArchiveReader.readEntry(txzBytes, txzFmt, "inside.txt", "bundle.tar.xz"), Charsets.UTF_8))
+    }
+
+    @Test
+    fun `unsupported and damaged archives fail with clear messages`() {
         val rar = Formats.fromName("bundle.rar")!!
         try {
             ArchiveReader.list("Rar!".toByteArray(Charsets.US_ASCII), rar)
@@ -114,13 +160,36 @@ class ArchiveReaderTest {
             assertTrue(e.message!!.contains("RAR"))
         }
         val sevenZip = Formats.fromName("bundle.7z")!!
+        val scratch = java.nio.file.Files.createTempDirectory("inkdark-7z-bad").toFile()
         try {
-            ArchiveReader.list(byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C), sevenZip)
+            ArchiveReader.list(byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C), sevenZip, scratchDir = scratch)
             fail("expected ExtractionException")
         } catch (e: ExtractionException) {
             assertTrue(e.message!!.contains("7Z"))
+        } finally {
+            scratch.deleteRecursively()
         }
     }
+
+    @Test
+    fun `7z entries are listed and read`() {
+        val fixture = java.util.Base64.getDecoder().decode(sevenZFixture)
+        val fmt = Formats.fromName("bundle.7z")!!
+        val scratch = java.nio.file.Files.createTempDirectory("inkdark-7z").toFile()
+        try {
+            val listing = ArchiveReader.list(fixture, fmt, "bundle.7z", scratchDir = scratch)
+            assertEquals(2, listing.totalEntries)
+            assertEquals(listOf("folder/data.json", "notes.txt"), listing.entries.map { it.name }.sorted())
+            val notes = String(ArchiveReader.readEntry(fixture, fmt, "notes.txt", "bundle.7z", scratchDir = scratch), Charsets.UTF_8)
+            assertEquals("hello 7z", notes)
+        } finally {
+            scratch.deleteRecursively()
+        }
+    }
+
+    // A minimal valid 7z (notes.txt = "hello 7z", folder/data.json = "{}") generated with py7zr.
+    private val sevenZFixture =
+        "N3q8ryccAATsqV1m0AAAAAAAAAAWAAAAAAAAAL9la3YBAAl7fWhlbGxvIDd6AOABFwC6XQAAgTMHrg/Ox1yBCQqQD15xueAptWQdvKDlwAdSAytxgG6Xp+dLMh2fyxlUOFHjGKU55j00F0YPHEd1UKvhJMCbbQkGZu8TLDtGkBt3/3kCmX6ZjTslXownQRovuf5ZvZkDqvMkICjwGC1fO7RDkJu4jCv8si9cDIgOtXUPXmU8RT/7sp6uq1WEt/psGh52Yp2kT7hMbiHjVZ5Ir1DpAU1nTwdDjW50DYOJ/kiID7Aan+AOhMr9Qx4AAAAAFwYOAQmAwgAHCwEAASEhARgMgRgAAA=="
 
     @Test
     fun `entry preview cap is enforced`() {

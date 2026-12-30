@@ -126,7 +126,9 @@ object OfficeExtractor {
                     "tab" -> sb.append('\t')
                     "br", "cr" -> sb.append('\n')
                     "noBreakHyphen" -> sb.append('-')
-                    "del", "delText", "instrText", "fldChar", "drawing", "pict", "object", "commentReference", "footnoteReference", "endnoteReference" -> Unit
+                    "txbxContent" -> appendTextBox(child, sb)
+                    "drawing", "pict", "object" -> appendTextBoxesWithin(child, sb)
+                    "del", "delText", "instrText", "fldChar", "commentReference", "footnoteReference", "endnoteReference" -> Unit
                     "rPr", "pPr", "sectPr" -> Unit
                     else -> walk(child)
                 }
@@ -134,6 +136,24 @@ object OfficeExtractor {
         }
         walk(p)
         return sb.toString()
+    }
+
+    /** Text from a single w:txbxContent (a text box / shape body). */
+    private fun appendTextBox(tb: Element, sb: StringBuilder) {
+        for (tp in tb.children().filter { localOf(it) == "p" }) {
+            val t = docxParagraphText(tp)
+            if (t.isNotBlank()) {
+                if (sb.isNotEmpty() && sb.last() != '\n') sb.append('\n')
+                sb.append(t)
+            }
+        }
+    }
+
+    /** Text from every w:txbxContent nested inside [el] (DrawingML / VML text boxes). */
+    private fun appendTextBoxesWithin(el: Element, sb: StringBuilder) {
+        for (tb in descendantsByLocal(el, "txbxContent")) {
+            appendTextBox(tb, sb)
+        }
     }
 
     // ---------------------------------------------------------------------------------------
