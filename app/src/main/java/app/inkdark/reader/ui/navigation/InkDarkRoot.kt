@@ -1,9 +1,12 @@
 package app.inkdark.reader.ui.navigation
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +37,7 @@ import app.inkdark.reader.MainActivity
 import app.inkdark.reader.core.DocMeta
 import app.inkdark.reader.core.DocumentLoader
 import app.inkdark.reader.core.Formats
+import app.inkdark.reader.core.StorageAccess
 import app.inkdark.reader.security.ApplySecureFlag
 import app.inkdark.reader.ui.about.AboutScreen
 import app.inkdark.reader.ui.automation.AutomationScreen
@@ -46,7 +50,6 @@ import app.inkdark.reader.ui.reader.readerTargetFromJson
 import app.inkdark.reader.ui.reader.readerTargetToJson
 import app.inkdark.reader.ui.security.SecurityScreen
 import app.inkdark.reader.ui.settings.SettingsScreen
-import app.inkdark.reader.ui.storage.StorageScreen
 import app.inkdark.reader.ui.theme.InkColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,6 +92,48 @@ fun InkDarkRoot(activity: MainActivity) {
     }
 
     val openTarget: (ReaderTarget) -> Unit = { t -> targetJson = readerTargetToJson(t) }
+
+    // ---------- System file picker (the only "Open a file" path) ----------
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) openUri(context, app, uri, showMessage, openTarget)
+    }
+    val fallbackPickFile = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) openUri(context, app, uri, showMessage, openTarget)
+    }
+    val openFilePicker: () -> Unit = {
+        // Returning from the picker must not re-lock the reader that just opened a file.
+        app.lockManager.beginExternalFlow()
+        val opened = runCatching { pickFile.launch(arrayOf("*/*")) }.isSuccess
+        if (!opened) {
+            runCatching { fallbackPickFile.launch("*/*") }.onFailure {
+                showMessage("No system file picker is available on this device")
+            }
+        }
+    }
+
+    // ---------- One-time storage permission request (after intro, never repeated) ----------
+    val legacyPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) showMessage("Storage access granted — files open read-only")
+    }
+    LaunchedEffect(showIntro, locked) {
+        if (showIntro || locked) return@LaunchedEffect
+        if (uiPrefs.getBoolean("storage_asked", false)) return@LaunchedEffect
+        if (StorageAccess.hasRawAccess(context)) {
+            uiPrefs.edit().putBoolean("storage_asked", true).apply()
+            return@LaunchedEffect
+        }
+        uiPrefs.edit().putBoolean("storage_asked", true).apply()
+        app.lockManager.beginExternalFlow()
+        if (StorageAccess.needsLegacyRuntimePermission()) {
+            runCatching { legacyPermission.launch(Manifest.permission.READ_EXTERNAL_STORAGE) }
+        } else {
+            for (intent in StorageAccess.allFilesSettingsIntents(context)) {
+                if (runCatching { context.startActivity(intent) }.isSuccess) break
+            }
+        }
+    }
 
     // ---------- Update check (at most once per 24h, only when enabled and unlocked) ----------
     LaunchedEffect(showIntro, locked, settings.autoUpdateCheck) {
@@ -162,16 +207,10 @@ fun InkDarkRoot(activity: MainActivity) {
                     onBack = { route = "home" },
                 )
                 route == "about" -> AboutScreen(onBack = { route = "home" })
-                route == "storage" -> StorageScreen(
-                    onOpenUri = { uri -> openUri(context, app, uri, showMessage, openTarget) },
-                    onBeforeExternal = { app.lockManager.beginExternalFlow() },
-                    onMessage = showMessage,
-                    onBack = { route = "home" },
-                )
                 else -> HomeScreen(
                     entries = entries,
                     settings = settings,
-                    onOpenStorage = { route = "storage" },
+                    onOpenFile = openFilePicker,
                     onOpenEntry = { entry ->
                         openTarget(
                             ReaderTarget(
@@ -294,15 +333,19 @@ private fun openUri(
     val byName = Formats.fromName(meta.name)
     val byMime = Formats.fromMime(meta.mime)
     if (byName == null && byMime == null) {
-        // Some file providers report generic MIME types for source/config files. Let those
-        // reach the reader, where binary detection refuses anything that is not text. Clearly
-        // binary MIME types (PDF, images, archives, media, Office) are refused immediately.
+        // Unknown extensions and generic MIME types reach the reader, which sniffs formats
+        // from magic bytes (PDF, EPUB, Office, images, archives) or decodes them as text.
+        // Only clearly non-document media are refused up front.
         val normalizedMime = meta.mime?.lowercase()?.substringBefore(';')?.trim().orEmpty()
-        val generic = normalizedMime.isEmpty() ||
-            normalizedMime == "application/octet-stream" ||
-            normalizedMime == "binary/octet-stream"
-        if (!generic) {
-            onMessage("InkDark can't open ${meta.name.take(42)}: only text formats are supported")
+        val clearlyUnsupported = normalizedMime.startsWith("audio/") ||
+            normalizedMime.startsWith("video/") ||
+            normalizedMime.startsWith("font/") ||
+            normalizedMime == "application/vnd.android.package-archive" ||
+            normalizedMime == "application/x-msdownload" ||
+            normalizedMime == "application/x-executable" ||
+            normalizedMime == "application/x-sharedlib"
+        if (clearlyUnsupported) {
+            onMessage("InkDark can't open ${meta.name.take(42)}: audio, video, fonts and app packages aren't supported")
             return
         }
     }

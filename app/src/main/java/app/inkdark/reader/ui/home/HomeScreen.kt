@@ -99,6 +99,10 @@ private fun entryCategory(e: DocEntry): HomeCategory = when (
     FormatGroup.HTML -> HomeCategory.WEB
     FormatGroup.JSON, FormatGroup.XML, FormatGroup.CSV -> HomeCategory.DATA
     FormatGroup.CODE -> HomeCategory.CODE
+    FormatGroup.PDF, FormatGroup.EPUB, FormatGroup.MOBI, FormatGroup.WORD,
+    FormatGroup.SPREADSHEET, FormatGroup.PRESENTATION -> HomeCategory.DOCUMENTS
+    FormatGroup.IMAGE -> HomeCategory.IMAGES
+    FormatGroup.ARCHIVE -> HomeCategory.ARCHIVES
     null -> HomeCategory.TEXT
 }
 
@@ -123,7 +127,7 @@ private fun highlighted(text: String, query: String, base: Color, match: Color):
 fun HomeScreen(
     entries: List<DocEntry>,
     settings: AppSettings,
-    onOpenStorage: () -> Unit,
+    onOpenFile: () -> Unit,
     onOpenEntry: (DocEntry) -> Unit,
     onToggleIncognito: () -> Unit,
     onToggleFavorite: (String) -> Unit,
@@ -282,7 +286,7 @@ fun HomeScreen(
                         onOpen = { onOpenEntry(recent) },
                     )
                 } else {
-                    WelcomeCard(onOpenFile = onOpenStorage)
+                    WelcomeCard(onOpenFile = onOpenFile)
                 }
             }
 
@@ -318,7 +322,7 @@ fun HomeScreen(
                 }
                 item(key = "showcase-note") {
                     Text(
-                        text = "PDF, EPUB, Word, images and archives are intentionally left out. InkDark is a text-first reader.",
+                        text = "PDFs are read from their text layer — scanned pages aren't OCR'd. Legacy DOC/XLS/PPT extraction is best-effort, and RAR/7Z/BZ2/XZ archives are recognised but not unpacked.",
                         color = InkColors.Faint,
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
@@ -456,7 +460,7 @@ fun HomeScreen(
             GradientButton(
                 text = "Open a file",
                 icon = Icons.Rounded.FolderOpen,
-                onClick = onOpenStorage,
+                onClick = onOpenFile,
                 modifier = Modifier.shadow(
                     elevation = 18.dp,
                     shape = RoundedCornerShape(16.dp),
@@ -466,7 +470,7 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "SCAN STORAGE · PICK A FILE · TXT · MD · JSON · CODE",
+                text = "OPEN A FILE · PDF · DOCX · EPUB · IMAGES · ZIP",
                 color = InkColors.Faint,
                 fontSize = 9.sp,
                 letterSpacing = 1.1.sp,
@@ -678,7 +682,7 @@ private fun WelcomeCard(onOpenFile: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Every text file, read your way.",
+            text = "Every document, read your way.",
             color = InkColors.Text,
             fontSize = 21.sp,
             fontWeight = FontWeight.Bold,
@@ -686,7 +690,7 @@ private fun WelcomeCard(onOpenFile: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Scan device storage, choose a folder or pick a TXT, MD, HTML, JSON, XML, CSV or code file. InkDark renders it on-device — no accounts, no uploads, no telemetry.",
+            text = "Pick any file through the system picker — text, Markdown, HTML, JSON, XML, CSV, code, PDF, EPUB, MOBI, Word, Excel, PowerPoint, images or ZIP/TAR/GZ archives. InkDark reads and renders it on-device — no accounts, no uploads, no telemetry.",
             color = InkColors.Muted,
             fontSize = 13.sp,
             lineHeight = 19.sp,
@@ -794,6 +798,24 @@ private fun FormatShowcaseCard() {
             color = InkColors.Ember,
             title = "Code",
             detail = "34 languages and configs, line numbers, syntax colours, copyable blocks.",
+        )
+        ShowcaseRow(
+            badges = listOf("PDF", "EPUB", "DOCX", "XLSX"),
+            color = Color(0xFFFF8B7A),
+            title = "Documents",
+            detail = "PDF text layers, EPUB/MOBI books, Word/DOC/ODT/RTF, Excel/PPT slides — extracted on-device. No OCR for scans.",
+        )
+        ShowcaseRow(
+            badges = listOf("PNG", "JPG", "WEBP"),
+            color = InkColors.Teal,
+            title = "Images",
+            detail = "Full-screen on-device viewer with pinch zoom, pan and double-tap zoom.",
+        )
+        ShowcaseRow(
+            badges = listOf("ZIP", "TAR", "GZ"),
+            color = InkColors.InkBlue,
+            title = "Archives",
+            detail = "List ZIP, TAR, GZ and TGZ contents and preview text, documents and images in memory. RAR/7Z/BZ2/XZ aren't unpacked.",
         )
     }
 }

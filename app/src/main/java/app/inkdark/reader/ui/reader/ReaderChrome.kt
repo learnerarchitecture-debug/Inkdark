@@ -333,9 +333,9 @@ internal fun ReaderBinary(
             tint = InkColors.Ember,
             modifier = Modifier.size(40.dp),
         )
-        Text("This looks like a binary file", color = page.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text("This doesn't look like readable text", color = page.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            text = "InkDark only reads text-based formats — TXT, LOG, MD, HTML, XML, JSON, CSV and source code. If this file really is text, force a legacy encoding.",
+            text = "InkDark couldn't recognise this file as a format it reads. It opens TXT, Markdown, HTML, JSON, XML, CSV, code, PDF, EPUB, MOBI, Word, Excel, PowerPoint, images and ZIP/TAR/GZ/TGZ archives. If this really is a text file with an unusual encoding, open it as Windows-1252.",
             color = page.muted,
             fontSize = 12.sp,
             lineHeight = 18.sp,
@@ -366,7 +366,7 @@ internal fun TruncatedStrip(page: PagePalette) {
             modifier = Modifier.size(13.dp),
         )
         Text(
-            text = "Large file · showing the first part only (12 MB / 2.5M characters cap)",
+            text = "Large file · showing the first part only (size limit or 2.5M characters)",
             color = if (page.isLight) Color(0xFF8A5300) else InkColors.Ember,
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Medium,

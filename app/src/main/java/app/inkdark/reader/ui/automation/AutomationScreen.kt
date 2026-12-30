@@ -85,6 +85,14 @@ private fun profileBadge(group: FormatGroup): String = when (group) {
     FormatGroup.XML -> "</>"
     FormatGroup.CSV -> "CSV"
     FormatGroup.CODE -> "CODE"
+    FormatGroup.PDF -> "PDF"
+    FormatGroup.EPUB -> "EPUB"
+    FormatGroup.MOBI -> "MOBI"
+    FormatGroup.WORD -> "DOC"
+    FormatGroup.SPREADSHEET -> "XLS"
+    FormatGroup.PRESENTATION -> "PPT"
+    FormatGroup.IMAGE -> "IMG"
+    FormatGroup.ARCHIVE -> "ZIP"
 }
 
 @Composable

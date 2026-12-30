@@ -106,8 +106,67 @@ class FormatsTest {
     }
 
     @Test
-    fun `out-of-scope binary and office formats are rejected`() {
-        for (name in listOf("book.pdf", "novel.epub", "old.mobi", "report.docx", "sheet.xlsx", "slides.pptx", "photo.png", "archive.zip", "song.mp3", "video.mp4")) {
+    fun `document image and archive formats resolve by extension`() {
+        val pdf = Formats.fromName("book.pdf")!!
+        assertEquals(FormatGroup.PDF, pdf.group)
+        assertEquals("PDF", pdf.badge)
+        assertEquals(HomeCategory.DOCUMENTS, pdf.category)
+        assertTrue(pdf.isTextOutput)
+        assertFalse(pdf.isRawText)
+
+        val epub = Formats.fromName("novel.epub")!!
+        assertEquals(FormatGroup.EPUB, epub.group)
+        assertEquals("EPUB", epub.badge)
+
+        val mobi = Formats.fromName("old.mobi")!!
+        assertEquals(FormatGroup.MOBI, mobi.group)
+        assertEquals("MOBI", mobi.badge)
+
+        val docx = Formats.fromName("report.docx")!!
+        assertEquals(FormatGroup.WORD, docx.group)
+        assertEquals("DOCX", docx.badge)
+        val doc = Formats.fromName("legacy.DOC")!!
+        assertEquals("DOC", doc.badge)
+        val odt = Formats.fromName("notes.odt")!!
+        assertEquals(FormatGroup.WORD, odt.group)
+        assertEquals("ODT", odt.badge)
+        val rtf = Formats.fromName("memo.rtf")!!
+        assertEquals(FormatGroup.WORD, rtf.group)
+        assertEquals("RTF", rtf.badge)
+
+        val xlsx = Formats.fromName("sheet.xlsx")!!
+        assertEquals(FormatGroup.SPREADSHEET, xlsx.group)
+        assertEquals("XLSX", xlsx.badge)
+        val xls = Formats.fromName("old.xls")!!
+        assertEquals("XLS", xls.badge)
+        val pptx = Formats.fromName("slides.pptx")!!
+        assertEquals(FormatGroup.PRESENTATION, pptx.group)
+        assertEquals("PPTX", pptx.badge)
+        val ppt = Formats.fromName("old.ppt")!!
+        assertEquals("PPT", ppt.badge)
+
+        val png = Formats.fromName("photo.png")!!
+        assertEquals(FormatGroup.IMAGE, png.group)
+        assertEquals("PNG", png.badge)
+        assertEquals(HomeCategory.IMAGES, png.category)
+        val jpeg = Formats.fromName("photo.jpeg")!!
+        assertEquals("JPG", jpeg.badge)
+        val webp = Formats.fromName("pic.webp")!!
+        assertEquals("WEBP", webp.badge)
+
+        val zip = Formats.fromName("archive.zip")!!
+        assertEquals(FormatGroup.ARCHIVE, zip.group)
+        assertEquals("ZIP", zip.badge)
+        assertEquals(HomeCategory.ARCHIVES, zip.category)
+        val tgz = Formats.fromName("backup.tgz")!!
+        assertEquals("TGZ", tgz.badge)
+        val sevenZip = Formats.fromName("bundle.7z")!!
+        assertEquals("7Z", sevenZip.badge)
+    }
+
+    @Test
+    fun `source and media formats remain out of scope`() {
+        for (name in listOf("song.mp3", "video.mp4", "font.woff2", "program.exe", "unknown.xyz")) {
             assertNull("$name must not be accepted", Formats.fromName(name))
         }
     }
@@ -122,10 +181,19 @@ class FormatsTest {
         assertEquals(FormatGroup.CSV, Formats.fromMime("text/csv")?.group)
         assertEquals(FormatGroup.TEXT, Formats.fromMime("text/plain")?.group)
 
-        assertNull(Formats.fromMime("application/pdf"))
-        assertNull(Formats.fromMime("image/png"))
-        assertNull(Formats.fromMime("application/zip"))
-        assertNull(Formats.fromMime("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+        assertEquals(FormatGroup.PDF, Formats.fromMime("application/pdf")?.group)
+        assertEquals(FormatGroup.EPUB, Formats.fromMime("application/epub+zip")?.group)
+        assertEquals(FormatGroup.MOBI, Formats.fromMime("application/x-mobipocket-ebook")?.group)
+        assertEquals(FormatGroup.IMAGE, Formats.fromMime("image/png")?.group)
+        assertEquals(FormatGroup.ARCHIVE, Formats.fromMime("application/zip")?.group)
+        assertEquals(
+            FormatGroup.WORD,
+            Formats.fromMime("application/vnd.openxmlformats-officedocument.wordprocessingml.document")?.group,
+        )
+        // SVG stays an XML text document, not a bitmap image.
+        assertEquals(FormatGroup.XML, Formats.fromMime("image/svg+xml")?.group)
+        assertNull(Formats.fromMime("audio/mpeg"))
+        assertNull(Formats.fromMime("video/mp4"))
         assertNull(Formats.fromMime(null))
     }
 

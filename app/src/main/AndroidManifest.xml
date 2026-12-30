@@ -9,11 +9,11 @@
         installer is opened. REQUEST_INSTALL_PACKAGES exists solely to hand that verified package
         to the system installer.
 
-        Storage permissions are read-only and optional: READ_EXTERNAL_STORAGE is requested only
-        on Android 8-10 (maxSdkVersion 29) and MANAGE_EXTERNAL_STORAGE ("All files access") only
-        on Android 11+ when the user chooses to scan device storage for supported text files.
-        Declining both still leaves the Storage Access Framework folder picker, system file
-        picker and incoming share/open intents fully available. No WRITE_EXTERNAL_STORAGE,
+        Storage permissions are read-only and optional: READ_EXTERNAL_STORAGE is requested at most
+        once on Android 8-10 (maxSdkVersion 29) and MANAGE_EXTERNAL_STORAGE ("All files access")
+        at most once on Android 11+ after onboarding, so documents shared from other apps can be
+        opened read-only. Declining both still leaves the system file picker and incoming
+        share/open intents fully available. No WRITE_EXTERNAL_STORAGE,
         location, camera, microphone, contacts or analytics permission is requested. The
         AndroidX Biometric library merges in the two normal permissions USE_BIOMETRIC and
         USE_FINGERPRINT for fingerprint/face unlock.
@@ -70,6 +70,29 @@
                 <data android:mimeType="application/sql" />
                 <data android:mimeType="application/x-httpd-php" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/x-mobipocket-ebook" />
+                <data android:mimeType="application/vnd.amazon.ebook" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/rtf" />
+                <data android:mimeType="application/vnd.oasis.opendocument.text" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/x-tar" />
+                <data android:mimeType="application/gzip" />
+                <data android:mimeType="application/x-gzip" />
+                <data android:mimeType="application/x-rar-compressed" />
+                <data android:mimeType="application/vnd.rar" />
+                <data android:mimeType="application/x-7z-compressed" />
+                <data android:mimeType="application/x-bzip2" />
+                <data android:mimeType="application/x-xz" />
             </intent-filter>
 
             <!-- Share text to InkDark -->
@@ -89,6 +112,35 @@
                 <data android:mimeType="text/csv" />
                 <data android:mimeType="text/markdown" />
                 <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+
+            <!-- Share documents, images and archives to InkDark -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/x-mobipocket-ebook" />
+                <data android:mimeType="application/vnd.amazon.ebook" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/rtf" />
+                <data android:mimeType="application/vnd.oasis.opendocument.text" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/x-tar" />
+                <data android:mimeType="application/gzip" />
+                <data android:mimeType="application/x-gzip" />
+                <data android:mimeType="application/x-rar-compressed" />
+                <data android:mimeType="application/vnd.rar" />
+                <data android:mimeType="application/x-7z-compressed" />
+                <data android:mimeType="application/x-bzip2" />
+                <data android:mimeType="application/x-xz" />
             </intent-filter>
         </activity>
 

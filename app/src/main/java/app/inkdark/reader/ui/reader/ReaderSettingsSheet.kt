@@ -203,7 +203,8 @@ fun ReaderSettingsContent(
             }
         }
 
-        // ---------- Encoding ----------
+        // ---------- Encoding (raw text files only) ----------
+        if (format.isRawText) {
         SectionLabel("Text encoding")
         InkCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -227,6 +228,7 @@ fun ReaderSettingsContent(
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
             )
+        }
         }
 
         OutlineButton(

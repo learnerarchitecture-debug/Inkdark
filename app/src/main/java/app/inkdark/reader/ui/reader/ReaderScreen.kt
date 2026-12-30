@@ -1,5 +1,6 @@
 package app.inkdark.reader.ui.reader
 
+import android.graphics.Bitmap
 import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -78,8 +79,14 @@ import app.inkdark.reader.core.ReaderPrefs
 import app.inkdark.reader.core.TextDecode
 import app.inkdark.reader.core.relativeTime
 import app.inkdark.reader.data.Bookmark
+import app.inkdark.reader.engines.archive.ArchiveEntry
+import app.inkdark.reader.engines.archive.ArchiveListing
+import app.inkdark.reader.engines.archive.ArchiveReader
 import app.inkdark.reader.engines.csv.CsvData
 import app.inkdark.reader.engines.csv.CsvParser
+import app.inkdark.reader.engines.docs.DocumentExtractor
+import app.inkdark.reader.engines.docs.ExtractionException
+import app.inkdark.reader.engines.docs.FormatSniffer
 import app.inkdark.reader.engines.html.HtmlArticle
 import app.inkdark.reader.engines.html.HtmlExtractor
 import app.inkdark.reader.engines.json.JsonDoc
@@ -105,6 +112,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
+private const val BINARY_MAX_BYTES = 32 * 1024 * 1024
+private const val ARCHIVE_PREVIEW_CHAR_CAP = 600_000
+
 private sealed interface LoadState {
     data object Loading : LoadState
     data class Error(val message: String) : LoadState
@@ -120,6 +130,17 @@ private sealed interface LoadState {
         val jsonDoc: JsonDoc?,
         val xmlResult: XmlResult?,
         val csv: CsvData?,
+    ) : LoadState
+    data class Image(
+        val bitmap: Bitmap,
+        val width: Int,
+        val height: Int,
+        val format: DocFormat,
+    ) : LoadState
+    data class Archive(
+        val listing: ArchiveListing,
+        val format: DocFormat,
+        val bytes: ByteArray,
     ) : LoadState
 }
 
@@ -191,17 +212,58 @@ fun ReaderScreen(
     var retryNonce by rememberSaveable { mutableIntStateOf(0) }
     var loadState by remember { mutableStateOf<LoadState>(LoadState.Loading) }
     var recorded by rememberSaveable(target.uri) { mutableStateOf(false) }
+    var archivePreview by remember { mutableStateOf<ArchivePreview?>(null) }
+    var archivePreviewName by remember { mutableStateOf<String?>(null) }
+    var archivePreviewLoading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(target.uri, prefs.encoding, retryNonce) {
         loadState = LoadState.Loading
+        archivePreview = null
+        archivePreviewName = null
+        archivePreviewLoading = false
         val result = runCatching {
             withContext(Dispatchers.IO) {
                 val uri = Uri.parse(target.uri)
-                val bytes = DocumentLoader.readCapped(context, uri)
-                val decoded = TextDecode.decode(bytes.data, prefsState.value.encoding, bytes.truncated)
-                if (decoded.binary) {
-                    LoadState.Binary
-                } else {
+
+                fun loadBinary(fmt: DocFormat, bytes: DocumentLoader.Bytes): LoadState {
+                    if (fmt.group == FormatGroup.IMAGE) {
+                        val bmp = decodeBitmapSafe(bytes.data)
+                            ?: throw ExtractionException(
+                                if (bytes.truncated) "This image is larger than 32 MB, too large to open here."
+                                else "This image couldn't be decoded on this device — it may be damaged or use a variant this device's decoder doesn't support.",
+                            )
+                        return LoadState.Image(bmp, bmp.width, bmp.height, fmt)
+                    }
+                    if (bytes.truncated) {
+                        if (fmt.group == FormatGroup.ARCHIVE) {
+                            throw ExtractionException("This archive is larger than 32 MB, too large to open here.")
+                        }
+                        throw ExtractionException("This document is larger than 32 MB, too large for on-device extraction in InkDark.")
+                    }
+                    if (fmt.group == FormatGroup.ARCHIVE) {
+                        val listing = ArchiveReader.list(bytes.data, fmt, target.name)
+                        return LoadState.Archive(listing, fmt, bytes.data)
+                    }
+                    val extracted = DocumentExtractor.extract(fmt, bytes.data)
+                    val text = extracted.text.replace("\r\n", "\n").replace('\r', '\n')
+                    return LoadState.Ready(
+                        text = text,
+                        lines = text.split('\n'),
+                        encoding = extracted.metaLabel,
+                        truncated = extracted.truncated,
+                        format = fmt,
+                        mdBlocks = null,
+                        article = null,
+                        jsonDoc = null,
+                        xmlResult = null,
+                        csv = null,
+                    )
+                }
+
+                fun decodeRawText(bytes: DocumentLoader.Bytes): LoadState {
+                    val decoded = TextDecode.decode(bytes.data, prefsState.value.encoding, bytes.truncated)
+                    if (decoded.binary) return LoadState.Binary
                     val text = decoded.text.replace("\r\n", "\n").replace('\r', '\n')
                     val lines = text.split('\n')
                     var mdBlocks: List<MdBlock>? = null
@@ -220,7 +282,7 @@ fun ReaderScreen(
                         }
                         else -> Unit
                     }
-                    LoadState.Ready(
+                    return LoadState.Ready(
                         text = text,
                         lines = lines,
                         encoding = decoded.charsetLabel,
@@ -233,20 +295,42 @@ fun ReaderScreen(
                         csv = csv,
                     )
                 }
+
+                if (!format.isRawText) {
+                    val bytes = DocumentLoader.readCapped(context, uri, BINARY_MAX_BYTES)
+                    loadBinary(format, bytes)
+                } else {
+                    val first = DocumentLoader.readCapped(context, uri, TextDecode.MAX_BYTES)
+                    val sniffed = FormatSniffer.sniff(first.data)
+                    if (sniffed != null && !sniffed.isRawText) {
+                        val full = if (first.truncated) {
+                            DocumentLoader.readCapped(context, uri, BINARY_MAX_BYTES)
+                        } else first
+                        loadBinary(sniffed, full)
+                    } else {
+                        decodeRawText(first)
+                    }
+                }
             }
         }
         result.fold(
             onSuccess = { state ->
                 loadState = state
-                if (state is LoadState.Ready && persist && !recorded) {
+                val openedFormat = when (state) {
+                    is LoadState.Ready -> state.format
+                    is LoadState.Image -> state.format
+                    is LoadState.Archive -> state.format
+                    else -> null
+                }
+                if (openedFormat != null && persist && !recorded) {
                     recorded = true
                     library.recordOpen(
                         uri = target.uri,
                         name = target.name,
                         sizeBytes = target.size,
-                        formatGroup = format.group.name,
-                        formatLabel = format.label,
-                        formatBadge = format.badge,
+                        formatGroup = openedFormat.group.name,
+                        formatLabel = openedFormat.label,
+                        formatBadge = openedFormat.badge,
                         incognito = false,
                     )
                     val current = prefsState.value
@@ -258,7 +342,7 @@ fun ReaderScreen(
             onFailure = { e ->
                 if (e is CancellationException) throw e
                 val message = when (e) {
-                    is SecurityException -> "InkDark can't read this file. Re-open it from Open a file, or allow storage access if it came from a scan."
+                    is SecurityException -> "InkDark can't read this file. Re-open it from Open a file — if it came from another app, share it to InkDark again."
                     is java.io.FileNotFoundException -> "The file could not be found. It may have been moved, renamed or deleted."
                     else -> e.message?.takeIf { it.isNotBlank() } ?: "Unknown error while reading the file."
                 }
@@ -267,11 +351,71 @@ fun ReaderScreen(
         )
     }
 
+    fun openArchiveEntry(state: LoadState.Archive, entry: ArchiveEntry) {
+        archivePreviewName = entry.name
+        archivePreview = null
+        archivePreviewLoading = true
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val data = ArchiveReader.readEntry(state.bytes, state.format, entry.name, target.name)
+                    val entryFormat = Formats.fromName(entry.name) ?: FormatSniffer.sniff(data)
+                        ?: DocFormat(FormatGroup.TEXT, "Plain text")
+                    when {
+                        entryFormat.group == FormatGroup.IMAGE -> {
+                            val bmp = decodeBitmapSafe(data)
+                                ?: throw ExtractionException("This image entry couldn't be decoded on this device.")
+                            ArchivePreview.ImagePreview(entry.name, bmp, bmp.width, bmp.height)
+                        }
+                        entryFormat.isTextOutput -> {
+                            var body: String
+                            var meta: String
+                            if (entryFormat.isRawText) {
+                                val decoded = TextDecode.decode(data)
+                                if (decoded.binary) {
+                                    throw ExtractionException("This entry looks like binary data InkDark can't preview.")
+                                }
+                                body = decoded.text.replace("\r\n", "\n").replace('\r', '\n')
+                                meta = "${decoded.charsetLabel} · entry preview"
+                                if (decoded.truncated) meta += " · truncated"
+                            } else {
+                                val extracted = DocumentExtractor.extract(entryFormat, data)
+                                body = extracted.text
+                                meta = extracted.metaLabel.ifBlank { "${entryFormat.badge} · entry preview" }
+                                if (extracted.truncated) meta += " · truncated"
+                            }
+                            if (body.length > ARCHIVE_PREVIEW_CHAR_CAP) {
+                                body = body.substring(0, ARCHIVE_PREVIEW_CHAR_CAP)
+                                meta += " · preview cut to 600k characters"
+                            }
+                            ArchivePreview.TextPreview(entry.name, body, meta)
+                        }
+                        entryFormat.group == FormatGroup.ARCHIVE -> throw ExtractionException(
+                            "Nested archives aren't previewed here. Extract this entry on its own to open it.",
+                        )
+                        else -> throw ExtractionException("InkDark can't preview this kind of entry.")
+                    }
+                }
+            }
+            val resolved = result.getOrElse { e ->
+                if (e is CancellationException) throw e
+                ArchivePreview.Failure(
+                    entry.name,
+                    e.message?.takeIf { it.isNotBlank() } ?: "This entry couldn't be previewed.",
+                )
+            }
+            archivePreview = resolved
+            archivePreviewLoading = false
+        }
+    }
+
     val ready = loadState as? LoadState.Ready
     val mode: ViewMode? = when {
         ready == null -> null
         else -> when (ready.format.group) {
-            FormatGroup.TEXT, FormatGroup.LOG, FormatGroup.CODE -> ViewMode.LINES
+            FormatGroup.TEXT, FormatGroup.LOG, FormatGroup.CODE,
+            FormatGroup.PDF, FormatGroup.EPUB, FormatGroup.MOBI, FormatGroup.WORD,
+            FormatGroup.SPREADSHEET, FormatGroup.PRESENTATION -> ViewMode.LINES
             FormatGroup.MARKDOWN -> if (prefs.mdRendered) ViewMode.BLOCKS else ViewMode.LINES
             FormatGroup.HTML -> when (prefs.htmlMode) {
                 "original" -> ViewMode.HTML_ORIGINAL
@@ -284,6 +428,7 @@ fun ReaderScreen(
                 if (prefs.xmlTree && xr != null && xr.error == null && xr.root != null) ViewMode.XML_TREE else ViewMode.LINES
             }
             FormatGroup.CSV -> if (prefs.csvTable) ViewMode.CSV_TABLE else ViewMode.LINES
+            FormatGroup.IMAGE, FormatGroup.ARCHIVE -> null
         }
     }
 
@@ -337,7 +482,6 @@ fun ReaderScreen(
 
     // ---------- UI state ----------
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var autoScroll by rememberSaveable { mutableStateOf(false) }
@@ -553,6 +697,10 @@ fun ReaderScreen(
 
     BackHandler {
         when {
+            archivePreviewName != null -> {
+                archivePreviewName = null
+                archivePreview = null
+            }
             searchOpen -> closeSearch()
             immersive -> immersive = false
             else -> closeReader()
@@ -571,6 +719,12 @@ fun ReaderScreen(
                 ViewMode.BLOCKS -> append(" · ${blocks?.size ?: 0} blocks")
                 else -> Unit
             }
+        }
+        (loadState as? LoadState.Image)?.let { img ->
+            append(" · ${img.width} × ${img.height} · rendered on-device")
+        }
+        (loadState as? LoadState.Archive)?.let { arc ->
+            append(" · ${arc.listing.totalEntries} ${if (arc.listing.totalEntries == 1) "file" else "files"}")
         }
         if (target.incognito) append(" · incognito")
         if (target.ephemeral) append(" · shared text")
@@ -596,6 +750,8 @@ fun ReaderScreen(
                     onBack = { closeReader() },
                     onToggleSearch = {
                         when {
+                            loadState is LoadState.Image -> onMessage("Search isn't available for images")
+                            loadState is LoadState.Archive -> onMessage("Search isn't available in archive view")
                             mode == ViewMode.HTML_ORIGINAL -> onMessage("Search isn't available in Original HTML view")
                             ready == null -> onMessage("Wait for the file to finish opening")
                             else -> {
@@ -672,6 +828,35 @@ fun ReaderScreen(
                                     onMessage("Re-opening as Windows-1252")
                                     updatePrefs(prefs.copy(encoding = "Windows-1252"))
                                 },
+                            )
+                        }
+                    }
+                    is LoadState.Image -> {
+                        ImageViewer(
+                            bitmap = state.bitmap,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    is LoadState.Archive -> {
+                        if (archivePreviewName != null) {
+                            ArchivePreviewView(
+                                preview = archivePreview,
+                                loading = archivePreviewLoading,
+                                selectedName = archivePreviewName,
+                                page = page,
+                                onBack = {
+                                    archivePreviewName = null
+                                    archivePreview = null
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            ArchiveListView(
+                                listing = state.listing,
+                                format = state.format,
+                                page = page,
+                                onEntryClick = { entry -> openArchiveEntry(state, entry) },
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                     }
@@ -798,24 +983,27 @@ fun ReaderScreen(
             }
         }
 
+        val showDock = mode != null
         if (!immersive) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 10.dp),
-            ) {
-                ReaderDock(
-                    autoScroll = autoScroll,
-                    ttsSpeaking = tts.speaking,
-                    ttsPaused = tts.paused,
-                    progressText = if (mode == ViewMode.HTML_ORIGINAL) "OFFLINE" else "${(progressPercent * 100).roundToInt()}%",
-                    onSettings = { showSettings = true },
-                    onToggleAutoScroll = toggleAutoScroll,
-                    onTtsClick = onTtsClick,
-                    onAddBookmark = addBookmark,
-                    onImmersive = { immersive = true },
-                )
+            if (showDock) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 10.dp),
+                ) {
+                    ReaderDock(
+                        autoScroll = autoScroll,
+                        ttsSpeaking = tts.speaking,
+                        ttsPaused = tts.paused,
+                        progressText = if (mode == ViewMode.HTML_ORIGINAL) "OFFLINE" else "${(progressPercent * 100).roundToInt()}%",
+                        onSettings = { showSettings = true },
+                        onToggleAutoScroll = toggleAutoScroll,
+                        onTtsClick = onTtsClick,
+                        onAddBookmark = addBookmark,
+                        onImmersive = { immersive = true },
+                    )
+                }
             }
         } else {
             Row(

@@ -42,6 +42,8 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +66,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.inkdark.reader.core.AppSettings
+import app.inkdark.reader.core.StorageAccess
 import app.inkdark.reader.security.AppLockStore
 import app.inkdark.reader.security.LOCK_PIN_MAX
 import app.inkdark.reader.security.LOCK_PIN_MIN
@@ -81,9 +87,29 @@ import app.inkdark.reader.ui.components.ScreenHeader
 import app.inkdark.reader.ui.components.SectionLabel
 import app.inkdark.reader.ui.components.StatusPill
 import app.inkdark.reader.ui.components.SwitchRow
-import app.inkdark.reader.ui.storage.rememberRawStorageGranted
 import app.inkdark.reader.ui.theme.InkColors
 import java.util.Locale
+
+/**
+ * Live read-only storage permission state. Re-checks on every ON_RESUME so returning from the
+ * system "All files access" screen or the runtime permission dialog updates the UI.
+ */
+@Composable
+private fun rememberRawStorageGranted(): MutableState<Boolean> {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    val granted = remember { mutableStateOf(StorageAccess.hasRawAccess(context)) }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                granted.value = StorageAccess.hasRawAccess(context)
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return granted
+}
 
 private enum class PinFlow { SETUP, CHANGE, DISABLE }
 
@@ -467,7 +493,7 @@ fun SecurityScreen(
                     AuditRow(
                         icon = Icons.Rounded.SystemUpdate,
                         title = "Update-only network access",
-                        detail = "Reading, decoding and library data never leave this device. INTERNET is used only to check the official release channel and download a newer package over HTTPS from an allowlisted host set; every redirect is re-validated and sizes are capped. REQUEST_INSTALL_PACKAGES exists only to hand a verified package to Android's installer. Optional read-only storage access is used only for local scanning of supported text files; no write, location, camera, contacts or analytics access is requested.",
+                        detail = "Reading, decoding, extraction and library data never leave this device. INTERNET is used only to check the official release channel and download a newer package over HTTPS from an allowlisted host set; every redirect is re-validated and sizes are capped. REQUEST_INSTALL_PACKAGES exists only to hand a verified package to Android's installer. Storage access is optional and requested at most once, so InkDark can read documents you pick; files are never modified or uploaded, and no location, camera, contacts or analytics access is requested.",
                         ok = true,
                         status = "LIMITED",
                     )
@@ -547,12 +573,12 @@ fun SecurityScreen(
                         icon = Icons.Rounded.Storage,
                         title = "Read-only storage access",
                         detail = if (rawStorageGranted) {
-                            "Granted — used only to scan supported text files on this device. Files open read-only and are never modified or uploaded."
+                            "Granted — InkDark asked once after onboarding and only reads a document when you open it. Files stay read-only and are never modified or uploaded."
                         } else {
-                            "Not granted — Choose folder and System picker still work. Granting lets InkDark scan supported text files on-device."
+                            "Not granted. The system file picker still opens any document. You can grant read-only access once in Android settings if you want InkDark to read files shared from other apps."
                         },
                         ok = rawStorageGranted,
-                        status = if (rawStorageGranted) "GRANTED" else "OFF",
+                        status = if (rawStorageGranted) "GRANTED" else "SKIPPED",
                         neutralWhenOff = true,
                     )
                     AuditRow(

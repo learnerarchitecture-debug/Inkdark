@@ -128,6 +128,13 @@ fun badgeColor(group: String, badge: String): Color = when (badge.uppercase()) {
     "{ }", "{}" -> InkColors.InkBlue
     "</>" -> Color(0xFFC4A5FF)
     "CSV", "TSV" -> Color(0xFF7FD6A4)
+    "PDF" -> Color(0xFFFF8B7A)
+    "EPUB", "MOBI" -> Color(0xFF7FD6A4)
+    "DOC", "DOCX", "RTF", "ODT" -> InkColors.InkBlueSoft
+    "XLS", "XLSX" -> Color(0xFF7FD6A4)
+    "PPT", "PPTX" -> InkColors.EmberDeep
+    "PNG", "JPG", "GIF", "WEBP", "BMP", "HEIC", "HEIF" -> InkColors.Teal
+    "ZIP", "TAR", "GZ", "TGZ", "RAR", "7Z", "BZ2", "XZ" -> InkColors.Ember
     else -> when (group) {
         "TEXT" -> InkColors.InkBlueSoft
         "LOG" -> InkColors.Ember
@@ -135,7 +142,14 @@ fun badgeColor(group: String, badge: String): Color = when (badge.uppercase()) {
         "HTML" -> InkColors.EmberDeep
         "JSON" -> InkColors.InkBlue
         "XML" -> Color(0xFFC4A5FF)
-        "CSV" -> Color(0xFF7FD6A4)
+        "CSV" -> InkColors.InkBlueSoft
+        "PDF" -> Color(0xFFFF8B7A)
+        "EPUB", "MOBI" -> Color(0xFF7FD6A4)
+        "WORD" -> InkColors.InkBlueSoft
+        "SPREADSHEET" -> Color(0xFF7FD6A4)
+        "PRESENTATION" -> InkColors.EmberDeep
+        "IMAGE" -> InkColors.Teal
+        "ARCHIVE" -> InkColors.Ember
         else -> Color(0xFF9DB7FF)
     }
 }

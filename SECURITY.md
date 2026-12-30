@@ -1,7 +1,7 @@
 # InkDark Security & Privacy
 
-InkDark is a local-first, read-only text reader. Reading, decoding and library data never
-leave the device. It has no accounts, no telemetry, no ads and no analytics. The only network
+InkDark is a local-first, read-only document reader. Reading, decoding, extraction and library
+data never leave the device. It has no accounts, no telemetry, no ads and no analytics. The only network
 capability is the built-in updater, which checks the official release channel and downloads a
 newer signed package over HTTPS. This document describes what the app actually does, which
 guarantees are enforced automatically, and where the limits are.
@@ -13,7 +13,7 @@ guarantees are enforced automatically, and where the limits are.
 | Property | Implementation | Enforced by |
 | --- | --- | --- |
 | Network access limited to signed updates | One network client (`update/UpdateClient.kt`); HTTPS only; host allowlist `api.github.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`; redirects re-validated; size caps; no credentials or identifiers sent | `scripts/verify-offline.ps1` (source, Gradle, manifests, APK) + unit tests + CI |
-| Minimal permissions | Source manifest declares `INTERNET` + `REQUEST_INSTALL_PACKAGES` (signed updates) and the optional read-only `READ_EXTERNAL_STORAGE` (maxSdkVersion 29) + `MANAGE_EXTERNAL_STORAGE` (local scanning); merged manifest adds only the two normal biometric permissions and androidx.core's signature permission | `verify-offline.ps1`, `aapt2 dump permissions` |
+| Minimal permissions | Source manifest declares `INTERNET` + `REQUEST_INSTALL_PACKAGES` (signed updates) and the optional read-only `READ_EXTERNAL_STORAGE` (maxSdkVersion 29) + `MANAGE_EXTERNAL_STORAGE` (one-time storage access); merged manifest adds only the two normal biometric permissions and androidx.core's signature permission | `verify-offline.ps1`, `aapt2 dump permissions` |
 | Verified updates | Release requires a `sha256:<64 hex>` digest; APK must be a valid package with the same package name, the announced version, a strictly higher version code and a signing certificate matching the installed app; verification failures delete the download | `UpdateManager.verifyPackage`, `UpdateClient`, gate checks |
 | Explicit install consent | Hand-off to Android's system installer requires the user to allow installs from InkDark (`REQUEST_INSTALL_PACKAGES`); the system installer shows its own confirmation and signature check | `UpdateManager`, manifest, `UpdateCard` |
 | No cloud backup / transfer | `allowBackup="false"`, `fullBackupContent="false"`, `dataExtractionRules` excluding every domain | `verify-offline.ps1` |
@@ -25,14 +25,15 @@ guarantees are enforced automatically, and where the limits are.
 | Clipboard hygiene | Copied passages auto-clear after 15 s / 30 s / 1 / 2 min (configurable, off switch) plus **Clear clipboard now** for an instant wipe | `ClipboardGuard` |
 | Tapjacking protection | `filterTouchesWhenObscured = true` on the window decor view | `MainActivity` |
 | HTML isolation | Reader mode extracts text with Jsoup; "Original" mode runs a fully locked-down WebView | `HtmlArticle`, `HtmlOriginalView` |
-| Read-only document access | Files opened via the system picker, a Storage Access Framework folder grant, incoming intents, or an optional local scan for supported text files only; the app never writes to user storage | Manifest, `DocumentLoader`, `StorageAccess` |
+| Read-only document access | Files open via the system file picker, incoming share/open intents, or an optional one-time read-only storage grant; every extractor and archive reader works in memory and the app never writes to user storage | Manifest, `DocumentLoader`, `StorageAccess`, `engines/docs`, `engines/archive` |
 
 ---
 
 ## 2. Network model and offline guarantee
 
-**Reading is offline.** Document text, library entries, progress, bookmarks, settings and PIN
-material never touch the network, and InkDark has no telemetry, crash-reporter or ad SDK.
+**Reading and extraction are offline.** Document text, extracted content, archive previews,
+library entries, progress, bookmarks, settings and PIN material never touch the network, and
+InkDark has no telemetry, crash-reporter or ad SDK.
 Network code exists in exactly one file (`app/src/main/java/app/inkdark/reader/update/UpdateClient.kt`),
 and the privacy gate fails the build if any other source file imports `java.net` /
 `javax.net` or uses an HTTP client class.
@@ -103,7 +104,8 @@ hosts, as any update check does; nothing else about the device or library is sen
 - **No networking dependencies.** `app/build.gradle.kts` and `settings.gradle.kts` contain no
   network, analytics, crash-reporting, ad or remote-image library. Runtime dependencies are
   Compose/Material, AndroidX Activity/Core/Biometric/Lifecycle, Kotlin coroutines and Jsoup
-  (HTML parsing only). The updater uses the JDK's `HttpURLConnection` directly.
+  (HTML/XML/Office/EPUB parsing only). The document, e-book and archive extractors are pure
+  Kotlin/JVM using `java.util.zip`; the updater uses the JDK's `HttpURLConnection` directly.
 - **No WebView escapes.** No JavaScript interface, no JavaScript enabled, no file/content URL
   access, and the only `loadUrl` call is `about:blank` during teardown.
 - **HTML "Original" view is locked down** (`ui/reader/HtmlOriginalView.kt`):
@@ -132,14 +134,14 @@ The privacy gate is documented in [README.md](README.md).
 ## 3. Permissions
 
 `app/src/main/AndroidManifest.xml` declares exactly four permissions: two for the signed
-updater and two optional read-only storage permissions for local text-file scanning.
+updater and two optional read-only storage permissions requested at most once.
 
 | Permission | Origin | Protection level | Why it is there |
 | --- | --- | --- | --- |
-| `android.permission.INTERNET` | InkDark manifest | Normal (install-time) | Contact the allowlisted release hosts over HTTPS to check for and download signed updates. Reading and scanning never use the network. |
+| `android.permission.INTERNET` | InkDark manifest | Normal (install-time) | Contact the allowlisted release hosts over HTTPS to check for and download signed updates. Reading, extraction and archives never use the network. |
 | `android.permission.REQUEST_INSTALL_PACKAGES` | InkDark manifest | Special app access (off until the user allows "Install unknown apps" for InkDark) | Hand a verified update package to Android's system installer |
-| `android.permission.READ_EXTERNAL_STORAGE` (`android:maxSdkVersion="29"`) | InkDark manifest | Runtime on Android 8–10 only; not requested on Android 11+ | Optional read-only scan of shared storage for supported text files on Android 8–10. The runtime dialog appears only when the user taps **Allow storage access** in **Open a file**. |
-| `android.permission.MANAGE_EXTERNAL_STORAGE` | InkDark manifest | Special app access ("All files access", off until the user allows it in system settings); Android 11+ only | Optional read-only scan of shared storage for supported text files on Android 11+. The system settings screen opens only when the user taps **Allow All files access**. |
+| `android.permission.READ_EXTERNAL_STORAGE` (`android:maxSdkVersion="29"`) | InkDark manifest | Runtime on Android 8–10 only; not requested on Android 11+ | Optional read-only access on Android 8–10 so documents shared from other apps can be opened. The runtime dialog appears at most once after onboarding; if declined, InkDark never asks again. |
+| `android.permission.MANAGE_EXTERNAL_STORAGE` | InkDark manifest | Special app access ("All files access", off until the user allows it in system settings); Android 11+ only | Optional read-only access on Android 11+. The system settings screen opens at most once after onboarding; if declined, InkDark never asks again. |
 
 AndroidX libraries merge two more permissions and define one signature permission:
 
@@ -151,32 +153,31 @@ AndroidX libraries merge two more permissions and define one signature permissio
 
 ### Read-only storage access
 
-- **Optional:** declining either storage permission leaves **Choose folder** (Storage Access
-  Framework, `ACTION_OPEN_DOCUMENT_TREE`) and **System picker** (`ACTION_OPEN_DOCUMENT` /
-  `ACTION_GET_CONTENT`) fully functional, and incoming open/share intents continue to work.
+- **Asked once, optional:** after the intro is dismissed and the app is unlocked, `InkDarkRoot`
+  requests read-only access at most once (`inkdark_ui` flag `storage_asked`): the
+  `READ_EXTERNAL_STORAGE` runtime dialog on Android 8–10, or the system "All files access"
+  settings screen on Android 11+. It never asks again and never blocks reading.
+- **Only the system picker opens files:** **Open a file** launches
+  `ACTION_OPEN_DOCUMENT` (`*/*`, falling back to `ACTION_GET_CONTENT`) via the system file
+  picker; there is no storage scanner, folder browser or directory listing in the app.
+  Declining storage access therefore leaves every open route fully functional.
 - **Read-only:** the app declares no `WRITE_EXTERNAL_STORAGE`, no `READ_MEDIA_*` and no write
-  API is used on user storage. `StorageAccess.scanRawStorage` and `scanTree` only list
-  directories and surface files whose extension is in InkDark's supported text formats. Hidden
-  folders, app data and media libraries (`Android`, `DCIM`, `Pictures`, `Movies`, `Music`,
-  `Podcasts`, `Ringtones`, `Alarms`, `Notifications`, `Recordings`, `.thumbnails`) are skipped.
-- **Local only:** scanning runs on a background thread on-device, never sends a file list or
-  document anywhere, and only reads bytes when the user taps a listed file.
-- **Bounded:** a scan stops at 1,200 files, 80,000 visited entries or depth 12.
-- **Folder grants:** a folder chosen via Storage Access Framework is persisted read-only with
-  `takePersistableUriPermission`; the tree URI is kept in app-private SharedPreferences
-  (`inkdark_storage`). If the provider does not offer a persistable grant, the folder works for
-  the current session only.
-- **Legacy request flag:** `android:requestLegacyExternalStorage="true"` lets the read-only raw
-  scan work on Android 10 with `READ_EXTERNAL_STORAGE`; Android 11+ ignores it and uses
+  API is used on user storage. `StorageAccess` contains permission-state helpers only.
+- **Local only:** picked bytes are streamed into memory, decoded or extracted on-device and
+  never sent anywhere. Archive previews stay in memory and are never written to disk.
+- **Legacy request flag:** `android:requestLegacyExternalStorage="true"` lets raw `file://`
+  reads work on Android 10 with `READ_EXTERNAL_STORAGE`; Android 11+ ignores it and uses
   `MANAGE_EXTERNAL_STORAGE` instead.
-- **No binary formats:** the extension/MIME filter plus magic-byte refusal in
-  `BinarySignatures` / `TextDecode` reject PDF, EPUB/MOBI, Office, images, archives, media and
-  compiled binaries even when a provider supplies an opaque name or generic MIME type.
+- **Honest format handling:** supported formats are resolved by extension, MIME type and
+  content sniffing. Media, fonts, app packages and unsupported executable types are rejected
+  with a clear message; text decoding still refuses binary magic in `BinarySignatures` /
+  `TextDecode`, and extracted documents come from pure-Kotlin parsers with size caps (no
+  network, no JavaScript, no macro execution).
 
 **There is no write-storage, media-library, location, camera/microphone, contacts,
 notification or overlay (`SYSTEM_ALERT_WINDOW`) permission.** File access happens through the
-folder/system pickers, URIs handed over by other apps, or the optional local read-only scan.
-URI grants obtained from the system picker are persisted read-only via
+system file picker, URIs handed over by other apps, or the optional one-time read-only storage
+grant. URI grants obtained from the system picker are persisted read-only via
 `takePersistableUriPermission` (best effort; providers that do not offer one are simply
 re-picked after restart).
 
@@ -194,10 +195,10 @@ Everything InkDark remembers lives in **app-private SharedPreferences** in the a
 (Android file-based encryption protects it at rest):
 
 - global settings, reading defaults and per-file overrides;
-- library metadata: display name, content URI or scanned `file://` path, size, format,
+- library metadata: display name, content URI or `file://` path, size, format,
   timestamps, open count, reading progress, bookmarks, favorite flag;
-- storage state (`inkdark_storage`): the tree URI of a folder the user explicitly granted
-  through Storage Access Framework;
+- UI flags (`inkdark_ui`): whether the intro was seen and whether the one-time storage request
+  was already shown;
 - app-lock configuration: enabled flag, PIN length, biometric flag, failure count, lockout
   timestamp, and the PIN verifier (16-byte random salt + PBKDF2 hash);
 - updater state (`inkdark_update`): only the timestamp of the last check and the last version
@@ -338,13 +339,14 @@ state and the local-only storage note.
 
 ## 7. Attack surface
 
-- **Exported components:** only `MainActivity`, and only for the launcher, `VIEW` (text-like
-  and generic `application/octet-stream` MIME types, `content:`/`file:` schemes) and `SEND`
-  (`text/plain` and text-based MIME types). Incoming URIs are resolved through the system
-  ContentResolver; unknown or unsupported formats are rejected with a snackbar. Known binary
-  formats are refused by extension/MIME and by output magic bytes even when a provider reports
-  an opaque name or generic MIME. A `file:` URI from another app is only readable if the app
-  already holds OS storage access to that path; it is opened read-only.
+- **Exported components:** only `MainActivity`, and only for the launcher, `VIEW` (text,
+  document, image, archive and generic `application/octet-stream` MIME types, `content:`/`file:`
+  schemes) and `SEND` (`text/plain`, markup/data, document, image and archive MIME types).
+  Incoming URIs are resolved through the system ContentResolver; formats are resolved by
+  extension, MIME type and content sniffing (magic bytes plus ZIP/CFB metadata). Clearly
+  non-document media and packages (audio, video, fonts, APKs, executables, shared libraries)
+  are rejected up front with a snackbar. A `file:` URI from another app is only readable if
+  the app already holds OS storage access to that path; it is opened read-only.
 - **FileProvider:** `${applicationId}.files`, `exported="false"`, `grantUriPermissions="true"`,
   serving only `cacheDir/shared/` (single-level shared text) and `cacheDir/updates/` (verified
   update packages). Each hand-off is an explicit per-URI grant; nothing outside the app can
@@ -359,17 +361,24 @@ state and the local-only storage note.
   system installer performs its own signature verification and user confirmation.
 - **No services, receivers, widgets, `networkSecurityConfig` exceptions, or
   `SYSTEM_ALERT_WINDOW`.**
-- **Parsers** are pure Kotlin/JVM reading untrusted text: JSON (depth-limited), XML
+- **Parsers** are pure Kotlin/JVM reading untrusted bytes: JSON (depth-limited), XML
   (`XmlPullParser`), Markdown, CSV (5,000-row cap), Jsoup with a strip selector and 12 MB /
-  2.5 M character decode caps. Parsers never eval, compile or execute content.
-- **Storage scans** are read-only listing passes over shared storage or a user-granted SAF
-  tree, run on a background thread with file/entry/depth caps; they never open file contents,
-  never write, and produce only display metadata for supported text extensions.
+  2.5 M character decode caps for raw text. Binary extractors read PDF, EPUB, unencrypted
+  MOBI, OOXML, ODF, RTF and legacy CFB Office files in memory with per-stream/per-entry byte
+  caps (32 MB file read cap, 16 MB archive entry preview cap, 5,000 archive entries). Parsers
+  never eval, compile, execute macros or fetch external resources; failures surface as plain
+  messages. Scanned image-only PDFs and encrypted/DRM files are refused honestly instead of
+  being partially rendered.
+- **Archive previews** are read-only in-memory listings/previews for ZIP, TAR, GZ and TGZ;
+  entries are extracted with size caps and nested archives are not expanded. RAR, 7Z, BZ2 and
+  XZ are recognised but not unpacked. Archive images are decoded through the platform decoder
+  with subsampling; unsupported formats fail with a clear message.
 - **WebView** is used only for the `Original` HTML view, with the lockdown listed above
   (network loads blocked even though the app holds `INTERNET`), and is destroyed when you
   leave the view.
 - **Imported text is not trusted** as HTML in reader mode (Jsoup strips active content) and
-  links are never launched.
+  links are never launched. Extracted document text is plain text; images and archive entries
+  are never rendered as HTML or SVG.
 - **No analytics, crash reporting or advertising SDKs** — verified, not just promised, by the
   privacy gate.
 
@@ -383,8 +392,9 @@ Automated checks (all run in CI, `.github/workflows/android.yml`):
 # 1. Source, dependency, updater and manifest rules (works before any build)
 ./scripts/verify-offline.ps1 -SkipApk
 
-# 2. JVM unit tests (65 tests: formats, text decoding, binary magic refusal,
-#    Markdown/HTML/JSON/CSV parsers, auto profiles, text search, updater helpers)
+# 2. JVM unit tests (90 tests: formats, text decoding, binary magic refusal,
+#    Markdown/HTML/JSON/CSV parsers, PDF/EPUB/MOBI/Office extractors, format sniffer,
+#    archive listing/preview, auto profiles, text search, updater helpers)
 ./gradlew.bat :app:testDebugUnitTest --no-daemon
 
 # 3. Build, then re-run the gate so merged manifests and the APK are scanned
@@ -400,8 +410,8 @@ Manual checks on a release candidate (requires a device or emulator, API 26+):
    `*.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` self-permission.
 2. Settings → apps → InkDark shows Internet, "Install unknown apps" (off by default),
    storage access (runtime on Android 8–10, "All files access" optional on Android 11+), and
-   no Location/Camera/Microphone/Contacts permissions. Storage access stays off until the user
-   taps the allow button in **Open a file**.
+   no Location/Camera/Microphone/Contacts permissions. After onboarding the storage request
+   appears at most once; declining leaves it off and it is never asked again.
 3. Enable app lock with a PIN → cold start locks; wrong PIN five times → 1-minute lockout;
    force-stop and relaunch during lockout → countdown still enforced; Back does not dismiss.
 4. Background the app longer than the auto-lock timeout → locked on return. Open the file
@@ -424,17 +434,19 @@ Manual checks on a release candidate (requires a device or emulator, API 26+):
     Download → Verify → Install: progress appears, checksum/signer pass, the system installer
     opens after allowing installs from InkDark; cancelling leaves the app unchanged.
 13. Tapjack/overlay and recents checks: `adb shell dumpsys package app.inkdark.reader` →
-    `grantedPermissions` contains no location/camera/contacts permissions and no storage grant
-    until the user allows it, and `flags` shows `REQUEST_INSTALL_PACKAGES` (install
-    permission) is not granted until the user allows it.
-14. Storage flows: **Open a file** → tap **Allow storage access** / **Allow All files access**
-    → grant in the system dialog/settings and return → the screen rescans automatically and
-    lists only supported text files (hidden folders, `Android/data`, `DCIM`, `Pictures`,
-    `Movies`, `Music` skipped); tapping a `.txt`/`.md`/`.json`/code file opens it read-only.
-    Deny or skip permission → **Choose folder** and **System picker** still open documents;
-    a chosen folder keeps working after force-stop/relaunch; a PDF renamed `.txt` is refused
-    by magic-byte check instead of being shown as garbled text; revoking storage access and
-    reopening a scanned file shows the re-open/allow guidance.
+    `grantedPermissions` contains no location/camera/contacts permissions and never contains
+    write-storage; storage access appears only if the user allowed the one-time request, and
+    `flags` shows `REQUEST_INSTALL_PACKAGES` (install permission) is not granted until the
+    user allows it.
+14. Storage and format flows: first launch after onboarding shows the optional storage request
+    once (runtime dialog on Android 8–10, "All files access" settings screen on Android 11+);
+    deny it and relaunch → no second prompt; **Open a file** always opens the system file
+    picker and opens a `.txt`/`.md`/`.json`/code file read-only. Open a PDF with a text layer
+    (text extracted; a scanned PDF shows the "no extractable text" message), an EPUB, a
+    DOCX/XLSX/PPTX, a PNG/JPEG (zoom/pan), and a ZIP/TAR/GZ archive (listing + text/image
+    entry preview); open a RAR/7Z file → clear unsupported message. Share a PDF/DOCX/image
+    from another app → it opens in InkDark; share an audio file → clear refusal message.
+    Rename a PDF to `.txt` → content sniffing still opens it as PDF rather than garbled text.
 
 If you find a vulnerability, please report it privately through GitHub Security Advisories on
 the repository rather than opening a public issue with exploit details.

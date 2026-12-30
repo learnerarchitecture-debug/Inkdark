@@ -115,7 +115,7 @@ fun AboutScreen(
                         icon = Icons.Rounded.SystemUpdate,
                         accent = InkColors.Teal,
                         title = "Network only for signed updates",
-                        detail = "Reading, decoding and your library never touch the network. InkDark requests INTERNET for one job only: checking the official release channel for a newer version and downloading it over HTTPS. REQUEST_INSTALL_PACKAGES is used solely to hand a verified package to Android's system installer. Before installation, the SHA-256 checksum, package name, version and signing certificate must all match. Storage access is optional and read-only: READ_EXTERNAL_STORAGE on Android 8–10 or \"All files access\" on Android 11+ lets InkDark scan supported text files on-device; declining it leaves the folder and system pickers working. No write, location, camera, microphone, contacts or analytics access is requested; USE_BIOMETRIC and USE_FINGERPRINT exist only for biometric unlock.",
+                        detail = "Reading, decoding, extraction and your library never touch the network. InkDark requests INTERNET for one job only: checking the official release channel for a newer version and downloading it over HTTPS. REQUEST_INSTALL_PACKAGES is used solely to hand a verified package to Android's system installer. Before installation, the SHA-256 checksum, package name, version and signing certificate must all match. Storage access is optional, read-only and requested at most once after onboarding (READ_EXTERNAL_STORAGE on Android 8–10, \"All files access\" on Android 11+); declining it leaves the system file picker working. No write, location, camera, microphone, contacts or analytics access is requested; USE_BIOMETRIC and USE_FINGERPRINT exist only for biometric unlock.",
                     )
                     SpecRow(
                         icon = Icons.Rounded.CloudOff,
@@ -127,7 +127,7 @@ fun AboutScreen(
                         icon = Icons.Rounded.Storage,
                         accent = InkColors.Ember,
                         title = "Files stay where they are",
-                        detail = "Documents open read-only — through the system picker, a folder you grant through the Storage Access Framework, or a local read-only scan when you allow storage access. InkDark reads a file when you open it and never uploads, copies or edits your originals.",
+                        detail = "Documents open read-only through the system file picker or when shared from another app. InkDark reads and extracts a file on-device when you open it and never uploads, copies or edits your originals. Archive previews stay in memory and are never written to disk.",
                     )
                 }
 
@@ -170,8 +170,26 @@ fun AboutScreen(
                         title = "Code & config",
                         detail = "34 languages including Kotlin, Java, Python, JavaScript/TypeScript, C/C++/C#, Go, Rust, Swift, Shell, PowerShell, SQL, YAML, TOML, Dockerfile and Makefile.",
                     )
+                    FormatLine(
+                        badges = listOf("PDF", "EPUB", "DOCX", "XLS"),
+                        color = Color(0xFFFF8B7A),
+                        title = "Books & documents",
+                        detail = "PDF text layers, EPUB and unencrypted MOBI books, Word (DOCX/DOC/ODT/RTF), Excel (XLSX/XLS) and PowerPoint (PPTX/PPT) are extracted to readable text on-device in pure Kotlin.",
+                    )
+                    FormatLine(
+                        badges = listOf("PNG", "JPG", "WEBP"),
+                        color = InkColors.Teal,
+                        title = "Images",
+                        detail = "PNG, JPEG, GIF, WebP, BMP and device-supported HEIC/HEIF open in a full-screen viewer with pinch zoom, pan and double-tap zoom.",
+                    )
+                    FormatLine(
+                        badges = listOf("ZIP", "TAR", "GZ"),
+                        color = InkColors.InkBlue,
+                        title = "Archives",
+                        detail = "ZIP, TAR, GZ and TGZ archives list their contents and preview text, documents and images in memory.",
+                    )
                     Text(
-                        text = "Out of scope by design: PDF, EPUB, MOBI, Office documents, images and archives. InkDark is a text-first reader.",
+                        text = "Honest limits: PDFs are read from their text layer, so scanned pages need OCR elsewhere. Encrypted or DRM-protected e-books aren't opened. Legacy DOC/XLS/PPT extraction is best-effort. RAR, 7Z, BZ2 and XZ archives are recognised but not unpacked.",
                         color = InkColors.Muted,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -207,7 +225,7 @@ fun AboutScreen(
                 InkCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Kotlin 2.0 · Jetpack Compose · Material 3 · AndroidX", color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = "Open-source components: Kotlin (Apache-2.0), Jetpack Compose and AndroidX (Apache-2.0), Material Icons (Apache-2.0), Jsoup (MIT) for offline HTML extraction. System text-to-speech and BiometricPrompt are provided by Android.",
+                        text = "Open-source components: Kotlin (Apache-2.0), Jetpack Compose and AndroidX (Apache-2.0), Material Icons (Apache-2.0), Jsoup (MIT) for offline HTML extraction. PDF, e-book, Office and archive extraction is original pure-Kotlin code bundled in the app. System text-to-speech and BiometricPrompt are provided by Android.",
                         color = InkColors.Muted,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,

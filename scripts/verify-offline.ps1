@@ -16,8 +16,9 @@
       4. Gradle scan - no third-party network, analytics or ad libraries.
       5. Source manifest - declares exactly four permissions: INTERNET and
          REQUEST_INSTALL_PACKAGES for signed updates, READ_EXTERNAL_STORAGE (maxSdkVersion 29)
-         for optional read-only scanning on Android 8-10, and MANAGE_EXTERNAL_STORAGE for
-         optional read-only scanning on Android 11+; backup and cleartext traffic are disabled.
+         for optional one-time read-only access on Android 8-10, and MANAGE_EXTERNAL_STORAGE
+         for optional one-time read-only access on Android 11+; backup and cleartext traffic
+         are disabled.
       6. Merged manifests - permissions are restricted to that set, the two normal biometric
          permissions and androidx.core's self-defined signature permission; storage
          permissions stay read-only and scoped.
@@ -65,8 +66,8 @@ function Write-Section([string]$Title) {
 # Permissions allowed in the merged manifest / APK.
 # INTERNET + REQUEST_INSTALL_PACKAGES are declared by InkDark solely for signed updates.
 # READ_EXTERNAL_STORAGE (Android 8-10 only, maxSdkVersion 29) and MANAGE_EXTERNAL_STORAGE
-# (Android 11+, "All files access") are optional and only used to locally scan supported
-# text files on-device; the folder picker and system file picker work without either.
+# (Android 11+, "All files access") are optional, requested at most once for read-only
+# document access; the system file picker works without either.
 # USE_BIOMETRIC and USE_FINGERPRINT are normal permissions merged by androidx.biometric for
 # BiometricPrompt. Nothing else (write storage, media libraries, location, camera, contacts,
 # notifications, overlay, advertising id, etc.) is allowed.
@@ -387,9 +388,9 @@ if (-not (Test-Path -LiteralPath $sourceManifestPath)) {
         }
         $managePermNode = $srcPerms | Where-Object { $_.GetAttribute('name', $androidNs) -eq 'android.permission.MANAGE_EXTERNAL_STORAGE' } | Select-Object -First 1
         if ($null -ne $managePermNode -and [string]::IsNullOrEmpty($managePermNode.GetAttribute('maxSdkVersion', $androidNs))) {
-            Write-Pass 'MANAGE_EXTERNAL_STORAGE is not capped by maxSdkVersion (optional Android 11+ scanning)'
+            Write-Pass 'MANAGE_EXTERNAL_STORAGE is not capped by maxSdkVersion (optional Android 11+ storage access)'
         } else {
-            Write-Fail 'MANAGE_EXTERNAL_STORAGE must be declared without maxSdkVersion for optional Android 11+ scanning'
+            Write-Fail 'MANAGE_EXTERNAL_STORAGE must be declared without maxSdkVersion for optional Android 11+ storage access'
         }
         $appNode = $src.SelectSingleNode("/*[local-name()='manifest']/*[local-name()='application']")
         if ($null -eq $appNode) {
@@ -404,7 +405,7 @@ if (-not (Test-Path -LiteralPath $sourceManifestPath)) {
             if ($fullBackup -eq 'false') { Write-Pass 'android:fullBackupContent="false"' } else { Write-Fail 'android:fullBackupContent must be "false"' }
             if (-not [string]::IsNullOrEmpty($extraction)) { Write-Pass "data extraction rules present ($extraction)" } else { Write-Fail 'android:dataExtractionRules must be set so cloud backup and device transfer stay off on Android 12+' }
             if ($cleartext -eq 'false') { Write-Pass 'android:usesCleartextTraffic="false"' } else { Write-Fail 'android:usesCleartextTraffic must be "false"' }
-            if ($legacyStorage -eq 'true') { Write-Pass 'android:requestLegacyExternalStorage="true" (Android 10 read-only scanning)' } else { Write-Fail 'android:requestLegacyExternalStorage must be "true" so read-only raw scanning works on Android 10' }
+            if ($legacyStorage -eq 'true') { Write-Pass 'android:requestLegacyExternalStorage="true" (Android 10 read-only access)' } else { Write-Fail 'android:requestLegacyExternalStorage must be "true" so read-only access works on Android 10' }
         }
     } catch {
         Write-Fail ("Could not parse source manifest: {0}" -f $_.Exception.Message)
@@ -563,7 +564,7 @@ if ($apks.Count -eq 0) {
             }
             if ($bad -eq 0) {
                 $shown = @($permNames | Where-Object { $_ -notlike '*DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION' } | Sort-Object -Unique)
-                Write-Pass ("{0}: permissions = [{1}]  (update-only network, optional read-only storage scan)" -f $rel, ($shown -join ', '))
+                Write-Pass ("{0}: permissions = [{1}]  (update-only network, optional read-only storage access)" -f $rel, ($shown -join ', '))
             }
         }
     }
@@ -575,7 +576,7 @@ if ($apks.Count -eq 0) {
 Write-Host ''
 if ($script:Failures.Count -eq 0) {
     Write-Host ("PRIVACY GATE PASSED - {0} checks, 0 failures." -f $script:Passed) -ForegroundColor Green
-    Write-Host 'Reading and scanning stay on-device. Network access is limited to verified signed updates from the allowlisted release channel.' -ForegroundColor Green
+    Write-Host 'Reading, decoding and extraction stay on-device. Network access is limited to verified signed updates from the allowlisted release channel.' -ForegroundColor Green
     exit 0
 } else {
     Write-Host ("PRIVACY GATE FAILED - {0} failure(s):" -f $script:Failures.Count) -ForegroundColor Red

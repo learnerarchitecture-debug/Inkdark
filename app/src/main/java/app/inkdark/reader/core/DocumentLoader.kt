@@ -16,8 +16,8 @@ data class DocMeta(val name: String, val size: Long, val mime: String?)
 object DocumentLoader {
 
     fun queryMeta(context: Context, uri: Uri): DocMeta {
-        // Raw file paths come from the local storage scanner, which only runs after read-only
-        // storage access is granted. Content URIs come from SAF pickers and other apps.
+        // Raw file paths can arrive from other apps when optional read-only storage access is
+        // granted; content URIs come from the system picker and other apps.
         if (uri.scheme == "file") {
             val file = uri.path?.let { File(it) }
             val name = file?.name?.takeIf { it.isNotBlank() } ?: "Untitled"
