@@ -172,33 +172,39 @@ fun BlocksReader(
                 page = page,
             )
         }
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .then(if (prefs.focusRuler) Modifier.focusRuler(page) else Modifier),
-        ) {
-            SelectionContainer {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 120.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (header != null) {
-                        item(key = "reader-header") { header() }
-                    }
-                    itemsIndexed(
-                        items = blocks,
-                        key = { idx, _ -> "block-$idx" },
-                    ) { _, block ->
-                        BlockView(
-                            block = block,
-                            prefs = prefs,
-                            page = page,
-                            query = query,
-                            onCopyText = onCopyText,
-                        )
+        ZoomableTextReader(
+            prefs = prefs,
+            page = page,
+            stateKey = blocks,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { zp ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (zp.focusRuler) Modifier.focusRuler(page) else Modifier),
+            ) {
+                SelectionContainer {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 120.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (header != null) {
+                            item(key = "reader-header") { header() }
+                        }
+                        itemsIndexed(
+                            items = blocks,
+                            key = { idx, _ -> "block-$idx" },
+                        ) { _, block ->
+                            BlockView(
+                                block = block,
+                                prefs = zp,
+                                page = page,
+                                query = query,
+                                onCopyText = onCopyText,
+                            )
+                        }
                     }
                 }
             }

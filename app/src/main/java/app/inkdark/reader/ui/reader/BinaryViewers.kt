@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkdark.reader.core.DocFormat
 import app.inkdark.reader.core.Formats
+import app.inkdark.reader.core.ReaderPrefs
 import app.inkdark.reader.core.humanSize
 import app.inkdark.reader.engines.archive.ArchiveEntry
 import app.inkdark.reader.engines.archive.ArchiveListing
@@ -395,18 +396,26 @@ internal fun ArchivePreviewView(
                 }
                 preview is ArchivePreview.TextPreview -> {
                     val lines = remember(preview.text) { preview.text.split('\n') }
-                    LazyColumn(
+                    val basePrefs = remember { ReaderPrefs(fontSize = 14f, lineHeight = 1.5f) }
+                    ZoomableTextReader(
+                        prefs = basePrefs,
+                        page = page,
+                        stateKey = preview.text,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        itemsIndexed(lines) { _, line ->
-                            Text(
-                                text = line,
-                                color = page.fg,
-                                fontSize = 14.sp,
-                                lineHeight = 21.sp,
-                            )
+                    ) { zp ->
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            itemsIndexed(lines) { _, line ->
+                                Text(
+                                    text = line,
+                                    color = page.fg,
+                                    fontSize = zp.fontSize.sp,
+                                    lineHeight = (zp.fontSize * zp.lineHeight).sp,
+                                )
+                            }
                         }
                     }
                 }

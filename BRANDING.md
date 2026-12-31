@@ -127,7 +127,8 @@ InkDark bundles **no font files** — the APK stays small and there are no font 
 - **App UI:** Material 3 typography on the platform sans (Roboto on Android).
 - **Reading type:** three system families selectable per document — **Sans**, **Serif**
   (default for prose) and **Mono** (default for logs, JSON, XML, CSV and code). Size defaults to
-  17 sp (logs 13 sp), line height 1.5, both adjustable per file.
+  17 sp (logs 13 sp), line height 1.5, both adjustable per file. A direct pinch temporarily
+  scales text-based readers 1×–3× (reflowing, with a Reset chip); PDF pages zoom up to 5×.
 - **Code:** system monospace, 13–15 sp depending on mode and language.
 - **Wordmark:** the word **InkDark** set bold with an animated ink-gradient shimmer
   (`AnimatedWordmark`), used on the intro and About screens; static `Wordmark` elsewhere.

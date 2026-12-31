@@ -174,7 +174,7 @@ fun AboutScreen(
                         badges = listOf("PDF", "EPUB", "DOCX", "XLS"),
                         color = Color(0xFFFF8B7A),
                         title = "Books & documents",
-                        detail = "PDFs render real white pages on-device (text, images and layout) with pinch-to-zoom right on the page list, pan, a page overview and a text-layer view. EPUB and unencrypted MOBI books, Word (DOCX/DOC/ODT/RTF), Excel (XLSX/XLS) and PowerPoint (PPTX/PPT) are read on-device.",
+                        detail = "PDFs render real white pages on-device (text, images and layout) with pinch-to-zoom right on the page list, pan, a page overview and a text-layer view. Text, code, Markdown, HTML reader, JSON/XML trees, CSV/TSV, EPUB and unencrypted MOBI books, Word (DOCX/DOC/ODT/RTF), Excel (XLSX/XLS) and PowerPoint (PPTX/PPT) are read on-device, with direct pinch-to-zoom (1×–3×) that reflows text and keeps everything crisp; HTML Original keeps its built-in pinch zoom.",
                     )
                     FormatLine(
                         badges = listOf("PNG", "JPG", "WEBP"),
@@ -204,7 +204,7 @@ fun AboutScreen(
                         icon = Icons.Rounded.AutoStories,
                         accent = InkColors.InkBlueSoft,
                         title = "Reading Mode Suite",
-                        detail = "White Paper page by default, plus Void, AMOLED, Sepia and Gray themes · warm night filter off by default · extra dim · serif/sans/mono type with size and line-height controls · focus ruler · word wrap and line numbers · keep screen on · per-file settings memory.",
+                        detail = "White Paper page by default for every format, plus Void, AMOLED, Sepia and Gray themes · warm night filter off by default · extra dim · serif/sans/mono type with size and line-height controls · direct pinch-to-zoom (1×–3×) in all text-based views · focus ruler · word wrap and line numbers · keep screen on · per-file settings memory.",
                     )
                     SpecRow(
                         icon = Icons.Rounded.Bolt,

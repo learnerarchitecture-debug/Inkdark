@@ -23,7 +23,7 @@ object AutoProfiles {
         Profile(FormatGroup.TEXT, "Plain text", "Serif type, 17sp, comfortable line height"),
         Profile(FormatGroup.LOG, "Logs", "Monospace 13sp · line numbers · level tinting"),
         Profile(FormatGroup.MARKDOWN, "Markdown", "Rendered view with serif reading type"),
-        Profile(FormatGroup.HTML, "HTML", "Offline reader mode · dark CSS injected"),
+        Profile(FormatGroup.HTML, "HTML", "Offline reader mode · theme-matched CSS · original pinch zoom"),
         Profile(FormatGroup.JSON, "JSON", "Validated tree view · monospace raw fallback"),
         Profile(FormatGroup.XML, "XML", "Collapsible tree · malformed input shown with line/column"),
         Profile(FormatGroup.CSV, "CSV / TSV", "Table view with sticky header · delimiter auto-detect"),

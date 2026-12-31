@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -127,15 +126,8 @@ fun LineReader(
 
     val searchBg = if (page.isLight) InkColors.EmberDeep.copy(alpha = 0.42f) else InkColors.Ember.copy(alpha = 0.34f)
 
-    val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     val maxLen = remember(lines) { lines.maxOfOrNull { it.length } ?: 0 }
-    val contentWidth = remember(maxLen, prefs.fontSize, prefs.lineNumbers, configuration.screenWidthDp) {
-        val charDp = prefs.fontSize * 0.64f
-        val gutter = if (prefs.lineNumbers) 46f else 0f
-        val needed = (maxLen.coerceAtMost(1400) * charDp + gutter + 40f).dp
-        maxOf(configuration.screenWidthDp.dp, needed)
-    }
     val logColorsEnabled = group == FormatGroup.LOG
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -152,81 +144,93 @@ fun LineReader(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .then(if (prefs.focusRuler) Modifier.focusRuler(page) else Modifier),
-        ) {
-            val listModifier = if (prefs.wordWrap) {
-                Modifier.fillMaxSize()
-            } else {
-                Modifier.fillMaxHeight().width(contentWidth)
+        ZoomableTextReader(
+            prefs = prefs,
+            page = page,
+            stateKey = lines,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { zp ->
+            val contentWidth = remember(maxLen, zp.fontSize, zp.lineNumbers, configuration.screenWidthDp) {
+                val charDp = zp.fontSize * 0.64f
+                val gutter = if (zp.lineNumbers) 46f else 0f
+                val needed = (maxLen.coerceAtMost(1400) * charDp + gutter + 40f).dp
+                maxOf(configuration.screenWidthDp.dp, needed)
             }
-            val containerModifier = if (prefs.wordWrap) {
-                Modifier.fillMaxSize()
-            } else {
-                Modifier.fillMaxSize().horizontalScroll(rememberScrollState())
-            }
-            Box(modifier = containerModifier) {
-                LazyColumn(
-                    state = listState,
-                    modifier = listModifier,
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 110.dp),
-                ) {
-                    if (header != null) {
-                        item(key = "reader-header") { header() }
-                    }
-                    items(
-                        count = lines.size,
-                        key = { idx -> "line-$idx" },
-                    ) { idx ->
-                        val raw = lines[idx]
-                        val display = if (raw.isEmpty()) " " else raw
-                        val annotated: AnnotatedString = remember(idx, raw, highlighted, query, searchBg, logColorsEnabled, page.fg, page.isLight) {
-                            val base = highlighted?.getOrNull(idx)?.let { hl ->
-                                if (query.isEmpty()) hl else hl.highlightQuery(query, searchBg, null)
-                            } ?: run {
-                                val styled = if (logColorsEnabled) {
-                                    AnnotatedString(raw, SpanStyle(color = logLineColor(raw, page)))
-                                } else {
-                                    AnnotatedString(raw)
-                                }
-                                if (query.isEmpty()) styled else styled.highlightQuery(query, searchBg, null)
-                            }
-                            base
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (zp.focusRuler) Modifier.focusRuler(page) else Modifier),
+            ) {
+                val listModifier = if (zp.wordWrap) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier.fillMaxHeight().width(contentWidth)
+                }
+                val containerModifier = if (zp.wordWrap) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier.fillMaxSize().horizontalScroll(rememberScrollState())
+                }
+                Box(modifier = containerModifier) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = listModifier,
+                        contentPadding = PaddingValues(top = 6.dp, bottom = 110.dp),
+                    ) {
+                        if (header != null) {
+                            item(key = "reader-header") { header() }
                         }
-                        val lineHeight = (prefs.fontSize * prefs.lineHeight).sp
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(if (idx == currentLine) page.accent.copy(alpha = 0.10f) else Color.Transparent)
-                                .padding(horizontal = 16.dp, vertical = 1.dp),
-                        ) {
-                            if (prefs.lineNumbers) {
+                        items(
+                            count = lines.size,
+                            key = { idx -> "line-$idx" },
+                        ) { idx ->
+                            val raw = lines[idx]
+                            val display = if (raw.isEmpty()) " " else raw
+                            val annotated: AnnotatedString = remember(idx, raw, highlighted, query, searchBg, logColorsEnabled, page.fg, page.isLight) {
+                                val base = highlighted?.getOrNull(idx)?.let { hl ->
+                                    if (query.isEmpty()) hl else hl.highlightQuery(query, searchBg, null)
+                                } ?: run {
+                                    val styled = if (logColorsEnabled) {
+                                        AnnotatedString(raw, SpanStyle(color = logLineColor(raw, page)))
+                                    } else {
+                                        AnnotatedString(raw)
+                                    }
+                                    if (query.isEmpty()) styled else styled.highlightQuery(query, searchBg, null)
+                                }
+                                base
+                            }
+                            val lineHeight = (zp.fontSize * zp.lineHeight).sp
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(if (idx == currentLine) page.accent.copy(alpha = 0.10f) else Color.Transparent)
+                                    .padding(horizontal = 16.dp, vertical = 1.dp),
+                            ) {
+                                if (zp.lineNumbers) {
+                                    Text(
+                                        text = (idx + 1).toString(),
+                                        color = page.muted.copy(alpha = 0.55f),
+                                        fontSize = (zp.fontSize - 2.5f).coerceAtLeast(9f).sp,
+                                        lineHeight = lineHeight,
+                                        fontFamily = FontFamily.Monospace,
+                                        textAlign = TextAlign.End,
+                                        maxLines = 1,
+                                        modifier = Modifier.width(36.dp).padding(end = 9.dp),
+                                    )
+                                }
                                 Text(
-                                    text = (idx + 1).toString(),
-                                    color = page.muted.copy(alpha = 0.55f),
-                                    fontSize = (prefs.fontSize - 2.5f).coerceAtLeast(9f).sp,
+                                    text = annotated,
+                                    color = page.fg,
+                                    fontSize = zp.fontSize.sp,
                                     lineHeight = lineHeight,
-                                    fontFamily = FontFamily.Monospace,
-                                    textAlign = TextAlign.End,
-                                    maxLines = 1,
-                                    modifier = Modifier.width(36.dp).padding(end = 9.dp),
+                                    fontFamily = zp.font.family,
+                                    fontWeight = if (logColorsEnabled) FontWeight.Medium else FontWeight.Normal,
+                                    softWrap = zp.wordWrap,
+                                    maxLines = if (zp.wordWrap) Int.MAX_VALUE else 1,
+                                    overflow = TextOverflow.Clip,
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
-                            Text(
-                                text = annotated,
-                                color = page.fg,
-                                fontSize = prefs.fontSize.sp,
-                                lineHeight = lineHeight,
-                                fontFamily = prefs.font.family,
-                                fontWeight = if (logColorsEnabled) FontWeight.Medium else FontWeight.Normal,
-                                softWrap = prefs.wordWrap,
-                                maxLines = if (prefs.wordWrap) Int.MAX_VALUE else 1,
-                                overflow = TextOverflow.Clip,
-                                modifier = Modifier.weight(1f),
-                            )
                         }
                     }
                 }

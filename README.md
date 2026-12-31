@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.6-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.6" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.7-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.7" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.6">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.2.6-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.6" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.7">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.2.7-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.7" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.2.6-7C5CFF?style=flat-square" alt="Version 1.2.6" />
+  <img src="https://img.shields.io/badge/Version-1.2.7-7C5CFF?style=flat-square" alt="Version 1.2.7" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-108_passing-2EA043?style=flat-square" alt="108 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-109_passing-2EA043?style=flat-square" alt="109 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,18 +47,32 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.2.6-Direct_PDF_pinch--zoom_%C2%B7_white_pages_%C2%B7_normal_default-2EA043?style=for-the-badge" alt="New in 1.2.6: direct PDF pinch-zoom, white pages and normal default" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.2.7-Pinch--zoom_for_all_formats_%C2%B7_reflowing_text-2EA043?style=for-the-badge" alt="New in 1.2.7: pinch-zoom for all formats with reflowing text" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
 | :--- | :--- | :--- |
-| 🎨 **5 page themes** — Paper (pure white, default), Void, AMOLED, Sepia, Gray<br>🔆 **Night filter & extra dim** (0–100 %, off by default)<br>📏 **Focus ruler** & per-file settings memory<br>👆 **Keep screen on** while reading<br>🎯 **Focus mode**, auto-scroll & read-aloud | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting<br>📚 **PDF, EPUB, MOBI, Office, images & archives** on-device | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — system picker, opt-in read-only storage access<br>🚫 **No analytics, ads, cloud backup or telemetry** |
+| 🎨 **5 page themes** — Paper (pure white, default), Void, AMOLED, Sepia, Gray<br>🔆 **Night filter & extra dim** (0–100 %, off by default)<br>📏 **Focus ruler** & per-file settings memory<br>🤏 **Pinch-to-zoom everywhere** — PDF pages, text/EPUB/Office, Markdown, HTML, JSON/XML, CSV, images<br>👆 **Keep screen on** while reading<br>🎯 **Focus mode**, auto-scroll & read-aloud | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting<br>📚 **PDF, EPUB, MOBI, Office, images & archives** on-device | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — system picker, opt-in read-only storage access<br>🚫 **No analytics, ads, cloud backup or telemetry** |
 
 <p align="center">
   <sub>💡 Reading, decoding, extraction and your library never touch the network. The only network capability is the built-in updater for verified, signed releases.</sub>
 </p>
 
 ---
+
+## 🚀 What's fixed in 1.2.7
+
+- **Pinch-to-zoom on every other format**: all reflowable readers now zoom directly with a
+  pinch — no taps needed. That covers plain text, logs, configs, 34 languages of code, Markdown,
+  HTML reader, JSON/XML trees, CSV/TSV tables, EPUB, MOBI, Word, Excel, PowerPoint, the PDF text
+  view and archive text previews. Pinching changes the temporary type size (1×–3×) so text
+  reflows and stays crisp; scrolling, selection, tree expansion and search keep working, and a
+  chip shows the zoom with **Reset**. Saved settings are never changed. HTML Original keeps its
+  built-in WebView pinch zoom, and images already have pinch/double-tap zoom.
+- **White normal default applies to every format**: the white Paper page, 0 % night filter and
+  auto-night off cover all text, book, Office, data, HTML and PDF views; HTML Reader/Original
+  inject/use the white page palette, and the stale "dark CSS injected" profile note is fixed.
+- 1 new unit test (109 total) covering the text pinch-zoom clamp/scale helper.
 
 ## 🚀 What's fixed in 1.2.6
 
@@ -133,8 +147,12 @@
 ## 🛠️ What it does
 
 ### 🌙 Reading Mode Suite
-- 🎨 Five page themes: **Paper** (pure white, the normal default), **Void**, **AMOLED** (true
-  black), **Sepia** and **Gray**.
+- 🎨 Five page themes: **Paper** (pure white, the normal default for every format), **Void**,
+  **AMOLED** (true black), **Sepia** and **Gray**.
+- 🤏 **Direct pinch-to-zoom** in every reader: PDF pages (inline up to 5× with pan, plus the
+  full-screen viewer), all text/EPUB/MOBI/Office/Markdown/HTML-reader/JSON/XML/CSV views
+  (temporary reflowing type 1×–3× with Reset), HTML Original (WebView zoom) and images
+  (pinch/pan and double-tap).
 - 🌇 **Night filter** (warm amber overlay) and **extra dim**, each 0–100 %, applied over the
   document without dimming the controls; both start at 0 % for a white page by default.
 - 🔤 Serif / Sans / Mono reading type with font size, line height, word wrap and line numbers.
@@ -171,6 +189,11 @@ heavily damaged files may fail with an explanation. RAR is proprietary and refus
 message; 7z, BZ2 and XZ are supported. Nested archives are not expanded inside the archive
 viewer. If PDF page rendering isn't possible on a device, InkDark falls back to its text
 extraction or shows a clear error.
+
+Every text-based view above — line reader, rendered blocks, HTML reader, JSON/XML trees, CSV/TSV
+tables, extracted EPUB/MOBI/Word/Excel/PowerPoint text, the PDF text view and archive text
+previews — supports direct pinch-to-zoom: pinching scales the type size temporarily (1×–3×) so
+text reflows and stays crisp, with a **Reset** chip; saved settings stay untouched.
 
 Large text files are capped at **12 MB / 2.5M characters** with a clear banner; extracted
 documents, images and archives are read up to **32 MB** and archive entry previews up to
@@ -237,9 +260,9 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.6-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.6" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.7-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.7" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.6/InkDark-1.2.6.apk">
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.7/InkDark-1.2.7.apk">
     <img src="https://img.shields.io/badge/Direct_APK-1F6FEB?style=for-the-badge&logo=android&logoColor=white" alt="Direct APK download" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases">
@@ -247,7 +270,7 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
   </a>
 </p>
 
-Signed release APKs (`InkDark-1.2.6.apk`) are attached to GitHub Releases. The latest release
+Signed release APKs (`InkDark-1.2.7.apk`) are attached to GitHub Releases. The latest release
 also ships inside the app: **Automation → Software updates** can check, download and verify it
 for you, and Home shows a banner whenever an update is available. The debug APK is available from the latest **Android CI** workflow run (artifact
 `inkdark-debug-apk`), or build it yourself:
@@ -263,25 +286,25 @@ $env:ANDROID_HOME = "C:\path\to\android-sdk"
 On macOS/Linux use `./gradlew :app:assembleDebug`. The debug build installs alongside a
 release build as `app.inkdark.reader.debug` ("InkDark debug").
 
-**🔐 Release 1.2.4 checksum** *(older release)*
-
-```text
-SHA-256 (InkDark-1.2.4.apk):
-b8401e11da951ae665df47efc4cd41c79e9a623637d7bf0a35ffbb10e4313cbc
-```
-
-**🔐 Release 1.2.5 checksum** *(previous release)*
+**🔐 Release 1.2.5 checksum** *(older release)*
 
 ```text
 SHA-256 (InkDark-1.2.5.apk):
 10ba41086bc8c46a5190c5656c7b1f8329bce5581d862e4aaf4add95faa3c2e6
 ```
 
-**🔐 Release 1.2.6 checksum**
+**🔐 Release 1.2.6 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.2.6.apk):
 41f0226ce05ad33db27d634661f00bb15d69f9a36e04da0ac127baccbbb47d1a
+```
+
+**🔐 Release 1.2.7 checksum**
+
+```text
+SHA-256 (InkDark-1.2.7.apk):
+393e8fb01e312e5b316b15c9b846ce2d7e60a5be1e280360d3a935fd0aadbcbe
 ```
 
 ### 🧰 Requirements
@@ -294,7 +317,7 @@ SHA-256 (InkDark-1.2.6.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 108 unit tests: parsers, extractors (incl. per-page PDF text), archives, profiles, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 109 unit tests: parsers, extractors (incl. per-page PDF text), archives, profiles, pinch-zoom helpers, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -357,7 +380,8 @@ requests and manual dispatch.
    and **Settings**.
 3. **Reader** opens full-screen. The top bar has Back, search, a **⋯** menu (reading settings,
    bookmarks, add bookmark, focus mode, reload) and the dock has settings, auto-scroll,
-   read-aloud, add bookmark and focus mode.
+   read-aloud, add bookmark and focus mode. Pinch directly on the page/content to zoom (PDF
+   pages pan while zoomed; text reflows 1×–3×) and tap **Reset** to return to fit-width.
 4. **Security & privacy** → app lock, biometrics, auto-lock timer, incognito, lock timeout and
    the live security audit.
 5. **Automation** → format profiles, rules, auto-scroll/TTS defaults, backup/restore, software
@@ -402,7 +426,7 @@ InkDark/
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 108 JVM unit tests
+├─ app/src/test/                 109 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)
@@ -440,6 +464,16 @@ allowlisted HTTPS release hosts.
 ---
 
 ## 🕰️ Changelog
+
+### 1.2.7
+- **Direct pinch-to-zoom on every format**: text, logs, code, Markdown, HTML reader, JSON/XML
+  trees, CSV/TSV, EPUB/MOBI/Word/Excel/PowerPoint, PDF text view and archive text previews now
+  pinch-zoom without tapping (reflowing type 1×–3×, Reset chip, saved settings untouched). HTML
+  Original keeps WebView pinch zoom; images already pinch/double-tap zoom.
+- **White normal default everywhere**: Paper (pure white), 0 % night filter and auto-night off
+  apply to all formats; HTML reader/original follow the white page palette and the stale
+  "dark CSS injected" profile text is fixed.
+- 1 new test (109 total) covering the text pinch-zoom helper.
 
 ### 1.2.6
 - **PDF pages zoom directly on the page list**: pinch anywhere on the page list (no tap needed)

@@ -65,19 +65,6 @@ fun CsvTableView(
     val colCount = minOf(totalCols, MAX_TABLE_COLS)
     val shownCols = remember(colCount) { (0 until colCount).toList() }
 
-    val cellSize = prefs.fontSize
-    val widths = remember(data, cellSize) {
-        List(colCount) { c ->
-            var maxLen = headers.getOrNull(c)?.length ?: 0
-            val sample = body.take(80)
-            for (r in sample) {
-                val len = r.getOrNull(c)?.length ?: 0
-                if (len > maxLen) maxLen = len
-            }
-            (maxLen.coerceIn(4, 38) * cellSize * 0.62f + 24f).coerceIn(74f, 260f).dp
-        }
-    }
-
     val searchBg = if (page.isLight) InkColors.EmberDeep.copy(alpha = 0.42f) else InkColors.Ember.copy(alpha = 0.34f)
 
     val matches = remember(body, query, colCount) {
@@ -129,84 +116,104 @@ fun CsvTableView(
             )
         }
 
-        Text(
-            text = buildString {
-                append("${body.size} ${if (body.size == 1) "row" else "rows"} · $colCount ${if (colCount == 1) "column" else "columns"}")
-                if (totalCols > colCount) append(" (${totalCols - colCount} more hidden)")
-                append(" · delimiter: ${CsvParser.delimiterLabel(data.delimiter)}")
-                if (data.truncated) append(" · truncated at ${CsvParser.MAX_ROWS} rows")
-            },
-            color = page.muted,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-        )
-
-        if (data.rows.isEmpty()) {
-            Text(
-                text = "This file has no rows.",
-                color = page.muted,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(20.dp),
-            )
-            return@Column
-        }
-
-        if (hasHeader) {
-            Box(modifier = Modifier.fillMaxWidth().background(page.surface)) {
-                Row(modifier = Modifier.horizontalScroll(hScroll)) {
-                    for (c in shownCols) {
-                        val text = headers.getOrNull(c) ?: ""
-                        Text(
-                            text = cellAnnotated(text, query, searchBg),
-                            color = page.fg,
-                            fontSize = (cellSize - 1f).coerceAtLeast(11f).sp,
-                            lineHeight = (cellSize * 1.35f).sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = prefs.font.family,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 9.dp),
-                        )
+        ZoomableTextReader(
+            prefs = prefs,
+            page = page,
+            stateKey = data,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { zp ->
+            val cellSize = zp.fontSize
+            val widths = remember(data, cellSize) {
+                List(colCount) { c ->
+                    var maxLen = headers.getOrNull(c)?.length ?: 0
+                    val sample = body.take(80)
+                    for (r in sample) {
+                        val len = r.getOrNull(c)?.length ?: 0
+                        if (len > maxLen) maxLen = len
                     }
+                    (maxLen.coerceIn(4, 38) * cellSize * 0.62f + 24f).coerceIn(74f, 260f).dp
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(page.divider))
-        }
+            Column(modifier = Modifier.fillMaxSize()) {
+                Text(
+                    text = buildString {
+                        append("${body.size} ${if (body.size == 1) "row" else "rows"} · $colCount ${if (colCount == 1) "column" else "columns"}")
+                        if (totalCols > colCount) append(" (${totalCols - colCount} more hidden)")
+                        append(" · delimiter: ${CsvParser.delimiterLabel(data.delimiter)}")
+                        if (data.truncated) append(" · truncated at ${CsvParser.MAX_ROWS} rows")
+                    },
+                    color = page.muted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                )
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 112.dp),
-        ) {
-            itemsIndexed(body, key = { idx, _ -> "csv-row-$idx" }) { rIdx, row ->
-                val isCurrent = rIdx == currentRow
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            when {
-                                isCurrent -> page.accent.copy(alpha = 0.14f)
-                                rIdx % 2 == 1 -> page.fg.copy(alpha = 0.03f)
-                                else -> Color.Transparent
-                            },
-                        )
-                        .horizontalScroll(hScroll),
-                ) {
-                    for (c in shownCols) {
-                        val text = row.getOrNull(c) ?: ""
-                        Text(
-                            text = cellAnnotated(text, query, searchBg),
-                            color = if (text.isEmpty()) page.muted.copy(alpha = 0.5f) else page.fg,
-                            fontSize = cellSize.sp,
-                            lineHeight = (cellSize * 1.4f).sp,
-                            fontFamily = prefs.font.family,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp),
-                        )
+                if (data.rows.isEmpty()) {
+                    Text(
+                        text = "This file has no rows.",
+                        color = page.muted,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(20.dp),
+                    )
+                } else {
+                    if (hasHeader) {
+                        Box(modifier = Modifier.fillMaxWidth().background(page.surface)) {
+                            Row(modifier = Modifier.horizontalScroll(hScroll)) {
+                                for (c in shownCols) {
+                                    val text = headers.getOrNull(c) ?: ""
+                                    Text(
+                                        text = cellAnnotated(text, query, searchBg),
+                                        color = page.fg,
+                                        fontSize = (cellSize - 1f).coerceAtLeast(11f).sp,
+                                        lineHeight = (cellSize * 1.35f).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = zp.font.family,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 9.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(page.divider))
+                    }
+
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(bottom = 112.dp),
+                    ) {
+                        itemsIndexed(body, key = { idx, _ -> "csv-row-$idx" }) { rIdx, row ->
+                            val isCurrent = rIdx == currentRow
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        when {
+                                            isCurrent -> page.accent.copy(alpha = 0.14f)
+                                            rIdx % 2 == 1 -> page.fg.copy(alpha = 0.03f)
+                                            else -> Color.Transparent
+                                        },
+                                    )
+                                    .horizontalScroll(hScroll),
+                            ) {
+                                for (c in shownCols) {
+                                    val text = row.getOrNull(c) ?: ""
+                                    Text(
+                                        text = cellAnnotated(text, query, searchBg),
+                                        color = if (text.isEmpty()) page.muted.copy(alpha = 0.5f) else page.fg,
+                                        fontSize = cellSize.sp,
+                                        lineHeight = (cellSize * 1.4f).sp,
+                                        fontFamily = zp.font.family,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp),
+                                    )
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(page.divider.copy(alpha = 0.55f)))
+                        }
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(page.divider.copy(alpha = 0.55f)))
             }
         }
     }

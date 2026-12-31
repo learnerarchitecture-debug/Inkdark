@@ -201,27 +201,34 @@ fun JsonTreeView(
                 page = page,
             )
         }
-        LazyColumn(
-            state = listState,
+        ZoomableTextReader(
+            prefs = prefs,
+            page = page,
+            stateKey = root,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 116.dp),
-        ) {
-            if (banner != null) {
-                item(key = "tree-banner") { banner() }
-            }
-            itemsIndexed(rows, key = { _, r -> "json:${r.path}" }) { _, row ->
-                JsonRowItem(
-                    row = row,
-                    isCurrent = row.path == currentPath,
-                    query = query,
-                    searchBg = searchBg,
-                    palette = palette,
-                    page = page,
-                    prefs = prefs,
-                    onToggle = {
-                        expanded = if (row.path in expanded) expanded - row.path else expanded + row.path
-                    },
-                )
+        ) { zp ->
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 116.dp),
+            ) {
+                if (banner != null) {
+                    item(key = "tree-banner") { banner() }
+                }
+                itemsIndexed(rows, key = { _, r -> "json:${r.path}" }) { _, row ->
+                    JsonRowItem(
+                        row = row,
+                        isCurrent = row.path == currentPath,
+                        query = query,
+                        searchBg = searchBg,
+                        palette = palette,
+                        page = page,
+                        prefs = zp,
+                        onToggle = {
+                            expanded = if (row.path in expanded) expanded - row.path else expanded + row.path
+                        },
+                    )
+                }
             }
         }
     }

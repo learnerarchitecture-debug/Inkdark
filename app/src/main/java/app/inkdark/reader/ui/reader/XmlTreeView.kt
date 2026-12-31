@@ -228,67 +228,74 @@ fun XmlTreeView(
                 page = page,
             )
         }
-        LazyColumn(
-            state = listState,
+        ZoomableTextReader(
+            prefs = prefs,
+            page = page,
+            stateKey = root,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 116.dp),
-        ) {
-            if (banner != null) {
-                item(key = "tree-banner") { banner() }
-            }
-            itemsIndexed(rows, key = { _, r -> "xml:${r.path}" }) { _, row ->
-                val annotated: AnnotatedString = remember(row, palette, query, searchBg) {
-                    val base = when (row) {
-                        is XmlRow.Open -> buildXmlOpenAnnotated(row, palette, page.muted)
-                        is XmlRow.TextNode -> AnnotatedString(row.value)
-                        is XmlRow.Close -> buildAnnotatedString {
-                            withStyle(SpanStyle(color = palette.punctuation)) { append("</") }
-                            withStyle(SpanStyle(color = palette.keyword, fontWeight = FontWeight.SemiBold)) { append(row.tag) }
-                            withStyle(SpanStyle(color = palette.punctuation)) { append(">") }
-                        }
-                    }
-                    if (query.isEmpty() || row is XmlRow.Close) base else base.highlightQuery(query, searchBg, null)
+        ) { zp ->
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 116.dp),
+            ) {
+                if (banner != null) {
+                    item(key = "tree-banner") { banner() }
                 }
-                val isCurrent = row.path == currentPath
-                val rowModifier = Modifier
-                    .fillMaxWidth()
-                    .background(if (isCurrent) page.accent.copy(alpha = 0.13f) else Color.Transparent)
-                    .then(
-                        if (row is XmlRow.Open && row.expandable) {
-                            Modifier.clickable {
-                                expanded = if (row.path in expanded) expanded - row.path else expanded + row.path
+                itemsIndexed(rows, key = { _, r -> "xml:${r.path}" }) { _, row ->
+                    val annotated: AnnotatedString = remember(row, palette, query, searchBg) {
+                        val base = when (row) {
+                            is XmlRow.Open -> buildXmlOpenAnnotated(row, palette, page.muted)
+                            is XmlRow.TextNode -> AnnotatedString(row.value)
+                            is XmlRow.Close -> buildAnnotatedString {
+                                withStyle(SpanStyle(color = palette.punctuation)) { append("</") }
+                                withStyle(SpanStyle(color = palette.keyword, fontWeight = FontWeight.SemiBold)) { append(row.tag) }
+                                withStyle(SpanStyle(color = palette.punctuation)) { append(">") }
                             }
-                        } else Modifier,
-                    )
-                    .padding(start = (4 + row.depth * 14).dp, end = 12.dp, top = 3.dp, bottom = 3.dp)
-                Row(modifier = rowModifier, verticalAlignment = Alignment.Top) {
-                    Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                        if (row is XmlRow.Open && row.expandable) {
-                            Icon(
-                                imageVector = if (row.expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight,
-                                contentDescription = if (row.expanded) "Collapse" else "Expand",
-                                tint = page.muted,
-                                modifier = Modifier.size(18.dp),
+                        }
+                        if (query.isEmpty() || row is XmlRow.Close) base else base.highlightQuery(query, searchBg, null)
+                    }
+                    val isCurrent = row.path == currentPath
+                    val rowModifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (isCurrent) page.accent.copy(alpha = 0.13f) else Color.Transparent)
+                        .then(
+                            if (row is XmlRow.Open && row.expandable) {
+                                Modifier.clickable {
+                                    expanded = if (row.path in expanded) expanded - row.path else expanded + row.path
+                                }
+                            } else Modifier,
+                        )
+                        .padding(start = (4 + row.depth * 14).dp, end = 12.dp, top = 3.dp, bottom = 3.dp)
+                    Row(modifier = rowModifier, verticalAlignment = Alignment.Top) {
+                        Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                            if (row is XmlRow.Open && row.expandable) {
+                                Icon(
+                                    imageVector = if (row.expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight,
+                                    contentDescription = if (row.expanded) "Collapse" else "Expand",
+                                    tint = page.muted,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        when (row) {
+                            is XmlRow.TextNode -> Text(
+                                text = annotated,
+                                color = page.fg.copy(alpha = 0.92f),
+                                fontSize = zp.fontSize.sp,
+                                lineHeight = (zp.fontSize * zp.lineHeight * 0.92f).sp,
+                                fontFamily = zp.font.family,
+                                modifier = Modifier.weight(1f),
+                            )
+                            else -> Text(
+                                text = annotated,
+                                color = page.fg,
+                                fontSize = zp.fontSize.sp,
+                                lineHeight = (zp.fontSize * 1.6f).sp,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.weight(1f),
                             )
                         }
-                    }
-                    when (row) {
-                        is XmlRow.TextNode -> Text(
-                            text = annotated,
-                            color = page.fg.copy(alpha = 0.92f),
-                            fontSize = prefs.fontSize.sp,
-                            lineHeight = (prefs.fontSize * prefs.lineHeight * 0.92f).sp,
-                            fontFamily = prefs.font.family,
-                            modifier = Modifier.weight(1f),
-                        )
-                        else -> Text(
-                            text = annotated,
-                            color = page.fg,
-                            fontSize = prefs.fontSize.sp,
-                            lineHeight = (prefs.fontSize * 1.6f).sp,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier.weight(1f),
-                        )
                     }
                 }
             }

@@ -403,10 +403,10 @@ Automated checks (all run in CI, `.github/workflows/android.yml`):
 # 1. Source, dependency, updater and manifest rules (works before any build)
 ./scripts/verify-offline.ps1 -SkipApk
 
-# 2. JVM unit tests (108 tests: formats, text decoding, binary magic refusal,
+# 2. JVM unit tests (109 tests: formats, text decoding, binary magic refusal,
 #    Markdown/HTML/JSON/CSV parsers, PDF/EPUB/MOBI/Office extractors and per-page PDF text,
-#    format sniffer, archive listing/preview, auto profiles, text search, updater helpers
-#    and scheduler)
+#    format sniffer, archive listing/preview, auto profiles, text pinch-zoom helper, text
+#    search, updater helpers and scheduler)
 ./gradlew.bat :app:testDebugUnitTest --no-daemon
 
 # 3. Build, then re-run the gate so merged manifests and the APK are scanned
@@ -459,10 +459,11 @@ Manual checks on a release candidate (requires a device or emulator, API 26+):
     settings screen (Android 11+); deny it and relaunch → still no prompt; **Open a file**
     always opens the system file picker and opens a `.txt`/`.md`/`.json`/code file read-only.
     Fresh install / untouched old defaults → pages are white (Paper, night filter 0 %, auto-night
-    off) and PDFs open as white rendered pages; old Void/30 % defaults migrate, custom looks stay.
-    Open a PDF → real white pages render with text, images and layout; pinch directly on the page
-    list to zoom without tapping (up to 5×), drag to pan while zoomed, tap Reset to fit; tapping
-    a page still opens the full-screen pinch/double-tap zoom viewer; menu → Page overview
+    off) in every format (text, Markdown, HTML reader/original, JSON/XML, CSV, EPUB/MOBI/Office
+    and PDF) and PDFs open as white rendered pages; old Void/30 % defaults migrate, custom looks
+    stay. Open a PDF → real white pages render with text, images and layout; pinch directly on
+    the page list to zoom without tapping (up to 5×), drag to pan while zoomed, tap Reset to fit;
+    tapping a page still opens the full-screen pinch/double-tap zoom viewer; menu → Page overview
     thumbnails jump to a page; dock shows the page counter;
     Reading settings → switch between Rendered and Text views; search finds matches per page;
     bookmarks save as "Page N". Open a scanned/image-only PDF → pages render with a
@@ -471,9 +472,12 @@ Manual checks on a release candidate (requires a device or emulator, API 26+):
     a DOCX/XLSX/PPTX, a PNG/JPEG (zoom/pan), and a ZIP/TAR/GZ/BZ2/XZ/7z archive (listing +
     text/image entry preview); open a RAR file → clear proprietary-format refusal. Share a
     PDF/DOCX/image from another app → it opens in InkDark; share an audio file → clear refusal
-    message. Rename a PDF to `.txt` → content sniffing still opens it as PDF rather than
-    garbled text. Afterwards the app's private cache contains no `inkdark-pdf-*.pdf` or 7z
-    scratch files.
+    message. Open a text/log/code/Markdown/HTML-reader/JSON/XML/CSV/EPUB/MOBI/DOCX/XLSX/PPTX
+    file → pinch directly on the content to zoom text temporarily (1×–3×, reflows crisply, no
+    saved settings change) and tap Reset; scrolling, selection and search still work. HTML
+    Original pinches via the locked-down WebView; images pinch/double-tap zoom. Rename a PDF to
+    `.txt` → content sniffing still opens it as PDF rather than garbled text. Afterwards the
+    app's private cache contains no `inkdark-pdf-*.pdf` or 7z scratch files.
 
 If you find a vulnerability, please report it privately through GitHub Security Advisories on
 the repository rather than opening a public issue with exploit details.
