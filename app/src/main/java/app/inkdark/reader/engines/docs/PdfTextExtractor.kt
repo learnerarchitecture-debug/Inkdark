@@ -10,11 +10,16 @@ import java.util.zip.Inflater
  * decompressed object streams), FlateDecode / ASCIIHex / ASCII85 / RunLength streams, page trees,
  * font ToUnicode CMaps (bfchar/bfrange/codespacerange), WinAnsi/Differences simple encodings and
  * the text-showing operators (Tj, TJ, ', ", Td/TD/Tm/T-star). It does not render pages, images or
- * scanned pixels — PDFs without a text layer produce a clear "no extractable text" message.
+ * scanned pixels — PDFs without a text layer produce a clear "no extractable text" message. The
+ * rendered page view uses Android's PdfRenderer; this extractor supplies searchable text and the
+ * plain-text view.
  */
 object PdfTextExtractor {
 
     private const val MAX_STREAM_BYTES = 64 * 1024 * 1024
+
+    /** Extracted text plus the raw text layer of each page, aligned to page index. */
+    data class PdfExtraction(val extracted: ExtractedText, val pageTexts: List<String>)
 
     private class PdfObj(val num: Int, val body: String) {
         val dict: String
@@ -44,7 +49,9 @@ object PdfTextExtractor {
         }
     }
 
-    fun extract(bytes: ByteArray): ExtractedText {
+    fun extract(bytes: ByteArray): ExtractedText = extractWithPages(bytes).extracted
+
+    fun extractWithPages(bytes: ByteArray): PdfExtraction {
         val latin = String(bytes, Charsets.ISO_8859_1)
         val headerIdx = latin.indexOf("%PDF-")
         if (headerIdx < 0 || headerIdx > 1024) {
@@ -129,13 +136,18 @@ object PdfTextExtractor {
         val out = StringBuilder()
         var truncated = false
         val pagesToRead = minOf(pages.size, 5000)
+        val pageTexts = ArrayList<String>(pagesToRead)
 
         for (pi in 0 until pagesToRead) {
             if (out.length >= TextSanitizer.MAX_CHARS) { truncated = true; break }
             val page = pages[pi]
             val fonts = resolvePageFonts(page, objects, fontCache)
             val contents = resolveContents(page, objects)
-            if (contents.isEmpty()) continue
+            if (contents.isEmpty()) {
+                pageTexts += ""
+                continue
+            }
+            val pageStart = out.length
             for (content in contents) {
                 if (out.length >= TextSanitizer.MAX_CHARS) { truncated = true; break }
                 runContent(content, fonts, out)
@@ -145,6 +157,7 @@ object PdfTextExtractor {
                 if (!out.endsWith("\n")) out.append('\n')
                 if (!out.endsWith("\n\n")) out.append('\n')
             }
+            pageTexts += out.substring(pageStart.coerceAtMost(out.length))
         }
 
         if (out.isBlank()) {
@@ -155,7 +168,10 @@ object PdfTextExtractor {
             throw ExtractionException("This PDF has no extractable text — it may be scanned images. InkDark doesn't do OCR.")
         }
         val label = if (pages.size == 1) "PDF · 1 page · extracted text" else "PDF · ${pages.size} pages · extracted text"
-        return ExtractedText(text = text, metaLabel = label, truncated = truncated || cut)
+        return PdfExtraction(
+            extracted = ExtractedText(text = text, metaLabel = label, truncated = truncated || cut),
+            pageTexts = pageTexts,
+        )
     }
 
     // ---------------------------------------------------------------------------------------

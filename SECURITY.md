@@ -25,7 +25,7 @@ guarantees are enforced automatically, and where the limits are.
 | Clipboard hygiene | Copied passages auto-clear after 15 s / 30 s / 1 / 2 min (configurable, off switch) plus **Clear clipboard now** for an instant wipe | `ClipboardGuard` |
 | Tapjacking protection | `filterTouchesWhenObscured = true` on the window decor view | `MainActivity` |
 | HTML isolation | Reader mode extracts text with Jsoup; "Original" mode runs a fully locked-down WebView | `HtmlArticle`, `HtmlOriginalView` |
-| Read-only document access | Files open via the system file picker, incoming share/open intents, or an optional one-time read-only storage grant; every extractor and archive reader works in memory (7z listing uses a short-lived scratch file in the app's private cache, deleted immediately) and the app never writes to user storage | Manifest, `DocumentLoader`, `StorageAccess`, `engines/docs`, `engines/archive` |
+| Read-only document access | Files open via the system file picker, incoming share/open intents, or an optional one-time read-only storage grant; every extractor and archive reader works in memory (7z listing and PDF page rendering use a short-lived scratch file in the app's private cache, deleted immediately; PDF bytes are unlinked as soon as the renderer opens them) and the app never writes to user storage | Manifest, `DocumentLoader`, `StorageAccess`, `engines/docs`, `engines/archive`, `ui/reader/PdfRenderSession.kt` |
 
 ---
 
@@ -105,9 +105,11 @@ hosts, as any update check does; nothing else about the device or library is sen
 
 - **No networking dependencies.** `app/build.gradle.kts` and `settings.gradle.kts` contain no
   network, analytics, crash-reporting, ad or remote-image library. Runtime dependencies are
-  Compose/Material, AndroidX Activity/Core/Biometric/Lifecycle, Kotlin coroutines and Jsoup
-  (HTML/XML/Office/EPUB parsing only). The document, e-book and archive extractors are pure
-  Kotlin/JVM using `java.util.zip`; the updater uses the JDK's `HttpURLConnection` directly.
+  Compose/Material, AndroidX Activity/Core/Biometric/Lifecycle, Kotlin coroutines, Jsoup
+  (offline HTML extraction), and Apache Commons Compress with XZ for Java (offline BZ2/XZ/7z
+  archive extraction; Apache-2.0 and public domain). The document, e-book and archive extractors
+  run on-device; PDF pages are drawn with the platform's built-in `PdfRenderer` (no added
+  library), and the updater uses the JDK's `HttpURLConnection` directly.
 - **No WebView escapes.** No JavaScript interface, no JavaScript enabled, no file/content URL
   access, and the only `loadUrl` call is `about:blank` during teardown.
 - **HTML "Original" view is locked down** (`ui/reader/HtmlOriginalView.kt`):
@@ -166,7 +168,7 @@ AndroidX libraries merge two more permissions and define one signature permissio
 - **Read-only:** the app declares no `WRITE_EXTERNAL_STORAGE`, no `READ_MEDIA_*` and no write
   API is used on user storage. `StorageAccess` contains permission-state helpers only.
 - **Local only:** picked bytes are streamed into memory, decoded or extracted on-device and
-  never sent anywhere. Archive previews stay in memory; the one exception is 7z listing/preview, which uses a short-lived scratch file in the app's private cache directory that is deleted immediately after reading. Original files are never modified.
+  never sent anywhere. Archive previews stay in memory; the exceptions are 7z listing/preview and PDF page rendering, which each use a short-lived scratch file in the app's private cache directory that is deleted immediately (PDF bytes are unlinked as soon as the renderer opens the descriptor, and leftover files are removed on failure and renderer close). Original files are never modified.
 - **Legacy request flag:** `android:requestLegacyExternalStorage="true"` lets raw `file://`
   reads work on Android 10 with `READ_EXTERNAL_STORAGE`; Android 11+ ignores it and uses
   `MANAGE_EXTERNAL_STORAGE` instead.
@@ -368,16 +370,20 @@ state and the local-only storage note.
   `SYSTEM_ALERT_WINDOW`.**
 - **Parsers** are pure Kotlin/JVM reading untrusted bytes: JSON (depth-limited), XML
   (`XmlPullParser`), Markdown, CSV (5,000-row cap), Jsoup with a strip selector and 12 MB /
-  2.5 M character decode caps for raw text. Binary extractors read PDF, EPUB, unencrypted
+  2.5 M character decode caps for raw text. Binary text extractors read PDF, EPUB, unencrypted
   MOBI, OOXML, ODF, RTF and legacy CFB Office files in memory with per-stream/per-entry byte
-  caps (32 MB file read cap, 16 MB archive entry preview cap, 5,000 archive entries). Parsers
-  never eval, compile, execute macros or fetch external resources; failures surface as plain
-  messages. Scanned image-only PDFs and encrypted/DRM files are refused honestly instead of
-  being partially rendered.
-- **Archive previews** are read-only in-memory listings/previews for ZIP, TAR, GZ and TGZ;
-  entries are extracted with size caps and nested archives are not expanded. RAR, 7Z, BZ2 and
-  XZ are recognised but not unpacked. Archive images are decoded through the platform decoder
-  with subsampling; unsupported formats fail with a clear message.
+  caps (32 MB file read cap, 16 MB archive entry preview cap, 5,000 archive entries). PDF page
+  rendering hands the bytes to Android's built-in `PdfRenderer` through a short-lived private
+  cache file that is unlinked immediately; bitmap dimensions are capped (16 MP per page) and
+  cached in a bounded LRU cache. Parsers never eval, compile, execute macros or fetch external
+  resources; failures surface as plain messages. Scanned image-only PDFs render as page images
+  without OCR, so they have no searchable or selectable text layer and no text view. Encrypted
+  or DRM-protected files are refused honestly instead of bypassed.
+- **Archive previews** are read-only listings/previews for ZIP, TAR, GZ, TGZ, BZ2, XZ and 7z
+  (Apache Commons Compress and XZ for Java); entries are extracted with size caps and nested
+  archives are not expanded. 7z uses a short-lived private-cache scratch file that is deleted
+  immediately. RAR is proprietary and refused with a clear message. Archive images are decoded
+  through the platform decoder with subsampling; unsupported formats fail with a clear message.
 - **WebView** is used only for the `Original` HTML view, with the lockdown listed above
   (network loads blocked even though the app holds `INTERNET`), and is destroyed when you
   leave the view.
@@ -397,9 +403,10 @@ Automated checks (all run in CI, `.github/workflows/android.yml`):
 # 1. Source, dependency, updater and manifest rules (works before any build)
 ./scripts/verify-offline.ps1 -SkipApk
 
-# 2. JVM unit tests (92 tests: formats, text decoding, binary magic refusal,
-#    Markdown/HTML/JSON/CSV parsers, PDF/EPUB/MOBI/Office extractors, format sniffer,
-#    archive listing/preview, auto profiles, text search, updater helpers and scheduler)
+# 2. JVM unit tests (107 tests: formats, text decoding, binary magic refusal,
+#    Markdown/HTML/JSON/CSV parsers, PDF/EPUB/MOBI/Office extractors and per-page PDF text,
+#    format sniffer, archive listing/preview, auto profiles, text search, updater helpers
+#    and scheduler)
 ./gradlew.bat :app:testDebugUnitTest --no-daemon
 
 # 3. Build, then re-run the gate so merged manifests and the APK are scanned
@@ -450,12 +457,19 @@ Manual checks on a release candidate (requires a device or emulator, API 26+):
 14. Storage and format flows: a fresh install never opens a permission page by itself;
     Security → "Allow access" shows the runtime dialog (Android 8–10) or the "All files access"
     settings screen (Android 11+); deny it and relaunch → still no prompt; **Open a file**
-    always opens the system file picker and opens a `.txt`/`.md`/`.json`/code file read-only. Open a PDF with a text layer
-    (text extracted; a scanned PDF shows the "no extractable text" message), an EPUB, a
-    DOCX/XLSX/PPTX, a PNG/JPEG (zoom/pan), and a ZIP/TAR/GZ archive (listing + text/image
-    entry preview); open a RAR/7Z file → clear unsupported message. Share a PDF/DOCX/image
-    from another app → it opens in InkDark; share an audio file → clear refusal message.
-    Rename a PDF to `.txt` → content sniffing still opens it as PDF rather than garbled text.
+    always opens the system file picker and opens a `.txt`/`.md`/`.json`/code file read-only.
+    Open a PDF → real pages render with text, images and layout; tap a page → pinch/double-tap
+    zoom; menu → Page overview thumbnails jump to a page; dock shows the page counter;
+    Reading settings → switch between Rendered and Text views; search finds matches per page;
+    bookmarks save as "Page N". Open a scanned/image-only PDF → pages render with a
+    "no text layer" notice instead of failing; a damaged/unsupported PDF falls back to extracted
+    text or a clear error; an encrypted PDF → clear password/encryption message. Open an EPUB,
+    a DOCX/XLSX/PPTX, a PNG/JPEG (zoom/pan), and a ZIP/TAR/GZ/BZ2/XZ/7z archive (listing +
+    text/image entry preview); open a RAR file → clear proprietary-format refusal. Share a
+    PDF/DOCX/image from another app → it opens in InkDark; share an audio file → clear refusal
+    message. Rename a PDF to `.txt` → content sniffing still opens it as PDF rather than
+    garbled text. Afterwards the app's private cache contains no `inkdark-pdf-*.pdf` or 7z
+    scratch files.
 
 If you find a vulnerability, please report it privately through GitHub Security Advisories on
 the repository rather than opening a public issue with exploit details.

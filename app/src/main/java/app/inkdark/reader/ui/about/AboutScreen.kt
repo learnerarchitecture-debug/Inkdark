@@ -174,7 +174,7 @@ fun AboutScreen(
                         badges = listOf("PDF", "EPUB", "DOCX", "XLS"),
                         color = Color(0xFFFF8B7A),
                         title = "Books & documents",
-                        detail = "PDF text layers, EPUB and unencrypted MOBI books, Word (DOCX/DOC/ODT/RTF), Excel (XLSX/XLS) and PowerPoint (PPTX/PPT) are extracted to readable text on-device in pure Kotlin.",
+                        detail = "PDFs render real pages on-device (text, images and layout) with zoom, a page overview and a text-layer view. EPUB and unencrypted MOBI books, Word (DOCX/DOC/ODT/RTF), Excel (XLSX/XLS) and PowerPoint (PPTX/PPT) are read on-device.",
                     )
                     FormatLine(
                         badges = listOf("PNG", "JPG", "WEBP"),
@@ -183,13 +183,13 @@ fun AboutScreen(
                         detail = "PNG, JPEG, GIF, WebP, BMP and device-supported HEIC/HEIF open in a full-screen viewer with pinch zoom, pan and double-tap zoom.",
                     )
                     FormatLine(
-                        badges = listOf("ZIP", "TAR", "GZ"),
+                        badges = listOf("ZIP", "7Z", "TAR"),
                         color = InkColors.InkBlue,
                         title = "Archives",
-                        detail = "ZIP, TAR, GZ and TGZ archives list their contents and preview text, documents and images in memory.",
+                        detail = "ZIP, TAR, GZ, TGZ, BZ2, XZ and 7z archives list their contents and preview text, documents and images on-device.",
                     )
                     Text(
-                        text = "Honest limits: PDFs are read from their text layer, so scanned pages need OCR elsewhere. Encrypted or DRM-protected e-books aren't opened. Legacy DOC/XLS/PPT extraction is best-effort. RAR, 7Z, BZ2 and XZ archives are recognised but not unpacked.",
+                        text = "Honest limits: scanned PDFs render as page images without OCR, so their text isn't searchable or selectable. Encrypted or DRM-protected files aren't opened. Legacy DOC/XLS/PPT extraction is best-effort. RAR is proprietary and refused with a clear message.",
                         color = InkColors.Muted,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -225,7 +225,7 @@ fun AboutScreen(
                 InkCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Kotlin 2.0 · Jetpack Compose · Material 3 · AndroidX", color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = "Open-source components: Kotlin (Apache-2.0), Jetpack Compose and AndroidX (Apache-2.0), Material Icons (Apache-2.0), Jsoup (MIT) for offline HTML extraction. PDF, e-book, Office and archive extraction is original pure-Kotlin code bundled in the app. System text-to-speech and BiometricPrompt are provided by Android.",
+                        text = "Open-source components: Kotlin (Apache-2.0), Jetpack Compose and AndroidX (Apache-2.0), Material Icons (Apache-2.0), Jsoup (MIT) for offline HTML extraction, Apache Commons Compress (Apache-2.0) and XZ for Java (public domain) for archive extraction. PDF, e-book and Office text extraction is original pure-Kotlin code bundled in the app; PDF pages are drawn with Android's built-in PdfRenderer. System text-to-speech and BiometricPrompt are provided by Android.",
                         color = InkColors.Muted,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,

@@ -340,7 +340,7 @@ fun HomeScreen(
                 }
                 item(key = "showcase-note") {
                     Text(
-                        text = "PDFs are read from their text layer — scanned pages aren't OCR'd. Legacy DOC/XLS/PPT extraction is best-effort, and RAR/7Z/BZ2/XZ archives are recognised but not unpacked.",
+                        text = "PDFs open as rendered pages on-device with zoom and a page overview — scanned PDFs render without OCR. Legacy DOC/XLS/PPT extraction is best-effort, and RAR archives are refused with a clear message.",
                         color = InkColors.Faint,
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
@@ -488,7 +488,7 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "OPEN A FILE · PDF · DOCX · EPUB · IMAGES · ZIP",
+                text = "OPEN A FILE · PDF · DOCX · EPUB · IMAGES · ZIP · 7Z",
                 color = InkColors.Faint,
                 fontSize = 9.sp,
                 letterSpacing = 1.1.sp,
@@ -757,7 +757,7 @@ private fun WelcomeCard(onOpenFile: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Pick any file through the system picker — text, Markdown, HTML, JSON, XML, CSV, code, PDF, EPUB, MOBI, Word, Excel, PowerPoint, images or ZIP/TAR/GZ archives. InkDark reads and renders it on-device — no accounts, no uploads, no telemetry.",
+            text = "Pick any file through the system picker — text, Markdown, HTML, JSON, XML, CSV, code, PDF, EPUB, MOBI, Word, Excel, PowerPoint, images, or ZIP/TAR/GZ/BZ2/XZ/7z archives. InkDark reads and renders it on-device — no accounts, no uploads, no telemetry.",
             color = InkColors.Muted,
             fontSize = 13.sp,
             lineHeight = 19.sp,
@@ -870,7 +870,7 @@ private fun FormatShowcaseCard() {
             badges = listOf("PDF", "EPUB", "DOCX", "XLSX"),
             color = Color(0xFFFF8B7A),
             title = "Documents",
-            detail = "PDF text layers, EPUB/MOBI books, Word/DOC/ODT/RTF, Excel/PPT slides — extracted on-device. No OCR for scans.",
+            detail = "PDF pages rendered on-device with zoom and page overview; EPUB/MOBI books, Word/DOC/ODT/RTF, Excel/PPT slides read on-device. No OCR for scans.",
         )
         ShowcaseRow(
             badges = listOf("PNG", "JPG", "WEBP"),
@@ -879,10 +879,10 @@ private fun FormatShowcaseCard() {
             detail = "Full-screen on-device viewer with pinch zoom, pan and double-tap zoom.",
         )
         ShowcaseRow(
-            badges = listOf("ZIP", "TAR", "GZ"),
+            badges = listOf("ZIP", "7Z", "TAR"),
             color = InkColors.InkBlue,
             title = "Archives",
-            detail = "List ZIP, TAR, GZ and TGZ contents and preview text, documents and images in memory. RAR/7Z/BZ2/XZ aren't unpacked.",
+            detail = "List ZIP, TAR, GZ, TGZ, BZ2, XZ and 7z contents and preview text, documents and images on-device. RAR is refused with a clear message.",
         )
     }
 }

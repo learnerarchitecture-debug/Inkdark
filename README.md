@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.4-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.4" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.5-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.5" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.4">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.2.4-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.4" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.5">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.2.5-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.5" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.2.4-7C5CFF?style=flat-square" alt="Version 1.2.4" />
+  <img src="https://img.shields.io/badge/Version-1.2.5-7C5CFF?style=flat-square" alt="Version 1.2.5" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-106_passing-2EA043?style=flat-square" alt="106 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-107_passing-2EA043?style=flat-square" alt="107 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,7 +47,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%94%84_Fixed_in_1.2.4-7z_BZ2_XZ_archives_%C2%B7_DOCX_text_boxes-2EA043?style=for-the-badge" alt="Fixed in 1.2.4: 7z, BZ2, XZ archives and DOCX text boxes" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.2.5-PDF_page_rendering_%C2%B7_zoom_%C2%B7_page_overview-2EA043?style=for-the-badge" alt="New in 1.2.5: PDF page rendering, zoom and page overview" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -59,6 +59,24 @@
 </p>
 
 ---
+
+## 🚀 What's fixed in 1.2.5
+
+- **PDFs open as real rendered pages**: PDFs now render on-device with Android's built-in
+  `PdfRenderer` — the actual page layout, text, vector graphics and images, including scanned
+  and image-only PDFs — with no new dependency and no network access. Pages render in a
+  continuous vertical list; tap a page for full-screen pinch/double-tap zoom, and use the
+  **Page overview** menu for a thumbnail grid. The dock shows the page counter, bookmarks save
+  as "Page N", progress/auto-resume and auto-scroll work by page, and search finds matches per
+  page using the extracted text layer. Read-aloud uses the text layer.
+- **Rendered / Text toggle**: reading settings now offer Rendered pages or the extracted Text
+  view for PDFs with a text layer; PDFs with no renderable pages fall back to text or a clear
+  message. If rendering isn't possible on a device, text extraction is used instead.
+- **Honest limits**: scanned PDFs have no OCR, so they render as page images without searchable
+  or selectable text. Encrypted PDFs are refused with a clear message. Rendering uses a
+  short-lived private-cache scratch file that is unlinked immediately (like 7z), so nothing is
+  left on disk.
+- 1 new PDF text-extraction test (107 total) covering per-page text for rendered-view search.
 
 ## 🚀 What's fixed in 1.2.4
 
@@ -91,11 +109,11 @@
 
 | | Feature | Highlight |
 | :---: | :--- | :--- |
-| 📚 | **PDF, EPUB and MOBI** | Pure-Kotlin extractors pull the text layer from PDFs and chapters from EPUB and unencrypted MOBI books — entirely on-device, no new dependencies. |
+| 📚 | **PDF, EPUB and MOBI** | PDFs render real pages on-device with Android's built-in `PdfRenderer` plus a pure-Kotlin text layer for search and the Text view; EPUB and unencrypted MOBI books are extracted chapter by chapter — entirely on-device. |
 | 📄 | **Word, Excel and PowerPoint** | DOCX/XLSX/PPTX, ODT, RTF and legacy DOC/XLS/PPT are extracted to readable text. Spreadsheet cells stay tab-separated per sheet and slides keep slide headers. |
 | 🖼️ | **Images and archives** | PNG, JPEG, GIF, WebP, BMP and device-supported HEIC/HEIF open in a zoomable full-screen viewer. ZIP, TAR, GZ, TGZ, BZ2, XZ and 7z archives list their contents and preview text, documents and images. |
 | 🔐 | **Opt-in storage access** | The storage-scan hub is gone and InkDark never opens a permission page on its own. **Open a file** always uses the system file picker; read-only access can be granted deliberately in **Security & privacy**. Everything works without it. |
-| 🧭 | **Honest limits** | No OCR (scanned PDFs need text elsewhere), encrypted/DRM e-books are refused with a clear message, legacy Office extraction is best-effort, and RAR/7Z/BZ2/XZ are recognised but not unpacked. |
+| 🧭 | **Honest limits** | No OCR (scanned PDFs render as page images without searchable text), encrypted/DRM files are refused with a clear message, legacy Office extraction is best-effort, and RAR is refused while 7z/BZ2/XZ are supported. |
 
 ---
 
@@ -124,7 +142,7 @@
 | 📐 XML family | `xml`, `xsd`, `xsl`, `xslt`, `xaml`, `plist`, `svg`, `rss`, `atom`, `opml` | Collapsible element tree with element/attribute counts, or highlighted source with line/column errors |
 | 📊 CSV / TSV | `csv`, `tsv` | RFC 4180 table with sticky header, shared horizontal scroll, delimiter auto-detection, or raw source |
 | 💻 Code & config | 34 languages incl. Kotlin, Java, Python, JS/TS, C/C++/C#, Go, Rust, Swift, Ruby, PHP, Dart, Lua, R, Shell, PowerShell, SQL, CSS, YAML, TOML, Dockerfile, Makefile | Highlighted line reader with line numbers |
-| 📚 PDF | `pdf` | Text layer extracted on-device (Flate/ASCIIHex/ASCII85/RunLength streams, ToUnicode CMaps, page tree). No rendering and no OCR for scanned pages |
+| 📚 PDF | `pdf` | Real pages rendered on-device via Android's `PdfRenderer` (text, images and layout) with a page overview, tap-to-zoom and a text-layer view for search, copy and read-aloud. Text extraction covers Flate/ASCIIHex/ASCII85/RunLength streams, object streams, ToUnicode CMaps and the page tree. No OCR for scanned pages |
 | 📖 EPUB / MOBI | `epub`, `mobi`, `prc`, `azw` | Chapters extracted in spine order (EPUB) or PalmDOC/record order (unencrypted MOBI), with metadata label |
 | 📝 Word | `docx`, `doc`, `odt`, `rtf` | Paragraphs and tables extracted to text; legacy DOC via piece table, RTF via control-word parser |
 | 📊 Spreadsheets | `xlsx`, `xls` | Cell text per sheet with `## Sheet:` headers, tab-separated rows (shared strings, numbers, booleans, formulas) |
@@ -132,11 +150,13 @@
 | 🖼️ Images | `png`, `jpg`, `jpeg`, `gif`, `webp`, `bmp`, `heic`, `heif` | Full-screen on-device viewer with pinch zoom, pan and double-tap zoom (sub-sampled for large images) |
 | 🗜️ Archives | `zip`, `tar`, `gz`, `tgz`, `rar`, `7z`, `bz2`, `xz` | ZIP/TAR/GZ/TGZ/BZ2/XZ/7z contents listed with sizes; tap an entry to preview text, documents or images. RAR is proprietary and refused with a clear message |
 
-**Honest limits:** PDFs are read from their text layer, so scanned image-only PDFs produce a
-clear "no extractable text" message — InkDark doesn't do OCR. Encrypted or DRM-protected e-books
-aren't opened. Legacy DOC/XLS/PPT extraction is best-effort and heavily damaged files may fail
-with an explanation. RAR, 7Z, BZ2 and XZ archives are recognised but not unpacked. Nested archives
-are not expanded inside the archive viewer.
+**Honest limits:** scanned image-only PDFs open as rendered page images but have no text layer,
+so they can't be searched, selected or read aloud — InkDark doesn't do OCR. Encrypted or
+DRM-protected PDFs and e-books aren't opened. Legacy DOC/XLS/PPT extraction is best-effort and
+heavily damaged files may fail with an explanation. RAR is proprietary and refused with a clear
+message; 7z, BZ2 and XZ are supported. Nested archives are not expanded inside the archive
+viewer. If PDF page rendering isn't possible on a device, InkDark falls back to its text
+extraction or shows a clear error.
 
 Large text files are capped at **12 MB / 2.5M characters** with a clear banner; extracted
 documents, images and archives are read up to **32 MB** and archive entry previews up to
@@ -145,7 +165,9 @@ MIME type and content sniffing (magic bytes plus ZIP/CFB container metadata), so
 misnamed file still reaches the right reader. Other binary-looking data is flagged as binary with
 a legacy-encoding retry. Text decoding is fully on-device: BOM sniffing, strict UTF-8 with
 Windows-1252 fallback, manual encoding override (UTF-8, UTF-16 LE/BE, Windows-1252, ISO-8859-1),
-and CSV row cap of 5,000 rows. All extractors are pure Kotlin/JVM and never touch the network.
+and CSV row cap of 5,000 rows. Text extractors are pure Kotlin/JVM; BZ2/XZ/7z archives use the
+bundled Apache Commons Compress and XZ for Java libraries, and PDF pages are drawn with
+Android's built-in `PdfRenderer`. Nothing touches the network.
 
 ### ⚡ Automation
 - 🧠 **Smart per-format profiles** pick the right font, spacing, line numbers and view mode the
@@ -164,7 +186,10 @@ and CSV row cap of 5,000 rows. All extractors are pure Kotlin/JVM and never touc
 
 ### 🛡️ Privacy & security
 - 🏠 **Reading, decoding and extraction stay on-device.** Document text, extracted content,
-  archive previews, library entries, progress and bookmarks are never uploaded. The only network
+  rendered PDF pages, archive previews, library entries, progress and bookmarks are never
+  uploaded. PDF page rendering, 7z listing and archive previews use a short-lived scratch file
+  in the app's private cache that is deleted immediately (PDF bytes are unlinked as soon as the
+  renderer opens them); user storage is never written. The only network
   traffic is the updater contacting the official release channel over HTTPS from an allowlisted
   host set; update requests contain no documents, library entries or identifiers. The gate
   (`scripts/verify-offline.ps1`) enforces the network boundary in source, dependencies, manifests
@@ -198,9 +223,9 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.4-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.4" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.5-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.5" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.4/InkDark-1.2.4.apk">
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.5/InkDark-1.2.5.apk">
     <img src="https://img.shields.io/badge/Direct_APK-1F6FEB?style=for-the-badge&logo=android&logoColor=white" alt="Direct APK download" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases">
@@ -208,7 +233,7 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
   </a>
 </p>
 
-Signed release APKs (`InkDark-1.2.4.apk`) are attached to GitHub Releases. The latest release
+Signed release APKs (`InkDark-1.2.5.apk`) are attached to GitHub Releases. The latest release
 also ships inside the app: **Automation → Software updates** can check, download and verify it
 for you, and Home shows a banner whenever an update is available. The debug APK is available from the latest **Android CI** workflow run (artifact
 `inkdark-debug-apk`), or build it yourself:
@@ -224,11 +249,18 @@ $env:ANDROID_HOME = "C:\path\to\android-sdk"
 On macOS/Linux use `./gradlew :app:assembleDebug`. The debug build installs alongside a
 release build as `app.inkdark.reader.debug` ("InkDark debug").
 
-**🔐 Release 1.2.4 checksum**
+**🔐 Release 1.2.4 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.2.4.apk):
 b8401e11da951ae665df47efc4cd41c79e9a623637d7bf0a35ffbb10e4313cbc
+```
+
+**🔐 Release 1.2.5 checksum**
+
+```text
+SHA-256 (InkDark-1.2.5.apk):
+10ba41086bc8c46a5190c5656c7b1f8329bce5581d862e4aaf4add95faa3c2e6
 ```
 
 ### 🧰 Requirements
@@ -241,7 +273,7 @@ b8401e11da951ae665df47efc4cd41c79e9a623637d7bf0a35ffbb10e4313cbc
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 106 unit tests: parsers, extractors, archives, profiles, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 107 unit tests: parsers, extractors (incl. per-page PDF text), archives, profiles, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -333,7 +365,7 @@ InkDark/
 │  │  ├─ xml/                    XmlPullParser-based tree/error model
 │  │  ├─ csv/                    RFC 4180 CSV/TSV parser with delimiter detection
 │  │  ├─ docs/                   Pure-Kotlin PDF/EPUB/MOBI/Office extractors + format sniffer
-│  │  ├─ archive/                ZIP/TAR/GZ/TGZ listing and entry preview reader
+│  │  ├─ archive/                ZIP/TAR/GZ/TGZ/BZ2/XZ/7z listing and entry preview reader
 │  │  └─ text/                   Search range/highlight helpers
 │  ├─ tts/                       System TextToSpeech wrapper
 │  └─ ui/
@@ -342,14 +374,14 @@ InkDark/
 │     ├─ components/             Shared cards, chips, sliders, switches, swatches
 │     ├─ intro/                  First-launch brand animation
 │     ├─ home/                   Library
-│     ├─ reader/                 ReaderScreen + text/JSON/XML/CSV/HTML views + image & archive viewers + chrome + settings sheet
+│     ├─ reader/                 ReaderScreen + text/JSON/XML/CSV/HTML views + PDF page renderer/zoom/overview + image & archive viewers + chrome + settings sheet
 │     ├─ lock/                   Lock screen (PIN keypad + biometrics)
 │     ├─ settings/               Settings
 │     ├─ security/               Security & privacy + audit + PIN dialogs
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 106 JVM unit tests
+├─ app/src/test/                 107 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)
@@ -387,6 +419,18 @@ allowlisted HTTPS release hosts.
 ---
 
 ## 🕰️ Changelog
+
+### 1.2.5
+- **PDF page rendering**: PDFs open as real rendered pages on-device via Android's built-in
+  `PdfRenderer` (text, vector graphics, images and layout, including scanned/image-only PDFs).
+  Continuous page list, page overview thumbnail sheet, full-screen pinch/double-tap zoom,
+  page counter in the dock, page bookmarks ("Page N"), page-based progress/auto-resume and
+  auto-scroll, text-layer read-aloud and per-page in-document search.
+- **Rendered / Text toggle** in reading settings for PDFs with a text layer; text fallback if
+  rendering isn't available, plus clear messages for encrypted or damaged PDFs. No OCR, so
+  scanned PDFs render without searchable text. Rendering uses a private-cache scratch file that
+  is unlinked immediately (same pattern as 7z).
+- 1 new test (107 total) covering per-page text extraction for rendered-view search.
 
 ### 1.2.4
 - **7z, BZ2 and XZ archives**: listing and in-memory preview for 7z (via a short-lived, auto-deleted

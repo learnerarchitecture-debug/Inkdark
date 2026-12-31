@@ -144,6 +144,26 @@ class PdfTextExtractorTest {
         assertTrue(out.metaLabel.contains("2 pages"))
     }
 
+    @Test
+    fun `page texts are returned per page for rendered-view search`() {
+        val pdf = Pdf()
+            .obj(1, "<< /Type /Catalog /Pages 2 0 R >>")
+            .obj(2, "<< /Type /Pages /Kids [3 0 R 8 0 R 10 0 R] /Count 3 >>")
+            .obj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>")
+            .stream(4, "", latin(showText("First page needle")), compress = false)
+            .obj(5, simpleFont)
+            .obj(8, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> >>")
+            .obj(10, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 11 0 R >>")
+            .stream(11, "", latin(showText("Third page needle")), compress = true)
+            .bytes()
+        val result = PdfTextExtractor.extractWithPages(pdf)
+        assertTrue(result.extracted.text.contains("First page needle"))
+        assertTrue(result.pageTexts.size == 3)
+        assertTrue(result.pageTexts[0].contains("First page needle"))
+        assertTrue(result.pageTexts[1].isBlank())
+        assertTrue(result.pageTexts[2].contains("Third page needle"))
+    }
+
     // -------------------------------------------------------------------------------------------
     // Object streams (ObjStm). PDF object-stream offsets are absolute from the start of the
     // decoded stream, so the first pair's offset equals /First. Some writers instead store them

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
@@ -87,6 +88,7 @@ import app.inkdark.reader.engines.csv.CsvParser
 import app.inkdark.reader.engines.docs.DocumentExtractor
 import app.inkdark.reader.engines.docs.ExtractionException
 import app.inkdark.reader.engines.docs.FormatSniffer
+import app.inkdark.reader.engines.docs.PdfTextExtractor
 import app.inkdark.reader.engines.html.HtmlArticle
 import app.inkdark.reader.engines.html.HtmlExtractor
 import app.inkdark.reader.engines.json.JsonDoc
@@ -130,6 +132,8 @@ private sealed interface LoadState {
         val jsonDoc: JsonDoc?,
         val xmlResult: XmlResult?,
         val csv: CsvData?,
+        val pdf: PdfRenderSession? = null,
+        val pdfPageTexts: List<String> = emptyList(),
     ) : LoadState
     data class Image(
         val bitmap: Bitmap,
@@ -144,13 +148,14 @@ private sealed interface LoadState {
     ) : LoadState
 }
 
-private enum class ViewMode { LINES, BLOCKS, JSON_TREE, XML_TREE, CSV_TABLE, HTML_ORIGINAL }
+private enum class ViewMode { LINES, BLOCKS, JSON_TREE, XML_TREE, CSV_TABLE, HTML_ORIGINAL, PDF_PAGES }
 
 private fun bookmarkLabelFor(mode: ViewMode?, index: Int, headerOffset: Int): String = when (mode) {
     ViewMode.BLOCKS -> "Block ${index + 1}"
     ViewMode.JSON_TREE, ViewMode.XML_TREE -> "Item ${index + 1}"
     ViewMode.CSV_TABLE -> "Row ${index + 1}"
     ViewMode.HTML_ORIGINAL -> "Top of page"
+    ViewMode.PDF_PAGES -> "Page ${index + 1}"
     else -> "Line ${(index - headerOffset + 1).coerceAtLeast(1)}"
 }
 
@@ -211,14 +216,30 @@ fun ReaderScreen(
     // ---------- Load & decode ----------
     var retryNonce by rememberSaveable { mutableIntStateOf(0) }
     var loadState by remember { mutableStateOf<LoadState>(LoadState.Loading) }
+    var zoomPage by remember { mutableStateOf<Int?>(null) }
+    var showPages by remember { mutableStateOf(false) }
     var recorded by rememberSaveable(target.uri) { mutableStateOf(false) }
     var archivePreview by remember { mutableStateOf<ArchivePreview?>(null) }
     var archivePreviewName by remember { mutableStateOf<String?>(null) }
     var archivePreviewLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // Tracks the latest PDF render session, so a cancelled load or a composition leaving before
+    // LoadState is disposed can never leak the native renderer or its descriptor (close is
+    // idempotent, so status changes may close it as well).
+    val strayPdfSession = remember { arrayOfNulls<PdfRenderSession>(1) }
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { strayPdfSession[0]?.close() }
+            strayPdfSession[0] = null
+        }
+    }
 
     LaunchedEffect(target.uri, prefs.encoding, retryNonce) {
         loadState = LoadState.Loading
+        runCatching { strayPdfSession[0]?.close() }
+        strayPdfSession[0] = null
+        zoomPage = null
+        showPages = false
         archivePreview = null
         archivePreviewName = null
         archivePreviewLoading = false
@@ -244,6 +265,60 @@ fun ReaderScreen(
                     if (fmt.group == FormatGroup.ARCHIVE) {
                         val listing = ArchiveReader.list(bytes.data, fmt, target.name, scratchDir = context.cacheDir)
                         return LoadState.Archive(listing, fmt, bytes.data)
+                    }
+                    if (fmt.group == FormatGroup.PDF) {
+                        // PDFs open as real rendered pages (text, images and layout via Android's
+                        // PdfRenderer). The text layer is extracted as well for search, read-aloud
+                        // and the Text view; if rendering isn't possible we fall back to plain text.
+                        val renderAttempt = runCatching { PdfRenderSession.open(context, bytes.data) }
+                        val session = renderAttempt.getOrNull()
+                        if (session != null) {
+                            strayPdfSession[0] = session
+                            val extraction = runCatching { PdfTextExtractor.extractWithPages(bytes.data) }.getOrNull()
+                            val raw = extraction?.extracted?.text
+                                ?.replace("\r\n", "\n")?.replace('\r', '\n') ?: ""
+                            val pagesLabel = "${session.pageCount} ${if (session.pageCount == 1) "page" else "pages"}"
+                            val label = if (extraction != null) {
+                                "$pagesLabel · rendered on-device · text layer"
+                            } else {
+                                "$pagesLabel · rendered on-device"
+                            }
+                            return LoadState.Ready(
+                                text = raw,
+                                lines = if (raw.isEmpty()) emptyList() else raw.split('\n'),
+                                encoding = label,
+                                truncated = extraction?.extracted?.truncated ?: false,
+                                format = fmt,
+                                mdBlocks = null,
+                                article = null,
+                                jsonDoc = null,
+                                xmlResult = null,
+                                csv = null,
+                                pdf = session,
+                                pdfPageTexts = extraction?.pageTexts ?: emptyList(),
+                            )
+                        }
+                        val textAttempt = runCatching { DocumentExtractor.extract(fmt, bytes.data) }
+                        val extracted = textAttempt.getOrNull()
+                        if (extracted != null) {
+                            val text = extracted.text.replace("\r\n", "\n").replace('\r', '\n')
+                            return LoadState.Ready(
+                                text = text,
+                                lines = text.split('\n'),
+                                encoding = extracted.metaLabel,
+                                truncated = extracted.truncated,
+                                format = fmt,
+                                mdBlocks = null,
+                                article = null,
+                                jsonDoc = null,
+                                xmlResult = null,
+                                csv = null,
+                            )
+                        }
+                        val message = renderAttempt.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                            ?: textAttempt.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                            ?: "InkDark couldn't open this PDF."
+                        throw ExtractionException(message)
                     }
                     val extracted = DocumentExtractor.extract(fmt, bytes.data)
                     val text = extracted.text.replace("\r\n", "\n").replace('\r', '\n')
@@ -352,6 +427,12 @@ fun ReaderScreen(
         )
     }
 
+    // Close the PDF renderer/descriptor whenever the document is replaced or the reader leaves.
+    DisposableEffect(loadState) {
+        val session = (loadState as? LoadState.Ready)?.pdf
+        onDispose { session?.close() }
+    }
+
     fun openArchiveEntry(state: LoadState.Archive, entry: ArchiveEntry) {
         archivePreviewName = entry.name
         archivePreview = null
@@ -414,8 +495,9 @@ fun ReaderScreen(
     val mode: ViewMode? = when {
         ready == null -> null
         else -> when (ready.format.group) {
+            FormatGroup.PDF -> if (ready.pdf != null && (prefs.pdfRendered || ready.lines.isEmpty())) ViewMode.PDF_PAGES else ViewMode.LINES
             FormatGroup.TEXT, FormatGroup.LOG, FormatGroup.CODE,
-            FormatGroup.PDF, FormatGroup.EPUB, FormatGroup.MOBI, FormatGroup.WORD,
+            FormatGroup.EPUB, FormatGroup.MOBI, FormatGroup.WORD,
             FormatGroup.SPREADSHEET, FormatGroup.PRESENTATION -> ViewMode.LINES
             FormatGroup.MARKDOWN -> if (prefs.mdRendered) ViewMode.BLOCKS else ViewMode.LINES
             FormatGroup.HTML -> when (prefs.htmlMode) {
@@ -499,17 +581,36 @@ fun ReaderScreen(
 
     // ---------- Restore reading position ----------
     LaunchedEffect(loadState) {
-        if (loadState is LoadState.Ready) {
+        val state = loadState as? LoadState.Ready
+        if (state != null) {
             if (appSettings.autoResume && persist) {
                 val entry = library.get(target.uri)
                 val anchor = entry?.anchor ?: 0
                 val pct = entry?.progressPercent ?: 0f
                 if (anchor > 0 && pct > 0.001f) {
                     withFrameNanos { }
-                    runCatching { listState.scrollToItem(anchor) }
+                    val pdfPageCount = state.pdf?.pageCount ?: 0
+                    val targetIndex = when {
+                        pdfPageCount <= 0 -> anchor
+                        // Anchors saved from the old text-only PDF view are line indexes; map them
+                        // to a page through the saved progress instead of clamping to the end.
+                        anchor in 0 until pdfPageCount -> anchor
+                        else -> (pct * pdfPageCount).toInt().coerceIn(0, pdfPageCount - 1)
+                    }
+                    runCatching { listState.scrollToItem(targetIndex) }
                 }
             }
             restored = true
+        }
+    }
+
+    // Switching views (rendered pages <-> extracted text) can leave the list anchored past the
+    // new item count; pull it back inside the PDF page range.
+    LaunchedEffect(mode) {
+        val pdf = (loadState as? LoadState.Ready)?.pdf
+        if (mode == ViewMode.PDF_PAGES && pdf != null && pdf.pageCount > 0) {
+            val idx = listState.firstVisibleItemIndex
+            if (idx > pdf.pageCount - 1) runCatching { listState.scrollToItem(pdf.pageCount - 1) }
         }
     }
 
@@ -612,16 +713,27 @@ fun ReaderScreen(
             else -> {
                 val items: List<String>? = when {
                     ready == null -> null
-                    mode == ViewMode.LINES -> ready.lines
+                    mode == ViewMode.PDF_PAGES || mode == ViewMode.LINES -> ready.lines
                     mode == ViewMode.BLOCKS -> blocks?.let { blocksSearchTexts(it) }
                     else -> null
                 }
                 if (items == null) {
                     onMessage("Read-aloud works in line and rendered views — switch to Raw/Reader for data views")
                 } else if (items.none { it.isNotBlank() }) {
-                    onMessage("Nothing to read aloud")
+                    if (mode == ViewMode.PDF_PAGES) onMessage("This PDF has no text layer to read aloud")
+                    else onMessage("Nothing to read aloud")
                 } else {
-                    val start = (listState.firstVisibleItemIndex - headerOffset).coerceAtLeast(0)
+                    val start = if (mode == ViewMode.PDF_PAGES) {
+                        val pageIdx = listState.firstVisibleItemIndex
+                        val pageTexts = ready?.pdfPageTexts.orEmpty()
+                        if (pageIdx > 0 && pageTexts.isNotEmpty()) {
+                            pageTexts.take(pageIdx.coerceAtMost(pageTexts.size))
+                                .sumOf { p -> p.count { it == '\n' } }
+                                .coerceIn(0, (items.size - 1).coerceAtLeast(0))
+                        } else 0
+                    } else {
+                        (listState.firstVisibleItemIndex - headerOffset).coerceAtLeast(0)
+                    }
                     tts.speak(items, start, prefs.ttsSpeed)
                     if (tts.available == false) onMessage("Text-to-speech isn't available on this device")
                 }
@@ -679,11 +791,14 @@ fun ReaderScreen(
     // ---------- System bars & appearance ----------
     val view = LocalView.current
     ImmersiveSystemBars(immersive)
-    DisposableEffect(page.isLight, view) {
+    // The zoomed PDF page is always drawn on a near-black backdrop, so keep light bar icons
+    // there even on light page themes.
+    val lightSystemBars = page.isLight && zoomPage == null
+    DisposableEffect(lightSystemBars, view) {
         val window = context.findActivity()?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        controller?.isAppearanceLightStatusBars = page.isLight
-        controller?.isAppearanceLightNavigationBars = page.isLight
+        controller?.isAppearanceLightStatusBars = lightSystemBars
+        controller?.isAppearanceLightNavigationBars = lightSystemBars
         onDispose {
             controller?.isAppearanceLightStatusBars = false
             controller?.isAppearanceLightNavigationBars = false
@@ -718,6 +833,11 @@ fun ReaderScreen(
                 ViewMode.XML_TREE -> append(" · ${r.xmlResult?.nodeCount ?: 0} elements")
                 ViewMode.CSV_TABLE -> append(" · ${r.csv?.rows?.size ?: 0} rows")
                 ViewMode.BLOCKS -> append(" · ${blocks?.size ?: 0} blocks")
+                ViewMode.PDF_PAGES -> r.pdf?.let { pdf ->
+                    val cur = (progressPercent * pdf.pageCount).toInt().coerceIn(0, (pdf.pageCount - 1).coerceAtLeast(0)) + 1
+                    append(" · page $cur of ${pdf.pageCount}")
+                }
+                ViewMode.LINES -> if (r.pdf != null) append(" · text view")
                 else -> Unit
             }
         }
@@ -755,6 +875,7 @@ fun ReaderScreen(
                             loadState is LoadState.Archive -> onMessage("Search isn't available in archive view")
                             mode == ViewMode.HTML_ORIGINAL -> onMessage("Search isn't available in Original HTML view")
                             ready == null -> onMessage("Wait for the file to finish opening")
+                            mode == ViewMode.PDF_PAGES && ready.lines.isEmpty() -> onMessage("This PDF has no text layer to search — its pages are rendered as images")
                             else -> {
                                 searchOpen = !searchOpen
                                 if (!searchOpen) query = ""
@@ -769,6 +890,15 @@ fun ReaderScreen(
                         label = "Reading settings",
                         onClick = { menuOpen = false; showSettings = true },
                     )
+                    val pdfForMenu = ready?.pdf
+                    if (mode == ViewMode.PDF_PAGES && pdfForMenu != null) {
+                        MenuRow(
+                            icon = Icons.Rounded.GridView,
+                            label = "Page overview",
+                            trailing = "${pdfForMenu.pageCount}",
+                            onClick = { menuOpen = false; showPages = true },
+                        )
+                    }
                     MenuRow(
                         icon = Icons.Rounded.Bookmark,
                         label = "Bookmarks",
@@ -863,6 +993,23 @@ fun ReaderScreen(
                     }
                     is LoadState.Ready -> {
                         if (mode != null) when (mode) {
+                            ViewMode.PDF_PAGES -> {
+                                val pdf = state.pdf
+                                if (pdf != null) {
+                                    PdfPagesReader(
+                                        session = pdf,
+                                        pageTexts = state.pdfPageTexts,
+                                        page = page,
+                                        listState = listState,
+                                        searchOpen = searchOpen,
+                                        query = query,
+                                        onQueryChange = { query = it },
+                                        onCloseSearch = closeSearch,
+                                        onPageTap = { zoomPage = it },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
                             ViewMode.LINES -> {
                                 LineReader(
                                     lines = state.lines,
@@ -993,11 +1140,22 @@ fun ReaderScreen(
                         .navigationBarsPadding()
                         .padding(bottom = 10.dp),
                 ) {
+                    val dockProgress = run {
+                        val pdf = ready?.pdf
+                        when {
+                            mode == ViewMode.HTML_ORIGINAL -> "OFFLINE"
+                            mode == ViewMode.PDF_PAGES && pdf != null -> {
+                                val current = (progressPercent * pdf.pageCount).toInt().coerceIn(0, (pdf.pageCount - 1).coerceAtLeast(0)) + 1
+                                "$current / ${pdf.pageCount}"
+                            }
+                            else -> "${(progressPercent * 100).roundToInt()}%"
+                        }
+                    }
                     ReaderDock(
                         autoScroll = autoScroll,
                         ttsSpeaking = tts.speaking,
                         ttsPaused = tts.paused,
-                        progressText = if (mode == ViewMode.HTML_ORIGINAL) "OFFLINE" else "${(progressPercent * 100).roundToInt()}%",
+                        progressText = dockProgress,
                         onSettings = { showSettings = true },
                         onToggleAutoScroll = toggleAutoScroll,
                         onTtsClick = onTtsClick,
@@ -1029,6 +1187,21 @@ fun ReaderScreen(
                 Text("Controls", color = InkColors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+
+        // Full-screen pinch-zoom view of a tapped PDF page (same window, so FLAG_SECURE and
+        // night filter settings stay in effect).
+        val zoomSession = ready?.pdf
+        val zoomIndex = zoomPage
+        if (zoomIndex != null && zoomSession != null && zoomIndex in 0 until zoomSession.pageCount) {
+            PdfZoomOverlay(
+                session = zoomSession,
+                index = zoomIndex,
+                nightFilter = prefs.nightFilter,
+                extraDim = prefs.extraDim,
+                onClose = { zoomPage = null },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 
     // ---------- Reading settings sheet ----------
@@ -1044,6 +1217,16 @@ fun ReaderScreen(
                 prefs = prefs,
                 format = format,
                 detectedEncoding = ready?.encoding,
+                pdfTextLayer = when {
+                    format.group != FormatGroup.PDF -> true
+                    ready == null -> true
+                    else -> ready.lines.isNotEmpty()
+                },
+                pdfRenderAvailable = when {
+                    format.group != FormatGroup.PDF -> true
+                    ready == null -> true
+                    else -> ready.pdf != null
+                },
                 savedNote = if (persist) "Saved for this file" else "Incognito — changes apply to this session only",
                 onUpdate = updatePrefs,
                 onReset = {
@@ -1054,6 +1237,24 @@ fun ReaderScreen(
                 modifier = Modifier.navigationBarsPadding(),
             )
         }
+    }
+
+    // ---------- PDF page overview sheet ----------
+    val sheetPdf = ready?.pdf
+    if (showPages && sheetPdf != null) {
+        val pdf = sheetPdf
+        PdfPagesSheet(
+            session = pdf,
+            page = page,
+            onDismiss = { showPages = false },
+            onSelect = { targetPage ->
+                showPages = false
+                if (mode == ViewMode.PDF_PAGES) {
+                    val idx = targetPage.coerceIn(0, pdf.pageCount - 1)
+                    scope.launch { runCatching { listState.scrollToItem(idx) } }
+                }
+            },
+        )
     }
 
     // ---------- Bookmarks sheet ----------
@@ -1074,7 +1275,14 @@ fun ReaderScreen(
                     if (mode == ViewMode.HTML_ORIGINAL) {
                         onMessage("Switch out of Original HTML view to jump to a bookmark")
                     } else {
-                        scope.launch { runCatching { listState.scrollToItem(bm.anchor.coerceAtLeast(0)) } }
+                        val pdfPages = ready?.pdf?.pageCount ?: 0
+                        val targetIndex = when {
+                            mode != ViewMode.PDF_PAGES || pdfPages <= 0 -> bm.anchor.coerceAtLeast(0)
+                            bm.anchor in 0 until pdfPages -> bm.anchor
+                            // Old text-view bookmarks ("Line N") map by saved percentage.
+                            else -> (bm.percent * pdfPages).toInt().coerceIn(0, pdfPages - 1)
+                        }
+                        scope.launch { runCatching { listState.scrollToItem(targetIndex) } }
                     }
                 },
                 onDelete = { bm -> library.removeBookmark(target.uri, bm.id) },

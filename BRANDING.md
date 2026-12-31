@@ -178,9 +178,10 @@ limits.
   intents still work. Update checks send no
   documents, library entries or identifiers and never install anything without the user's
   confirmation. The About and Security screens spell this out.
-- **Honest limits, stated plainly:** PDFs are read from their text layer (no OCR for scanned
-  pages); encrypted/DRM e-books are refused; legacy DOC/XLS/PPT extraction is best-effort;
-  RAR/7Z/BZ2/XZ archives are recognised but not unpacked. Unsupported files are refused
+- **Honest limits, stated plainly:** PDFs render real pages on-device, but scanned image-only
+  PDFs have no OCR, so their text isn't searchable; encrypted/DRM e-books are refused; legacy
+  DOC/XLS/PPT extraction is best-effort; RAR is refused while ZIP/TAR/GZ/TGZ/BZ2/XZ/7z archives
+  are supported. Unsupported files are refused
   politely and immediately, never previewed half-broken. Supported code & config highlighting
   covers **34 languages** — say 34, never "40+".
 - **Em dashes and middots** are fine in copy (`·`), but keep UI labels short.

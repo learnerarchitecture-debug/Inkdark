@@ -189,7 +189,7 @@ internal fun ArchiveListView(
             ) {
                 Text("This archive has no files", color = page.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    text = "InkDark can list ZIP, TAR, GZ and TGZ archives. This one appears to be valid but empty.",
+                    text = "InkDark can list ZIP, TAR, GZ, TGZ, BZ2, XZ and 7z archives. This one appears to be valid but empty.",
                     color = page.muted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
@@ -216,7 +216,7 @@ internal fun ArchiveListView(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Tap a file to preview it on-device. Nothing is extracted to disk, and nested folders are shown as part of each path.",
+                    text = "Tap a file to preview it on-device. Previews stay in memory (7z uses a short-lived private cache scratch file, deleted immediately), and nested folders are shown as part of each path.",
                     color = page.muted,
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,

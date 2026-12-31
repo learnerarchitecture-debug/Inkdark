@@ -28,14 +28,14 @@ object AutoProfiles {
         Profile(FormatGroup.XML, "XML", "Collapsible tree · malformed input shown with line/column"),
         Profile(FormatGroup.CSV, "CSV / TSV", "Table view with sticky header · delimiter auto-detect"),
         Profile(FormatGroup.CODE, "Code", "Monospace 13sp · line numbers · wrap off"),
-        Profile(FormatGroup.PDF, "PDF", "Text layer extracted on-device · serif reading type"),
+        Profile(FormatGroup.PDF, "PDF", "Rendered pages on-device · page overview · zoom · text layer view"),
         Profile(FormatGroup.EPUB, "EPUB", "Chapters extracted in spine order · serif reading type"),
         Profile(FormatGroup.MOBI, "MOBI", "Unencrypted text extracted on-device · serif reading type"),
         Profile(FormatGroup.WORD, "Word", "DOC/DOCX/ODT/RTF text and tables · serif reading type"),
         Profile(FormatGroup.SPREADSHEET, "Spreadsheets", "XLS/XLSX cells per sheet · sans type · wrapping"),
         Profile(FormatGroup.PRESENTATION, "Slides", "PPT/PPTX slide text extracted · sans type"),
         Profile(FormatGroup.IMAGE, "Images", "Full-screen on-device viewer · pinch zoom and pan"),
-        Profile(FormatGroup.ARCHIVE, "Archives", "ZIP/TAR/GZ/TGZ file list with in-memory previews"),
+        Profile(FormatGroup.ARCHIVE, "Archives", "ZIP/TAR/GZ/TGZ/BZ2/XZ/7z file list with on-device previews"),
     )
 
     fun apply(format: DocFormat, base: ReaderPrefs): ReaderPrefs = when (format.group) {
@@ -53,7 +53,10 @@ object AutoProfiles {
             font = ReaderFont.MONO, fontSize = 13f, lineHeight = 1.4f,
             lineNumbers = true, wordWrap = false, focusRuler = false,
         )
-        FormatGroup.PDF, FormatGroup.EPUB, FormatGroup.MOBI, FormatGroup.WORD -> base.copy(
+        FormatGroup.PDF -> base.copy(
+            font = ReaderFont.SERIF, fontSize = 17f, lineHeight = 1.6f, pdfRendered = true,
+        )
+        FormatGroup.EPUB, FormatGroup.MOBI, FormatGroup.WORD -> base.copy(
             font = ReaderFont.SERIF, fontSize = 17f, lineHeight = 1.6f,
         )
         FormatGroup.SPREADSHEET -> base.copy(

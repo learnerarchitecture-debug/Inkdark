@@ -40,6 +40,8 @@ fun ReaderSettingsContent(
     onUpdate: (ReaderPrefs) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
+    pdfTextLayer: Boolean = true,
+    pdfRenderAvailable: Boolean = true,
 ) {
     Column(
         modifier = modifier
@@ -156,7 +158,7 @@ fun ReaderSettingsContent(
 
         // ---------- Format-specific view mode ----------
         val hasModeOptions = when (format.group) {
-            FormatGroup.MARKDOWN, FormatGroup.HTML, FormatGroup.JSON, FormatGroup.XML, FormatGroup.CSV -> true
+            FormatGroup.MARKDOWN, FormatGroup.HTML, FormatGroup.JSON, FormatGroup.XML, FormatGroup.CSV, FormatGroup.PDF -> true
             else -> false
         }
         if (hasModeOptions) {
@@ -185,6 +187,18 @@ fun ReaderSettingsContent(
                             PillChip("Table", prefs.csvTable, { onUpdate(prefs.copy(csvTable = true)) })
                             PillChip("Raw", !prefs.csvTable, { onUpdate(prefs.copy(csvTable = false)) })
                         }
+                        FormatGroup.PDF -> {
+                            if (pdfRenderAvailable) {
+                                PillChip("Rendered", prefs.pdfRendered, { onUpdate(prefs.copy(pdfRendered = true)) })
+                            }
+                            if (pdfTextLayer) {
+                                PillChip(
+                                    label = "Text",
+                                    selected = !prefs.pdfRendered || !pdfRenderAvailable,
+                                    onClick = { onUpdate(prefs.copy(pdfRendered = false)) },
+                                )
+                            }
+                        }
                         else -> Unit
                     }
                 }
@@ -194,6 +208,11 @@ fun ReaderSettingsContent(
                         FormatGroup.HTML -> "Reader extracts the article into native blocks. Original renders offline in a locked-down viewer. Source highlights the raw HTML."
                         FormatGroup.JSON -> "Tree validates and lets you fold objects and arrays. Raw shows the original text."
                         FormatGroup.XML -> "Tree validates and folds elements. Raw shows the original text."
+                        FormatGroup.PDF -> when {
+                            !pdfTextLayer -> "Rendered draws the real PDF pages — text, images and layout — on-device, with tap-to-zoom and a page overview. This PDF has no text layer (scanned images), so the Text view isn't available."
+                            !pdfRenderAvailable -> "Page rendering isn't available for this PDF on this device, so InkDark is showing its extracted text layer."
+                            else -> "Rendered draws the real PDF pages — text, images and layout — on-device, with tap-to-zoom and a page overview. Text shows the extracted text layer for search, copy and read-aloud."
+                        }
                         else -> "Table auto-detects the delimiter and pins the header row. Raw shows the original text."
                     },
                     color = InkColors.Muted,

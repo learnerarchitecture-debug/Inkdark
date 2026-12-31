@@ -31,6 +31,7 @@ data class ReaderPrefs(
     val jsonTree: Boolean = true,
     val xmlTree: Boolean = true,
     val csvTable: Boolean = true,
+    val pdfRendered: Boolean = true,
     val keepScreenOn: Boolean = false,
 )
 
@@ -52,6 +53,7 @@ fun readerPrefsToJson(p: ReaderPrefs): JSONObject = JSONObject().apply {
     put("jsonTree", p.jsonTree)
     put("xmlTree", p.xmlTree)
     put("csvTable", p.csvTable)
+    put("pdfRendered", p.pdfRendered)
     put("keepScreenOn", p.keepScreenOn)
 }
 
@@ -73,6 +75,7 @@ fun readerPrefsFromJson(o: JSONObject, base: ReaderPrefs = ReaderPrefs()): Reade
     jsonTree = o.optBoolean("jsonTree", base.jsonTree),
     xmlTree = o.optBoolean("xmlTree", base.xmlTree),
     csvTable = o.optBoolean("csvTable", base.csvTable),
+    pdfRendered = o.optBoolean("pdfRendered", base.pdfRendered),
     keepScreenOn = o.optBoolean("keepScreenOn", base.keepScreenOn),
 )
 
