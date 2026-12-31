@@ -67,8 +67,8 @@ object PageThemes {
     )
     val Paper = PagePalette(
         id = "paper", label = "Paper",
-        bg = Color(0xFFFAFAF7), fg = Color(0xFF1B1F27), muted = Color(0xFF687181),
-        surface = Color(0xFFF0F1EC), divider = Color(0xFFDDDFD7), accent = Color(0xFF3B5BDB),
+        bg = Color(0xFFFFFFFF), fg = Color(0xFF1B1F27), muted = Color(0xFF687181),
+        surface = Color(0xFFF2F4F8), divider = Color(0xFFDDDFD7), accent = Color(0xFF3B5BDB),
         isLight = true,
     )
     val Gray = PagePalette(
@@ -78,8 +78,9 @@ object PageThemes {
         isLight = false,
     )
 
-    val all = listOf(Void, Amoled, Sepia, Paper, Gray)
-    fun byId(id: String?): PagePalette = all.firstOrNull { it.id == id } ?: Void
+    val all = listOf(Paper, Void, Amoled, Sepia, Gray)
+    // Paper (white) is the normal default; an unknown theme id also falls back to white.
+    fun byId(id: String?): PagePalette = all.firstOrNull { it.id == id } ?: Paper
 
     // Swatch backgrounds for the theme picker (always legible preview cards)
     fun swatchBg(p: PagePalette): Color = when (p.id) {

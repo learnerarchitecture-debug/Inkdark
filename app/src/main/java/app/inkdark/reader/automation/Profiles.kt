@@ -28,7 +28,7 @@ object AutoProfiles {
         Profile(FormatGroup.XML, "XML", "Collapsible tree · malformed input shown with line/column"),
         Profile(FormatGroup.CSV, "CSV / TSV", "Table view with sticky header · delimiter auto-detect"),
         Profile(FormatGroup.CODE, "Code", "Monospace 13sp · line numbers · wrap off"),
-        Profile(FormatGroup.PDF, "PDF", "Rendered pages on-device · page overview · zoom · text layer view"),
+        Profile(FormatGroup.PDF, "PDF", "White rendered pages on-device · pinch zoom · page overview · text layer view"),
         Profile(FormatGroup.EPUB, "EPUB", "Chapters extracted in spine order · serif reading type"),
         Profile(FormatGroup.MOBI, "MOBI", "Unencrypted text extracted on-device · serif reading type"),
         Profile(FormatGroup.WORD, "Word", "DOC/DOCX/ODT/RTF text and tables · serif reading type"),

@@ -340,7 +340,7 @@ fun HomeScreen(
                 }
                 item(key = "showcase-note") {
                     Text(
-                        text = "PDFs open as rendered pages on-device with zoom and a page overview — scanned PDFs render without OCR. Legacy DOC/XLS/PPT extraction is best-effort, and RAR archives are refused with a clear message.",
+                        text = "PDFs open as rendered white pages on-device with pinch-to-zoom and a page overview — scanned PDFs render without OCR. Legacy DOC/XLS/PPT extraction is best-effort, and RAR archives are refused with a clear message.",
                         color = InkColors.Faint,
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
@@ -870,7 +870,7 @@ private fun FormatShowcaseCard() {
             badges = listOf("PDF", "EPUB", "DOCX", "XLSX"),
             color = Color(0xFFFF8B7A),
             title = "Documents",
-            detail = "PDF pages rendered on-device with zoom and page overview; EPUB/MOBI books, Word/DOC/ODT/RTF, Excel/PPT slides read on-device. No OCR for scans.",
+            detail = "PDF pages rendered white on-device with pinch-to-zoom and page overview; EPUB/MOBI books, Word/DOC/ODT/RTF, Excel/PPT slides read on-device. No OCR for scans.",
         )
         ShowcaseRow(
             badges = listOf("PNG", "JPG", "WEBP"),

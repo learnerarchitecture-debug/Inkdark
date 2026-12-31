@@ -10,6 +10,12 @@ enum class ReaderFont(val label: String) {
 }
 
 /**
+ * Bumped when the out-of-the-box appearance changes so saved old defaults can be migrated to
+ * the new normal white page without touching customised looks.
+ */
+const val APPEARANCE_VERSION = 2
+
+/**
  * Effective reader configuration. Global defaults live in [AppSettings.defaults]; a per-file
  * override is stored (as the same shape) on the library entry once the user tweaks a control.
  */
@@ -17,8 +23,8 @@ data class ReaderPrefs(
     val fontSize: Float = 17f,
     val lineHeight: Float = 1.5f,
     val font: ReaderFont = ReaderFont.SERIF,
-    val pageTheme: String = "void",
-    val nightFilter: Int = 30,
+    val pageTheme: String = "paper",
+    val nightFilter: Int = 0,
     val extraDim: Int = 0,
     val wordWrap: Boolean = true,
     val lineNumbers: Boolean = false,
@@ -55,33 +61,45 @@ fun readerPrefsToJson(p: ReaderPrefs): JSONObject = JSONObject().apply {
     put("csvTable", p.csvTable)
     put("pdfRendered", p.pdfRendered)
     put("keepScreenOn", p.keepScreenOn)
+    put("appearanceVersion", APPEARANCE_VERSION)
 }
 
-fun readerPrefsFromJson(o: JSONObject, base: ReaderPrefs = ReaderPrefs()): ReaderPrefs = ReaderPrefs(
-    fontSize = o.optDouble("fontSize", base.fontSize.toDouble()).toFloat().coerceIn(9f, 40f),
-    lineHeight = o.optDouble("lineHeight", base.lineHeight.toDouble()).toFloat().coerceIn(1.0f, 2.6f),
-    font = runCatching { ReaderFont.valueOf(o.optString("font", base.font.name)) }.getOrDefault(base.font),
-    pageTheme = o.optString("pageTheme", base.pageTheme),
-    nightFilter = o.optInt("nightFilter", base.nightFilter).coerceIn(0, 100),
-    extraDim = o.optInt("extraDim", base.extraDim).coerceIn(0, 100),
-    wordWrap = o.optBoolean("wordWrap", base.wordWrap),
-    lineNumbers = o.optBoolean("lineNumbers", base.lineNumbers),
-    focusRuler = o.optBoolean("focusRuler", base.focusRuler),
-    autoScrollSpeed = o.optInt("autoScrollSpeed", base.autoScrollSpeed).coerceIn(1, 5),
-    ttsSpeed = o.optDouble("ttsSpeed", base.ttsSpeed.toDouble()).toFloat().coerceIn(0.5f, 2.5f),
-    encoding = o.optString("encoding", base.encoding),
-    mdRendered = o.optBoolean("mdRendered", base.mdRendered),
-    htmlMode = o.optString("htmlMode", base.htmlMode),
-    jsonTree = o.optBoolean("jsonTree", base.jsonTree),
-    xmlTree = o.optBoolean("xmlTree", base.xmlTree),
-    csvTable = o.optBoolean("csvTable", base.csvTable),
-    pdfRendered = o.optBoolean("pdfRendered", base.pdfRendered),
-    keepScreenOn = o.optBoolean("keepScreenOn", base.keepScreenOn),
-)
+/** Moves the untouched pre-1.2.6 dark/tinted look to the normal white page, keeping custom looks. */
+private fun migrateReaderPrefs(p: ReaderPrefs, version: Int): ReaderPrefs {
+    if (version >= APPEARANCE_VERSION) return p
+    return if (p.pageTheme == "void" && p.nightFilter == 30) {
+        p.copy(pageTheme = "paper", nightFilter = 0)
+    } else p
+}
+
+fun readerPrefsFromJson(o: JSONObject, base: ReaderPrefs = ReaderPrefs()): ReaderPrefs {
+    val parsed = ReaderPrefs(
+        fontSize = o.optDouble("fontSize", base.fontSize.toDouble()).toFloat().coerceIn(9f, 40f),
+        lineHeight = o.optDouble("lineHeight", base.lineHeight.toDouble()).toFloat().coerceIn(1.0f, 2.6f),
+        font = runCatching { ReaderFont.valueOf(o.optString("font", base.font.name)) }.getOrDefault(base.font),
+        pageTheme = o.optString("pageTheme", base.pageTheme),
+        nightFilter = o.optInt("nightFilter", base.nightFilter).coerceIn(0, 100),
+        extraDim = o.optInt("extraDim", base.extraDim).coerceIn(0, 100),
+        wordWrap = o.optBoolean("wordWrap", base.wordWrap),
+        lineNumbers = o.optBoolean("lineNumbers", base.lineNumbers),
+        focusRuler = o.optBoolean("focusRuler", base.focusRuler),
+        autoScrollSpeed = o.optInt("autoScrollSpeed", base.autoScrollSpeed).coerceIn(1, 5),
+        ttsSpeed = o.optDouble("ttsSpeed", base.ttsSpeed.toDouble()).toFloat().coerceIn(0.5f, 2.5f),
+        encoding = o.optString("encoding", base.encoding),
+        mdRendered = o.optBoolean("mdRendered", base.mdRendered),
+        htmlMode = o.optString("htmlMode", base.htmlMode),
+        jsonTree = o.optBoolean("jsonTree", base.jsonTree),
+        xmlTree = o.optBoolean("xmlTree", base.xmlTree),
+        csvTable = o.optBoolean("csvTable", base.csvTable),
+        pdfRendered = o.optBoolean("pdfRendered", base.pdfRendered),
+        keepScreenOn = o.optBoolean("keepScreenOn", base.keepScreenOn),
+    )
+    return migrateReaderPrefs(parsed, o.optInt("appearanceVersion", 1))
+}
 
 data class AppSettings(
     val defaults: ReaderPrefs = ReaderPrefs(),
-    val autoNight: Boolean = true,
+    val autoNight: Boolean = false,
     val nightStartHour: Int = 22,
     val nightEndHour: Int = 6,
     val incognito: Boolean = false,
@@ -90,6 +108,7 @@ data class AppSettings(
     val autoProfiles: Boolean = true,
     val lockTimeoutSeconds: Int = 0, // 0 = immediately when backgrounded
     val autoUpdateCheck: Boolean = true,
+    val appearanceVersion: Int = APPEARANCE_VERSION,
 )
 
 fun appSettingsToJson(s: AppSettings): JSONObject = JSONObject().apply {
@@ -103,13 +122,16 @@ fun appSettingsToJson(s: AppSettings): JSONObject = JSONObject().apply {
     put("autoProfiles", s.autoProfiles)
     put("lockTimeoutSeconds", s.lockTimeoutSeconds)
     put("autoUpdateCheck", s.autoUpdateCheck)
+    put("appearanceVersion", s.appearanceVersion)
 }
 
 fun appSettingsFromJson(o: JSONObject): AppSettings {
     val base = AppSettings()
+    val version = o.optInt("appearanceVersion", 1)
     return AppSettings(
         defaults = o.optJSONObject("defaults")?.let { readerPrefsFromJson(it, base.defaults) } ?: base.defaults,
-        autoNight = o.optBoolean("autoNight", base.autoNight),
+        // Old builds turned auto-night on by default; the new default is normal (white, untinted).
+        autoNight = if (version < APPEARANCE_VERSION) false else o.optBoolean("autoNight", base.autoNight),
         nightStartHour = o.optInt("nightStartHour", base.nightStartHour).coerceIn(0, 23),
         nightEndHour = o.optInt("nightEndHour", base.nightEndHour).coerceIn(0, 23),
         incognito = o.optBoolean("incognito", false),

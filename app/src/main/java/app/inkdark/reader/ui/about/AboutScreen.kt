@@ -174,7 +174,7 @@ fun AboutScreen(
                         badges = listOf("PDF", "EPUB", "DOCX", "XLS"),
                         color = Color(0xFFFF8B7A),
                         title = "Books & documents",
-                        detail = "PDFs render real pages on-device (text, images and layout) with zoom, a page overview and a text-layer view. EPUB and unencrypted MOBI books, Word (DOCX/DOC/ODT/RTF), Excel (XLSX/XLS) and PowerPoint (PPTX/PPT) are read on-device.",
+                        detail = "PDFs render real white pages on-device (text, images and layout) with pinch-to-zoom right on the page list, pan, a page overview and a text-layer view. EPUB and unencrypted MOBI books, Word (DOCX/DOC/ODT/RTF), Excel (XLSX/XLS) and PowerPoint (PPTX/PPT) are read on-device.",
                     )
                     FormatLine(
                         badges = listOf("PNG", "JPG", "WEBP"),
@@ -204,13 +204,13 @@ fun AboutScreen(
                         icon = Icons.Rounded.AutoStories,
                         accent = InkColors.InkBlueSoft,
                         title = "Reading Mode Suite",
-                        detail = "Void, AMOLED, Sepia, Paper and Gray page themes · warm night filter · extra dim · serif/sans/mono type with size and line-height controls · focus ruler · word wrap and line numbers · keep screen on · per-file settings memory.",
+                        detail = "White Paper page by default, plus Void, AMOLED, Sepia and Gray themes · warm night filter off by default · extra dim · serif/sans/mono type with size and line-height controls · focus ruler · word wrap and line numbers · keep screen on · per-file settings memory.",
                     )
                     SpecRow(
                         icon = Icons.Rounded.Bolt,
                         accent = InkColors.Ember,
                         title = "Automation",
-                        detail = "Per-format smart profiles · auto-resume to the exact position · auto-night schedule · auto-scroll at five speed levels · read-aloud with the offline system TTS engine · JSON backup and restore through the system file picker · signed updates from the official release channel with checksum and signer verification.",
+                        detail = "Per-format smart profiles · auto-resume to the exact position · optional auto-night schedule (off by default) · auto-scroll at five speed levels · read-aloud with the offline system TTS engine · JSON backup and restore through the system file picker · signed updates from the official release channel with checksum and signer verification.",
                     )
                     SpecRow(
                         icon = Icons.Rounded.GppGood,

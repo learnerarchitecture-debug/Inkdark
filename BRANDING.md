@@ -105,17 +105,18 @@ of `branding/generate_brand_assets.py`.
 
 | Theme | Background | Foreground | Accent | Light? |
 | --- | --- | --- | --- | --- |
-| **Void** (default) | `#06080D` | `#E6ECF7` | `#6C8CFF` | No |
+| **Paper** (default) | `#FFFFFF` | `#1B1F27` | `#3B5BDB` | Yes |
+| **Void** | `#06080D` | `#E6ECF7` | `#6C8CFF` | No |
 | **AMOLED** | `#000000` | `#E4E9F2` | `#8FA8FF` | No |
 | **Sepia** | `#F2E6CD` | `#3B2E1E` | `#9C5B1D` | Yes |
-| **Paper** | `#FAFAF7` | `#1B1F27` | `#3B5BDB` | Yes |
 | **Gray** | `#1B1E24` | `#D9DEE7` | `#88A2FF` | No |
 
 Dark page themes use `DarkSyntaxPalette` (keywords `#A9BEFF`, strings `#8FD6A8`, numbers
 `#FFC46B`, comments `#62708A`, types `#5FD6C9`); Sepia and Paper use `LightSyntaxPalette`
 (keywords `#3B5BDB`, strings `#1B7A4E`, numbers `#B45309`, comments `#7A8494`, types `#0E7490`).
-The night filter warms the page with an amber overlay; extra dim lowers brightness without
-touching the chrome.
+Paper (pure white) is the normal default so pages open white and untinted; the night filter
+starts at 0 % and auto-night is off until enabled. The night filter warms the page with an amber
+overlay when raised; extra dim lowers brightness without touching the chrome.
 
 ---
 

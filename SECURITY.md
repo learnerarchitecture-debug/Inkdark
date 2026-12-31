@@ -403,7 +403,7 @@ Automated checks (all run in CI, `.github/workflows/android.yml`):
 # 1. Source, dependency, updater and manifest rules (works before any build)
 ./scripts/verify-offline.ps1 -SkipApk
 
-# 2. JVM unit tests (107 tests: formats, text decoding, binary magic refusal,
+# 2. JVM unit tests (108 tests: formats, text decoding, binary magic refusal,
 #    Markdown/HTML/JSON/CSV parsers, PDF/EPUB/MOBI/Office extractors and per-page PDF text,
 #    format sniffer, archive listing/preview, auto profiles, text search, updater helpers
 #    and scheduler)
@@ -458,8 +458,12 @@ Manual checks on a release candidate (requires a device or emulator, API 26+):
     Security → "Allow access" shows the runtime dialog (Android 8–10) or the "All files access"
     settings screen (Android 11+); deny it and relaunch → still no prompt; **Open a file**
     always opens the system file picker and opens a `.txt`/`.md`/`.json`/code file read-only.
-    Open a PDF → real pages render with text, images and layout; tap a page → pinch/double-tap
-    zoom; menu → Page overview thumbnails jump to a page; dock shows the page counter;
+    Fresh install / untouched old defaults → pages are white (Paper, night filter 0 %, auto-night
+    off) and PDFs open as white rendered pages; old Void/30 % defaults migrate, custom looks stay.
+    Open a PDF → real white pages render with text, images and layout; pinch directly on the page
+    list to zoom without tapping (up to 5×), drag to pan while zoomed, tap Reset to fit; tapping
+    a page still opens the full-screen pinch/double-tap zoom viewer; menu → Page overview
+    thumbnails jump to a page; dock shows the page counter;
     Reading settings → switch between Rendered and Text views; search finds matches per page;
     bookmarks save as "Page N". Open a scanned/image-only PDF → pages render with a
     "no text layer" notice instead of failing; a damaged/unsupported PDF falls back to extracted

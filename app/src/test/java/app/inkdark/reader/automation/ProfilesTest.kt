@@ -75,6 +75,19 @@ class ProfilesTest {
     }
 
     @Test
+    fun `default appearance is the normal white page with no night tint`() {
+        val defaults = ReaderPrefs()
+        assertEquals("paper", defaults.pageTheme)
+        assertEquals(0, defaults.nightFilter)
+        assertFalse(AppSettings().autoNight)
+
+        val pdf = AutoProfiles.baseline(DocFormat(FormatGroup.PDF, "PDF"), AppSettings())
+        assertEquals("paper", pdf.pageTheme)
+        assertEquals(0, pdf.nightFilter)
+        assertTrue(pdf.pdfRendered)
+    }
+
+    @Test
     fun `auto night raises the night filter to at least 55 percent`() {
         // 0 -> 24 covers every hour of the day, so the night branch always runs.
         val allDay = AppSettings(

@@ -39,21 +39,32 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkdark.reader.ui.theme.InkColors
@@ -62,6 +73,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.math.roundToInt
+
+private const val MAX_PDF_ZOOM = 5f
 
 private sealed interface PdfPageRender {
     data object Loading : PdfPageRender
@@ -85,8 +99,10 @@ private val PdfWhitespace = Regex("\\s+")
 
 /**
  * Continuous, rendered PDF page reader. Each page is drawn from [PdfRenderSession] with its real
- * text, images and layout; tapping a page opens the pinch-zoom viewer. The same [listState] powers
- * progress, bookmarks and auto-scroll, so PDF pages behave like every other InkDark document.
+ * text, images and layout. The whole page list supports direct pinch-to-zoom (no tap needed)
+ * and pans while zoomed; tapping a page still opens the dedicated full-screen zoom viewer. The
+ * same [listState] powers progress, bookmarks and auto-scroll, so PDF pages behave like every
+ * other InkDark document.
  */
 @Composable
 internal fun PdfPagesReader(
@@ -112,14 +128,46 @@ internal fun PdfPagesReader(
     }
     var current by remember(matches) { mutableIntStateOf(0) }
 
+    // Inline zoom state for the page list. At 1x the list scrolls normally; once zoomed the list
+    // stops scrolling and drag gestures pan the enlarged pages instead.
+    var zoom by remember(session) { mutableFloatStateOf(1f) }
+    var zoomOffset by remember(session) { mutableStateOf(Offset.Zero) }
+    var viewport by remember(session) { mutableStateOf(IntSize.Zero) }
+    val zoomed = zoom > 1.001f
+
+    fun clampZoomOffset(candidate: Offset, scale: Float): Offset {
+        if (viewport.width <= 0 || viewport.height <= 0) return Offset.Zero
+        val maxX = (viewport.width * (scale - 1f) / 2f).coerceAtLeast(0f)
+        val maxY = (viewport.height * (scale - 1f) / 2f).coerceAtLeast(0f)
+        return Offset(candidate.x.coerceIn(-maxX, maxX), candidate.y.coerceIn(-maxY, maxY))
+    }
+
+    fun resetZoom() {
+        zoom = 1f
+        zoomOffset = Offset.Zero
+    }
+
     fun jumpTo(pageIndex: Int) {
         if (pageIndex !in 0 until session.pageCount) return
+        resetZoom()
         scope.launch { runCatching { listState.scrollToItem(pageIndex) } }
     }
 
     LaunchedEffect(matches) {
         current = 0
-        if (matches.isNotEmpty()) runCatching { listState.scrollToItem(matches[0]) }
+        if (matches.isNotEmpty()) {
+            resetZoom()
+            runCatching { listState.scrollToItem(matches[0]) }
+        }
+    }
+
+    // External jumps (bookmarks, page overview) move the first visible page; drop any zoom.
+    LaunchedEffect(session) {
+        var lastIndex = listState.firstVisibleItemIndex
+        snapshotFlow { listState.firstVisibleItemIndex }.collect { idx ->
+            if (idx != lastIndex && zoom > 1.001f) resetZoom()
+            lastIndex = idx
+        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -148,19 +196,120 @@ internal fun PdfPagesReader(
                 hint = if (pageTexts.isEmpty()) "No text layer to search" else "Find in PDF",
             )
         }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 110.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .onSizeChanged { viewport = it }
+                .clipToBounds()
+                .pointerInput(session) {
+                    awaitPointerEventScope {
+                        var transforming = false
+                        var lastSpan = 0f
+                        var lastCentroid = Offset.Zero
+                        while (true) {
+                            // Initial pass: catch two-finger pinch before the page list can consume it.
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) {
+                                transforming = false
+                                lastSpan = 0f
+                                continue
+                            }
+                            if (pressed.size >= 2) {
+                                val centroid = pressed.fold(Offset.Zero) { acc, c -> acc + c.position } /
+                                    pressed.size.toFloat()
+                                val span = pressed.map { (it.position - centroid).getDistance() }
+                                    .average().toFloat()
+                                if (!transforming) {
+                                    transforming = true
+                                    lastSpan = span
+                                    lastCentroid = centroid
+                                } else if (lastSpan > 0f) {
+                                    val oldScale = zoom
+                                    val newScale = (oldScale * (span / lastSpan)).coerceIn(1f, MAX_PDF_ZOOM)
+                                    val center = Offset(size.width / 2f, size.height / 2f)
+                                    val pan = centroid - lastCentroid
+                                    if (newScale <= 1.001f) {
+                                        zoom = 1f
+                                        zoomOffset = Offset.Zero
+                                    } else {
+                                        val change = newScale / oldScale
+                                        val focus = centroid - center
+                                        val next = (zoomOffset - focus) * change + focus + pan
+                                        zoom = newScale
+                                        zoomOffset = clampZoomOffset(next, newScale)
+                                    }
+                                    lastSpan = span
+                                    lastCentroid = centroid
+                                }
+                                // Consume while pinching so the list and page taps stay still.
+                                event.changes.forEach { if (it.pressed) it.consume() }
+                            } else if (zoom > 1.001f) {
+                                val change = pressed.first()
+                                val delta = change.position - change.previousPosition
+                                if (delta != Offset.Zero) {
+                                    zoomOffset = clampZoomOffset(zoomOffset + delta, zoom)
+                                    change.consume()
+                                }
+                                transforming = false
+                                lastSpan = 0f
+                            } else {
+                                transforming = false
+                                lastSpan = 0f
+                            }
+                        }
+                    }
+                },
         ) {
-            items(count = session.pageCount, key = { idx -> "pdf-page-$idx" }) { index ->
-                PdfPageItem(
-                    session = session,
-                    index = index,
-                    page = page,
-                    onTap = { onPageTap(index) },
-                )
+            LazyColumn(
+                state = listState,
+                userScrollEnabled = !zoomed,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                        translationX = zoomOffset.x
+                        translationY = zoomOffset.y
+                        transformOrigin = TransformOrigin.Center
+                    },
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 110.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(count = session.pageCount, key = { idx -> "pdf-page-$idx" }) { index ->
+                    PdfPageItem(
+                        session = session,
+                        index = index,
+                        page = page,
+                        zoom = zoom,
+                        tapEnabled = !zoomed,
+                        onTap = { onPageTap(index) },
+                    )
+                }
+            }
+            if (zoomed) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(InkColors.Card.copy(alpha = 0.94f))
+                        .border(1.dp, InkColors.Stroke, RoundedCornerShape(50))
+                        .clickable { resetZoom() }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "${(zoom * 100).roundToInt()}%",
+                        color = InkColors.Text,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text("Reset", color = InkColors.InkBlueSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
@@ -171,13 +320,26 @@ private fun PdfPageItem(
     session: PdfRenderSession,
     index: Int,
     page: PagePalette,
+    zoom: Float,
+    tapEnabled: Boolean,
     onTap: () -> Unit,
 ) {
     val density = LocalDensity.current
+    // Step the render resolution up while zoomed so enlarged text stays crisp; keep showing the
+    // previous bitmap until the sharper one arrives so pinching never flashes blank pages.
+    val renderScale = when {
+        zoom <= 1.05f -> 1f
+        zoom < 1.75f -> 1.5f
+        zoom < 2.5f -> 2f
+        zoom < 3.5f -> 2.5f
+        else -> 3f
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val targetWidth = with(density) { maxWidth.roundToPx() }.coerceAtLeast(64)
-        val render by produceState<PdfPageRender>(PdfPageRender.Loading, session, index, targetWidth) {
-            value = withContext(Dispatchers.IO) {
+        val baseWidth = with(density) { maxWidth.roundToPx() }.coerceAtLeast(64)
+        val targetWidth = (baseWidth * renderScale).roundToInt().coerceIn(64, 3200)
+        var render by remember(session, index) { mutableStateOf<PdfPageRender>(PdfPageRender.Loading) }
+        LaunchedEffect(session, index, targetWidth) {
+            render = withContext(Dispatchers.IO) {
                 val size = session.pageSize(index)
                 val bitmap = session.renderPage(index, targetWidth)
                 if (bitmap != null) PdfPageRender.Ready(bitmap, size[0], size[1])
@@ -196,7 +358,7 @@ private fun PdfPageItem(
                     .clip(shape)
                     .background(Color.White)
                     .border(1.dp, InkColors.Stroke, shape)
-                    .clickable(onClick = onTap),
+                    .clickable(enabled = tapEnabled, onClick = onTap),
                 contentAlignment = Alignment.Center,
             ) {
                 when (val state = render) {
@@ -237,7 +399,7 @@ private fun PdfPageItem(
                 }
             }
             Text(
-                text = "${index + 1} / ${session.pageCount} · tap to zoom",
+                text = "${index + 1} / ${session.pageCount} · pinch to zoom",
                 color = page.muted,
                 fontSize = 10.5.sp,
                 fontFamily = FontFamily.Monospace,

@@ -8,15 +8,15 @@
   <strong>Read anything. Stay in the dark.</strong><br/>
   A local-first, read-only Android reader for documents — text, logs, configs, Markdown, HTML,
   JSON, XML, CSV, 34 languages of source code, PDF, EPUB, MOBI, Word, Excel, PowerPoint, images
-  and archives — with a first-class dark reading surface.
+  and archives — with dark app chrome and a clean white normal reading page by default.
 </p>
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.5-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.5" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.6-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.6" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.5">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.2.5-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.5" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.6">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.2.6-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.6" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.2.5-7C5CFF?style=flat-square" alt="Version 1.2.5" />
+  <img src="https://img.shields.io/badge/Version-1.2.6-7C5CFF?style=flat-square" alt="Version 1.2.6" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-107_passing-2EA043?style=flat-square" alt="107 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-108_passing-2EA043?style=flat-square" alt="108 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,18 +47,31 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.2.5-PDF_page_rendering_%C2%B7_zoom_%C2%B7_page_overview-2EA043?style=for-the-badge" alt="New in 1.2.5: PDF page rendering, zoom and page overview" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.2.6-Direct_PDF_pinch--zoom_%C2%B7_white_pages_%C2%B7_normal_default-2EA043?style=for-the-badge" alt="New in 1.2.6: direct PDF pinch-zoom, white pages and normal default" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
 | :--- | :--- | :--- |
-| 🎨 **5 page themes** — Void, AMOLED, Sepia, Paper, Gray<br>🔆 **Night filter & extra dim** (0–100 %)<br>📏 **Focus ruler** & per-file settings memory<br>👆 **Keep screen on** while reading<br>🎯 **Focus mode**, auto-scroll & read-aloud | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting<br>📚 **PDF, EPUB, MOBI, Office, images & archives** on-device | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — system picker, opt-in read-only storage access<br>🚫 **No analytics, ads, cloud backup or telemetry** |
+| 🎨 **5 page themes** — Paper (pure white, default), Void, AMOLED, Sepia, Gray<br>🔆 **Night filter & extra dim** (0–100 %, off by default)<br>📏 **Focus ruler** & per-file settings memory<br>👆 **Keep screen on** while reading<br>🎯 **Focus mode**, auto-scroll & read-aloud | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting<br>📚 **PDF, EPUB, MOBI, Office, images & archives** on-device | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — system picker, opt-in read-only storage access<br>🚫 **No analytics, ads, cloud backup or telemetry** |
 
 <p align="center">
   <sub>💡 Reading, decoding, extraction and your library never touch the network. The only network capability is the built-in updater for verified, signed releases.</sub>
 </p>
 
 ---
+
+## 🚀 What's fixed in 1.2.6
+
+- **Pinch directly on the PDF page list**: PDF pages zoom without tapping one first. Pinch on
+  the page list (up to 5×), drag to pan while zoomed, and tap **Reset** to return to fit-width;
+  pages re-render sharper at zoom steps so enlarged text stays crisp. Tapping a page still opens
+  the dedicated full-screen zoom viewer.
+- **White pages, normal default**: the default reading appearance is now the pure white **Paper**
+  page (`#FFFFFF`) with the night filter at 0 % and the auto-night schedule off — a normal white
+  PDF/reading page instead of the old tinted Void look. Existing untouched old defaults migrate
+  automatically to white; custom themes, tint levels and per-file settings are kept. Night filter,
+  extra dim, auto-night and the Void/AMOLED/Sepia/Gray themes remain available.
+- 1 new unit test (108 total) covering the white normal default and PDF profile.
 
 ## 🚀 What's fixed in 1.2.5
 
@@ -120,9 +133,10 @@
 ## 🛠️ What it does
 
 ### 🌙 Reading Mode Suite
-- 🎨 Five page themes: **Void**, **AMOLED** (true black), **Sepia**, **Paper** and **Gray**.
+- 🎨 Five page themes: **Paper** (pure white, the normal default), **Void**, **AMOLED** (true
+  black), **Sepia** and **Gray**.
 - 🌇 **Night filter** (warm amber overlay) and **extra dim**, each 0–100 %, applied over the
-  document without dimming the controls.
+  document without dimming the controls; both start at 0 % for a white page by default.
 - 🔤 Serif / Sans / Mono reading type with font size, line height, word wrap and line numbers.
 - 📏 **Focus ruler** that highlights the line you are reading.
 - 👆 **Keep screen on** per file (optional default) so the display stays awake while reading.
@@ -142,7 +156,7 @@
 | 📐 XML family | `xml`, `xsd`, `xsl`, `xslt`, `xaml`, `plist`, `svg`, `rss`, `atom`, `opml` | Collapsible element tree with element/attribute counts, or highlighted source with line/column errors |
 | 📊 CSV / TSV | `csv`, `tsv` | RFC 4180 table with sticky header, shared horizontal scroll, delimiter auto-detection, or raw source |
 | 💻 Code & config | 34 languages incl. Kotlin, Java, Python, JS/TS, C/C++/C#, Go, Rust, Swift, Ruby, PHP, Dart, Lua, R, Shell, PowerShell, SQL, CSS, YAML, TOML, Dockerfile, Makefile | Highlighted line reader with line numbers |
-| 📚 PDF | `pdf` | Real pages rendered on-device via Android's `PdfRenderer` (text, images and layout) with a page overview, tap-to-zoom and a text-layer view for search, copy and read-aloud. Text extraction covers Flate/ASCIIHex/ASCII85/RunLength streams, object streams, ToUnicode CMaps and the page tree. No OCR for scanned pages |
+| 📚 PDF | `pdf` | Real white pages rendered on-device via Android's `PdfRenderer` (text, images and layout) with direct pinch-to-zoom and pan on the page list, a full-screen zoom viewer, a page overview and a text-layer view for search, copy and read-aloud. Text extraction covers Flate/ASCIIHex/ASCII85/RunLength streams, object streams, ToUnicode CMaps and the page tree. No OCR for scanned pages |
 | 📖 EPUB / MOBI | `epub`, `mobi`, `prc`, `azw` | Chapters extracted in spine order (EPUB) or PalmDOC/record order (unencrypted MOBI), with metadata label |
 | 📝 Word | `docx`, `doc`, `odt`, `rtf` | Paragraphs and tables extracted to text; legacy DOC via piece table, RTF via control-word parser |
 | 📊 Spreadsheets | `xlsx`, `xls` | Cell text per sheet with `## Sheet:` headers, tab-separated rows (shared strings, numbers, booleans, formulas) |
@@ -173,8 +187,8 @@ Android's built-in `PdfRenderer`. Nothing touches the network.
 - 🧠 **Smart per-format profiles** pick the right font, spacing, line numbers and view mode the
   first time a format is opened.
 - 📌 **Auto-resume** restores the exact line, block, tree item or table row.
-- 🌗 **Auto-night schedule** warms new documents during your local night hours (local clock only,
-  no network time or location).
+- 🌗 **Auto-night schedule** (off by default) warms new documents during your local night hours
+  when you turn it on (local clock only, no network time or location).
 - ▶️ **Auto-scroll**, **read-aloud speed**, and 💾 **JSON backup & restore** through the system
   file picker (library metadata, progress, bookmarks and settings — never your PIN, biometric
   flag or the documents themselves).
@@ -223,9 +237,9 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.5-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.5" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.6-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.6" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.5/InkDark-1.2.5.apk">
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/download/v1.2.6/InkDark-1.2.6.apk">
     <img src="https://img.shields.io/badge/Direct_APK-1F6FEB?style=for-the-badge&logo=android&logoColor=white" alt="Direct APK download" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases">
@@ -233,7 +247,7 @@ See [SECURITY.md](SECURITY.md) for the full model and verification steps.
   </a>
 </p>
 
-Signed release APKs (`InkDark-1.2.5.apk`) are attached to GitHub Releases. The latest release
+Signed release APKs (`InkDark-1.2.6.apk`) are attached to GitHub Releases. The latest release
 also ships inside the app: **Automation → Software updates** can check, download and verify it
 for you, and Home shows a banner whenever an update is available. The debug APK is available from the latest **Android CI** workflow run (artifact
 `inkdark-debug-apk`), or build it yourself:
@@ -249,18 +263,25 @@ $env:ANDROID_HOME = "C:\path\to\android-sdk"
 On macOS/Linux use `./gradlew :app:assembleDebug`. The debug build installs alongside a
 release build as `app.inkdark.reader.debug` ("InkDark debug").
 
-**🔐 Release 1.2.4 checksum** *(previous release)*
+**🔐 Release 1.2.4 checksum** *(older release)*
 
 ```text
 SHA-256 (InkDark-1.2.4.apk):
 b8401e11da951ae665df47efc4cd41c79e9a623637d7bf0a35ffbb10e4313cbc
 ```
 
-**🔐 Release 1.2.5 checksum**
+**🔐 Release 1.2.5 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.2.5.apk):
 10ba41086bc8c46a5190c5656c7b1f8329bce5581d862e4aaf4add95faa3c2e6
+```
+
+**🔐 Release 1.2.6 checksum**
+
+```text
+SHA-256 (InkDark-1.2.6.apk):
+41f0226ce05ad33db27d634661f00bb15d69f9a36e04da0ac127baccbbb47d1a
 ```
 
 ### 🧰 Requirements
@@ -273,7 +294,7 @@ SHA-256 (InkDark-1.2.5.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 107 unit tests: parsers, extractors (incl. per-page PDF text), archives, profiles, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 108 unit tests: parsers, extractors (incl. per-page PDF text), archives, profiles, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -381,7 +402,7 @@ InkDark/
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 107 JVM unit tests
+├─ app/src/test/                 108 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)
@@ -419,6 +440,16 @@ allowlisted HTTPS release hosts.
 ---
 
 ## 🕰️ Changelog
+
+### 1.2.6
+- **PDF pages zoom directly on the page list**: pinch anywhere on the page list (no tap needed)
+  to zoom up to 5×, pan while zoomed, and tap Reset to return to fit-width. Bitmaps re-render
+  sharper at zoom steps while keeping the current page visible. Tapping a page still opens the
+  full-screen zoom viewer.
+- **White pages / normal default**: Paper is now pure white (`#FFFFFF`) and is the default page
+  theme; the night filter defaults to 0 % and auto-night is off by default. Old untouched
+  Void/30 % defaults (global and per-file) migrate automatically; customised settings are kept.
+- 1 new test (108 total) covering the normal white default and PDF profile.
 
 ### 1.2.5
 - **PDF page rendering**: PDFs open as real rendered pages on-device via Android's built-in
