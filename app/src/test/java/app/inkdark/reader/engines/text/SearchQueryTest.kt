@@ -55,9 +55,25 @@ class SearchQueryTest {
         assertNull(global.error)
         assertEquals(listOf(0..1, 5..6), global.findRanges("ab x ab"))
 
-        val unknown = SearchQueryParser.parse("/ab/x", regex = false)
-        assertNotNull(unknown.error)
-        assertNull(unknown.pattern)
+        // A tail that isn't valid flags means the user typed a literal string containing
+        // slashes (e.g. the path /usr/bin in a log) — search it literally, don't error.
+        val literalPath = SearchQueryParser.parse("/ab/x", regex = false)
+        assertNull(literalPath.error)
+        assertNull(literalPath.pattern)
+        assertTrue(literalPath.matches("open /ab/x now"))
+
+        val usrBin = SearchQueryParser.parse("/usr/bin", regex = false)
+        assertNull(usrBin.error)
+        assertTrue(usrBin.matches("executed /usr/bin/env"))
+    }
+
+    @Test
+    fun `trailing escaped slash keeps the whole query literal`() {
+        // Raw query: /a\/ — the final slash is escaped, so there is no closing delimiter.
+        val q = SearchQueryParser.parse("/a\\/", regex = false)
+        assertNull(q.error)
+        assertNull(q.pattern)
+        assertTrue(q.matches("raw /a\\/ data"))
     }
 
     @Test

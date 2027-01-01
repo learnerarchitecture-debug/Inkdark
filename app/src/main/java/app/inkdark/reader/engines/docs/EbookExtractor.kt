@@ -51,8 +51,10 @@ object EpubExtractor {
         val out = ArrayList<String>()
         var chapters = 0
         for (href in spine) {
-            val path = resolvePath(baseDir, href.substringBefore('#'))
-            val data = entries[path] ?: entries[path.replace("%20", " ")] ?: continue
+            // Spine hrefs may contain any percent-encoding (%20, %2C, UTF-8 escapes for
+            // non-ASCII names…), not just %20 — decode all of it before matching the entry.
+            val path = resolvePath(baseDir, percentDecode(href.substringBefore('#')))
+            val data = entries[path] ?: continue
             val html = decodeText(data)
             val doc = Jsoup.parse(html, "")
             val bodyText = HtmlPlainText.toText(html)
@@ -77,6 +79,29 @@ object EpubExtractor {
         val (text, cut) = TextSanitizer.normalize(raw)
         val label = if (chapters == 1) "EPUB · 1 chapter · extracted text" else "EPUB · $chapters chapters · extracted text"
         return ExtractedText(text = text, metaLabel = label, truncated = cut)
+    }
+
+    /**
+     * Percent-decodes a URI path: every valid %XX escape becomes its byte (multi-byte UTF-8
+     * sequences reassemble correctly), literal characters pass through as UTF-8, and '+' stays
+     * a literal plus (this is a path, not a form query). Invalid escapes pass through as-is.
+     */
+    private fun percentDecode(s: String): String {
+        if (s.indexOf('%') < 0) return s
+        val out = java.io.ByteArrayOutputStream(s.length)
+        var i = 0
+        while (i < s.length) {
+            if (s[i] == '%' && i + 2 < s.length && s.substring(i + 1, i + 3).toIntOrNull(16) != null) {
+                out.write(s.substring(i + 1, i + 3).toInt(16))
+                i += 3
+                continue
+            }
+            var j = i + 1
+            while (j < s.length && !(s[j] == '%' && j + 2 < s.length && s.substring(j + 1, j + 3).toIntOrNull(16) != null)) j++
+            out.write(s.substring(i, j).toByteArray(Charsets.UTF_8))
+            i = j
+        }
+        return String(out.toByteArray(), Charsets.UTF_8)
     }
 
     private fun resolvePath(baseDir: String, href: String): String {
@@ -226,9 +251,16 @@ object MobiExtractor {
                     val n = minOf(c, input.size - i)
                     if (n <= 0) break
                     ensure(n)
-                    System.arraycopy(input, i, buf, len, n)
-                    len += n
+                    // ensure() caps the buffer at 64 MB+1, so never write past its (possibly
+                    // capped) size — a crafted MOBI with one huge literal run used to reach
+                    // System.arraycopy with len + n beyond the buffer and crash.
+                    val writable = minOf(n, buf.size - len)
+                    if (writable > 0) {
+                        System.arraycopy(input, i, buf, len, writable)
+                        len += writable
+                    }
                     i += n
+                    if (writable < n) break // buffer hit the hard cap; stop decompressing
                 }
                 c in 0x09..0x7F -> emit(c)
                 c in 0x80..0xBF -> {

@@ -294,8 +294,13 @@ fun ReaderSettingsContent(
                             PillChip("Source", !prefs.mdRendered, { onUpdate(prefs.copy(mdRendered = false)) })
                         }
                         FormatGroup.WORD -> {
-                            PillChip("Rendered", prefs.officeRendered, { onUpdate(prefs.copy(officeRendered = true)) })
-                            PillChip("Text", !prefs.officeRendered, { onUpdate(prefs.copy(officeRendered = false)) })
+                            // Only DOCX/ODT have a rendered view; DOC/RTF extract to text only, so
+                            // offering a "Rendered" chip there would be a no-op.
+                            val canRender = format.badge.uppercase() == "DOCX" || format.badge.uppercase() == "ODT"
+                            if (canRender) {
+                                PillChip("Rendered", prefs.officeRendered, { onUpdate(prefs.copy(officeRendered = true)) })
+                            }
+                            PillChip("Text", !prefs.officeRendered || !canRender, { onUpdate(prefs.copy(officeRendered = false)) })
                         }
                         FormatGroup.HTML -> {
                             PillChip("Reader", prefs.htmlMode == "reader", { onUpdate(prefs.copy(htmlMode = "reader")) })

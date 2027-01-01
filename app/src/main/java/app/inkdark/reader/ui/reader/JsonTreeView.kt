@@ -528,7 +528,9 @@ fun JsonTreeView(
                     JsonRowItem(
                         row = row,
                         isCurrent = row.path == currentPath,
-                        isAnchor = index in highlightAnchors,
+                        // Saved anchors are raw list indices (banner item included), while
+                        // `index` here excludes the banner — compare in the same space.
+                        isAnchor = (index + offset) in highlightAnchors,
                         searchQuery = effectiveQuery,
                         searchBg = searchBg,
                         palette = palette,

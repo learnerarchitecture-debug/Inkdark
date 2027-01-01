@@ -72,7 +72,7 @@ object TextSanitizer {
             }
             if (hasContent) sb.append('\n')
             if (pendingBlank) {
-                if (sb.isNotEmpty() && sb[sb.length - 1] != '\n') sb.append('\n') else sb.append('\n')
+                sb.append('\n')
                 pendingBlank = false
             }
             sb.append(line, start, stop)

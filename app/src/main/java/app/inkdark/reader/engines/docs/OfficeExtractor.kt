@@ -392,6 +392,10 @@ object OfficeExtractor {
      * bulleted item and true for a numbered item. Handles both explicit numbering ([w:numPr]) and
      * the common Word list paragraph styles (ListBullet / ListNumber and their numbered variants),
      * which is how most real-world documents mark up lists.
+     *
+     * Known limitation: [w:numPr] alone doesn't say bullet vs numbered — that lives in
+     * word/numbering.xml, which isn't parsed — so direct numPr paragraphs are kept as items but
+     * rendered as bullets. Style-based lists (the common case) are classified correctly.
      */
     private fun docxListOrdered(p: Element): Boolean? {
         val pPr = p.children().firstOrNull { localOf(it) == "pPr" } ?: return null
@@ -528,7 +532,7 @@ object OfficeExtractor {
             if (upper in 'A'..'Z') {
                 col = col * 26 + (upper - 'A' + 1)
                 any = true
-            } else if (any) break else break
+            } else break
         }
         return if (any) col - 1 else 0
     }
@@ -931,7 +935,12 @@ object OfficeExtractor {
                                 in destinationWords -> { skipGroup = true; flushHex() }
                                 "ansicpg" -> {
                                     codepage = param ?: 1252
-                                    charset = runCatching { Charset.forName("windows-$codepage") }.getOrElse { Charset.forName("windows-1252") }
+                                    // 65001/65000 are UTF-8 — "windows-65001" is not a real
+                                    // charset name, so the old code silently fell back to 1252
+                                    // and mojibake'd every \'xx UTF-8 byte escape.
+                                    charset = if (codepage == 65001 || codepage == 65000) Charsets.UTF_8
+                                    else runCatching { Charset.forName("windows-$codepage") }
+                                        .getOrElse { Charset.forName("windows-1252") }
                                 }
                                 "uc" -> ucSkip = (param ?: 1).coerceIn(0, 10)
                                 "u" -> {

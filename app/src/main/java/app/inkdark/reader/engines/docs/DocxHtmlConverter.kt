@@ -214,7 +214,12 @@ object DocxHtmlConverter {
         }
     }
 
-    /** null = not a list item; false = bullet; true = numbered. */
+    /**
+     * null = not a list item; false = bullet; true = numbered.
+     * Known limitation: direct [w:numPr] paragraphs are kept as items but rendered as bullets —
+     * deciding bullet vs numbered needs word/numbering.xml, which isn't parsed. Style-based
+     * lists (ListBullet / ListNumber, the common case) are classified correctly.
+     */
     private fun listKind(p: Element): Boolean? {
         val pPr = p.children().firstOrNull { localOf(it) == "pPr" } ?: return null
         if (pPr.children().any { localOf(it) == "numPr" }) return false

@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -95,7 +96,9 @@ import app.inkdark.reader.ui.components.OutlineButton
 import app.inkdark.reader.ui.components.PillChip
 import app.inkdark.reader.ui.theme.InkColors
 import app.inkdark.reader.ui.theme.badgeColor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private fun entryCategory(e: DocEntry): HomeCategory = when (
@@ -160,8 +163,15 @@ fun HomeScreen(
     val goals by goalsStore.goals.collectAsState()
     val todayMinutes = goalsStore.todayMinutes()
     val trimmedQuery = query.trim()
-    val contentMatches: List<ContentMatch> = remember(indexedSnippets, trimmedQuery) {
-        if (settings.indexLibraryContents) contentIndex.search(trimmedQuery) else emptyList()
+    // The content scan touches up to a few MB of indexed text, so it runs on Dispatchers.Default
+    // instead of re-running on the composition thread for every keystroke.
+    val contentMatches: List<ContentMatch> by produceState<List<ContentMatch>>(
+        initialValue = emptyList(),
+        indexedSnippets, trimmedQuery, settings.indexLibraryContents,
+    ) {
+        value = if (settings.indexLibraryContents && trimmedQuery.length >= 2) {
+            withContext(Dispatchers.Default) { contentIndex.search(trimmedQuery) }
+        } else emptyList()
     }
     val contentByUri = remember(contentMatches) { contentMatches.associateBy { it.uri } }
     val filtered = remember(entries, category, favoritesOnly, trimmedQuery, sortMode, contentMatches) {

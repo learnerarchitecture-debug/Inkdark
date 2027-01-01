@@ -254,8 +254,8 @@ class DocumentExtractorTest {
     private fun pptFixture(): ByteArray {
         val stream = ByteArray(4096)
         var p = 0
-        fun writeRecord(type: Int, len: Int, data: ByteArray) {
-            stream.putU16le(p, 0) // ver 0
+        fun writeRecord(type: Int, len: Int, data: ByteArray, verInst: Int = 0) {
+            stream.putU16le(p, verInst)
             stream.putU16le(p + 2, type)
             stream.putU32le(p + 4, len)
             data.copyInto(stream, p + 8)
@@ -263,6 +263,20 @@ class DocumentExtractorTest {
         }
         writeRecord(0x0F9F, 4, ByteArray(4))
         writeRecord(0x0FA8, 9, "Hello PPT".toByteArray(Charsets.ISO_8859_1))
+        // Real PowerPoint 97-2003 files nest all text inside OfficeArt container records,
+        // identified by RecInstance == 0xF (verInst 0x00F0) — not by the RecVersion nibble.
+        val inner = ByteArray(64)
+        var ip = 0
+        fun writeInner(type: Int, data: ByteArray) {
+            inner.putU16le(ip, 0)
+            inner.putU16le(ip + 2, type)
+            inner.putU32le(ip + 4, data.size)
+            data.copyInto(inner, ip + 8)
+            ip += 8 + data.size
+        }
+        writeInner(0x0F9F, ByteArray(4))
+        writeInner(0x0FA8, "Nested slide text".toByteArray(Charsets.ISO_8859_1))
+        writeRecord(0xF122, ip, inner.copyOf(ip), verInst = 0x00F0)
         return cfb(listOf("PowerPoint Document" to stream))
     }
 
@@ -431,6 +445,8 @@ class DocumentExtractorTest {
 
         val pptOut = DocumentExtractor.extract(Formats.fromName("old.ppt")!!, pptFixture())
         assertTrue(pptOut.text.contains("Hello PPT"))
+        // Text nested in an OfficeArt container record must be found too (real .ppt layout).
+        assertTrue(pptOut.text.contains("Nested slide text"))
     }
 
     @Test

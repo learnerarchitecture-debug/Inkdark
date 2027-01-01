@@ -341,7 +341,9 @@ object ArchiveReader {
         val nameLen = ByteHelpers.u16le(bytes, offset + 26)
         val extraLen = ByteHelpers.u16le(bytes, offset + 28)
         val dataStart = offset + 30 + nameLen + extraLen
-        val compSize = if (info.compressedSize in 1..Int.MAX_VALUE) info.compressedSize.toInt() else -1
+        // 0 is valid: a stored empty entry (or an empty deflate stream) legitimately has a
+        // zero compressed size, so the lower bound must be 0, not 1.
+        val compSize = if (info.compressedSize in 0..Int.MAX_VALUE.toLong()) info.compressedSize.toInt() else -1
         if (compSize < 0 || dataStart + compSize > bytes.size) {
             throw ExtractionException("This ZIP entry's compressed size couldn't be read.")
         }

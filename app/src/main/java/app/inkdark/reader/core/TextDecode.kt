@@ -101,15 +101,21 @@ object TextDecode {
      */
     private fun utf16Text(bytes: ByteArray): Pair<String, String>? {
         val n = minOf(bytes.size, 8192)
-        if (n < 4 || n % 2 != 0) return null
-        val sample = if (n == bytes.size) bytes else bytes.copyOf(n)
+        if (n < 4) return null
+        // Score the byte orders on an even-length sample, then decode the WHOLE file with the
+        // winner — returning the sample itself would silently truncate any BOM-less UTF-16
+        // document larger than ~8 KB.
+        val sampleLen = if (n % 2 == 0) n else n - 1
+        val sample = if (sampleLen == bytes.size) bytes else bytes.copyOf(sampleLen)
         val le = decodeWith(sample, 0, charset("UTF-16LE"), strict = false)
         val be = decodeWith(sample, 0, charset("UTF-16BE"), strict = false)
         val leScore = textScore(le)
         val beScore = textScore(be)
         return when {
-            leScore >= beScore && leScore >= 0.8f -> le to "UTF-16 LE (no BOM)"
-            beScore > leScore && beScore >= 0.8f -> be to "UTF-16 BE (no BOM)"
+            leScore >= beScore && leScore >= 0.8f ->
+                decodeWith(bytes, 0, charset("UTF-16LE"), strict = false) to "UTF-16 LE (no BOM)"
+            beScore > leScore && beScore >= 0.8f ->
+                decodeWith(bytes, 0, charset("UTF-16BE"), strict = false) to "UTF-16 BE (no BOM)"
             else -> null
         }
     }

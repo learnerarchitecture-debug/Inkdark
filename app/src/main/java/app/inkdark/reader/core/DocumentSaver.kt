@@ -17,8 +17,14 @@ object DocumentSaver {
 
     data class SaveResult(val uri: String, val bytes: Int)
 
+    /**
+     * Best-effort writability probe. Opens in APPEND mode so it never truncates or rewrites an
+     * existing file (the old "rwt" probe would have emptied the document on close). Returns false
+     * when the provider refuses write access. Only meaningful for a file that already exists —
+     * append mode creates a missing file rather than reporting it unwritable.
+     */
     fun canWrite(context: Context, uri: Uri): Boolean = runCatching {
-        context.contentResolver.openOutputStream(uri, "rwt")?.use { true } == true
+        context.contentResolver.openOutputStream(uri, "a")?.use { true } == true
     }.getOrDefault(false)
 
     fun writeText(context: Context, uri: Uri, text: String): SaveResult {

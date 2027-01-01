@@ -176,7 +176,13 @@ class LibraryStore(context: Context) {
             openCount = (existing?.openCount ?: 0) + 1,
         )
         mutate { list ->
-            (list.filter { it.uri != uri } + updated).sortedByDescending { it.lastOpenedAt }.take(MAX_ENTRIES)
+            val combined = list.filter { it.uri != uri } + updated
+            // Never evict a starred file (with its bookmarks/notes/settings) just because 300
+            // newer documents were opened; fill any remaining space with the most recent others.
+            val favorites = combined.filter { it.favorite }.sortedByDescending { it.lastOpenedAt }.take(MAX_ENTRIES)
+            val others = combined.filterNot { it.favorite }.sortedByDescending { it.lastOpenedAt }
+                .take((MAX_ENTRIES - favorites.size).coerceAtLeast(0))
+            (favorites + others).sortedByDescending { it.lastOpenedAt }
         }
         return updated
     }

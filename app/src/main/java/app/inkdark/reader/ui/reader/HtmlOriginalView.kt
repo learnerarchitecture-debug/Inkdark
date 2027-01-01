@@ -94,7 +94,9 @@ fun HtmlOriginalView(
     page: PagePalette,
     modifier: Modifier = Modifier,
 ) {
-    val styled = remember(html, prefs.fontSize, prefs.lineHeight, prefs.font, page.id) {
+    // Key on the whole palette (a data class), not just page.id: a custom theme always reports
+    // id "custom", so editing its Background/Text/Accent colours must still rebuild the CSS.
+    val styled = remember(html, prefs.fontSize, prefs.lineHeight, prefs.font, page) {
         buildStyledHtml(html, prefs, page)
     }
     val loadKey = remember(styled) { styled.length * 31 + styled.hashCode() }

@@ -21,6 +21,9 @@ data class XmlResult(
 /** Offline XML parser built on Android's XmlPullParser, with line/column error reporting. */
 object XmlParser {
 
+    /** Maximum element nesting depth accepted (matches the spirit of the JSON parser's cap). */
+    const val MAX_XML_DEPTH = 500
+
     fun parse(text: String): XmlResult {
         val parser = Xml.newPullParser()
         return try {
@@ -32,6 +35,15 @@ object XmlParser {
             while (event != XmlPullParser.END_DOCUMENT) {
                 when (event) {
                     XmlPullParser.START_TAG -> {
+                        // Depth guard: freeze()/count() recurse per nesting level, and an
+                        // uncatchable StackOverflowError on pathological input (tens of
+                        // thousands of nested elements) is worse than a clear parse error.
+                        // The JSON parser caps depth the same way.
+                        if (stack.size >= MAX_XML_DEPTH) {
+                            throw IllegalStateException(
+                                "This XML document nests elements more than $MAX_XML_DEPTH levels deep",
+                            )
+                        }
                         val el = MutableEl(
                             parser.name ?: "",
                             (0 until parser.attributeCount).map { i ->

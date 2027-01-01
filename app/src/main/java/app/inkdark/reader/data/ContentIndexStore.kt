@@ -6,7 +6,9 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 data class ContentSnippet(
     val uri: String,
@@ -29,13 +31,39 @@ data class ContentMatch(
  * only the first [SNIPPET_CHARS] characters are kept, and everything lives in one app-private
  * JSON file. Incognito documents are never recorded. The index powers "search inside files"
  * without reading every document on every keystroke.
+ *
+ * All disk work (the startup load and every persist) runs on a single background thread: the
+ * index file can be a few megabytes, and neither parsing nor writing it may happen on the main
+ * thread. The in-memory state starts empty and is published once the load finishes, unless the
+ * user already changed something in the meantime.
  */
 class ContentIndexStore(context: Context) {
 
     private val file: File = File(context.applicationContext.filesDir, FILE_NAME)
-    private val loading = AtomicBoolean(false)
-    private val _snippets = MutableStateFlow(load())
+    private val _snippets = MutableStateFlow<List<ContentSnippet>>(emptyList())
     val snippets: StateFlow<List<ContentSnippet>> = _snippets
+
+    /** Set when the user recorded/removed/cleared before the background load finished. */
+    private val dirty = AtomicBoolean(false)
+
+    /**
+     * Latest list waiting to be written. A persist that arrives while another write is running
+     * replaces the pending list instead of being dropped, so the newest state always reaches
+     * disk (the old AtomicBoolean guard silently discarded it).
+     */
+    private val pendingPersist = AtomicReference<List<ContentSnippet>?>(null)
+
+    private val io = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "inkdark-content-index").apply { isDaemon = true }
+    }
+
+    init {
+        // Parsing the index must not run on the main thread during Application startup.
+        io.execute {
+            val loaded = load()
+            if (loaded.isNotEmpty() && !dirty.get()) _snippets.value = loaded
+        }
+    }
 
     fun record(uri: String, name: String, text: String) {
         if (uri.isBlank() || text.isBlank()) return
@@ -48,6 +76,7 @@ class ContentIndexStore(context: Context) {
         trim(next)
         val list = next.toList()
         _snippets.value = list
+        dirty.set(true)
         persist(list)
     }
 
@@ -55,12 +84,16 @@ class ContentIndexStore(context: Context) {
         if (_snippets.value.none { it.uri == uri }) return
         val list = _snippets.value.filterNot { it.uri == uri }
         _snippets.value = list
+        dirty.set(true)
         persist(list)
     }
 
     fun clear() {
         _snippets.value = emptyList()
-        runCatching { if (file.exists()) file.delete() }
+        dirty.set(true)
+        // Queue an empty write so a persist already in flight can't resurrect the old index.
+        pendingPersist.set(emptyList())
+        io.execute { drainPersist() }
     }
 
     /** Case-insensitive substring search across indexed text. Returns at most [limit] matches. */
@@ -95,8 +128,14 @@ class ContentIndexStore(context: Context) {
     }
 
     private fun snippetAround(text: String, needle: String, radius: Int): String {
-        val idx = text.lowercase(java.util.Locale.ROOT).indexOf(needle)
+        val lower = text.lowercase(java.util.Locale.ROOT)
+        val idx = lower.indexOf(needle)
         if (idx < 0) return text.take(radius * 2)
+        // Lowercasing can change the string's length (e.g. Turkish İ becomes "i" + a combining
+        // dot), so an index found in the lowercased copy doesn't reliably map back onto the
+        // original. When the lengths differ, fall back to the text head instead of slicing at
+        // a wrong — or out-of-range — position.
+        if (lower.length != text.length) return text.take(radius * 2)
         val start = (idx - radius).coerceAtLeast(0)
         val end = (idx + needle.length + radius).coerceAtMost(text.length)
         val prefix = if (start > 0) "…" else ""
@@ -130,32 +169,38 @@ class ContentIndexStore(context: Context) {
     }.getOrDefault(emptyList())
 
     private fun persist(list: List<ContentSnippet>) {
-        if (!loading.compareAndSet(false, true)) return
-        try {
-            val root = JSONObject().apply {
-                put("version", 1)
-                put("updatedAt", System.currentTimeMillis())
-                put("snippets", JSONArray().apply {
-                    list.forEach {
-                        put(JSONObject().apply {
-                            put("uri", it.uri)
-                            put("name", it.name)
-                            put("text", it.text)
-                            put("indexedAt", it.indexedAt)
-                        })
-                    }
-                })
+        pendingPersist.set(list)
+        io.execute { drainPersist() }
+    }
+
+    /** Runs on the single IO thread: writes the newest pending list, superseding older ones. */
+    private fun drainPersist() {
+        while (true) {
+            val list = pendingPersist.getAndSet(null) ?: return
+            try {
+                val root = JSONObject().apply {
+                    put("version", 1)
+                    put("updatedAt", System.currentTimeMillis())
+                    put("snippets", JSONArray().apply {
+                        list.forEach {
+                            put(JSONObject().apply {
+                                put("uri", it.uri)
+                                put("name", it.name)
+                                put("text", it.text)
+                                put("indexedAt", it.indexedAt)
+                            })
+                        }
+                    })
+                }
+                val temp = File(file.parentFile, file.name + ".tmp")
+                temp.writeText(root.toString(), Charsets.UTF_8)
+                if (!temp.renameTo(file)) {
+                    if (file.exists()) file.delete()
+                    temp.renameTo(file)
+                }
+            } catch (_: Exception) {
+                // A broken index must never break reading; the next record attempt rewrites it.
             }
-            val temp = File(file.parentFile, file.name + ".tmp")
-            temp.writeText(root.toString(), Charsets.UTF_8)
-            if (!temp.renameTo(file)) {
-                if (file.exists()) file.delete()
-                temp.renameTo(file)
-            }
-        } catch (_: Exception) {
-            // A broken index must never break reading; the next record attempt rewrites it.
-        } finally {
-            loading.set(false)
         }
     }
 

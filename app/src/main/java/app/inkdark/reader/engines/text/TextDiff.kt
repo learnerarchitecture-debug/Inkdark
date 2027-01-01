@@ -25,6 +25,8 @@ object TextDiff {
         val cap = maxLines.coerceAtLeast(1)
         val a = if (leftLines.size > cap) leftLines.subList(0, cap) else leftLines
         val b = if (rightLines.size > cap) rightLines.subList(0, cap) else rightLines
+        val leftCut = leftLines.size > cap
+        val rightCut = rightLines.size > cap
 
         val out = ArrayList<DiffLine>()
         // Common prefix.
@@ -54,6 +56,17 @@ object TextDiff {
             val la = a.size - suffix + k
             val rb = b.size - suffix + k
             out.add(DiffLine(DiffLine.Kind.SAME, a[la], la + 1, rb + 1))
+        }
+
+        // When either side was cut, say so explicitly: without this, two large files that
+        // share their first [maxLines] lines but differ later would diff as "No changes".
+        if (leftCut || rightCut) {
+            val note = buildString {
+                append("… comparison limited to the first $cap lines")
+                if (leftCut) append(" (left: ${leftLines.size - cap} more lines not compared)")
+                if (rightCut) append(" (right: ${rightLines.size - cap} more lines not compared)")
+            }
+            out.add(DiffLine(DiffLine.Kind.REMOVE, note, null, null))
         }
         return out
     }

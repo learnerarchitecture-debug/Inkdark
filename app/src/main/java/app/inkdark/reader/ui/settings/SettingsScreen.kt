@@ -295,8 +295,10 @@ fun SettingsScreen(
                     text = "Reset all settings to defaults",
                     icon = Icons.Rounded.RestartAlt,
                     onClick = {
-                        onUpdate { AppSettings() }
-                        onMessage("Settings reset to defaults")
+                        // Reset everything except the incognito flag — a reset should not silently
+                        // turn off a privacy mode the user deliberately switched on.
+                        onUpdate { current -> AppSettings().copy(incognito = current.incognito) }
+                        onMessage(if (settings.incognito) "Settings reset (incognito kept on)" else "Settings reset to defaults")
                     },
                     accent = InkColors.Muted,
                     modifier = Modifier.padding(top = 6.dp),

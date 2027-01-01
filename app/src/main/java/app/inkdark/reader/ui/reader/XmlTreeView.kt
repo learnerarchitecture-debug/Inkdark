@@ -481,7 +481,9 @@ fun XmlTreeView(
                         if (effectiveQuery == null || row is XmlRow.Close) base else base.highlightSearch(effectiveQuery, searchBg)
                     }
                     val isCurrent = row.path == currentPath
-                    val isAnchor = index in highlightAnchors
+                    // Saved anchors are raw list indices (banner item included), while `index`
+                    // here excludes the banner — compare in the same space.
+                    val isAnchor = (index + offset) in highlightAnchors
                     val rowModifier = Modifier
                         .fillMaxWidth()
                         .background(

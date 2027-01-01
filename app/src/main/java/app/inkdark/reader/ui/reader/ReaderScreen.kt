@@ -64,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -81,6 +82,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +93,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import app.inkdark.reader.InkDarkApp
 import app.inkdark.reader.automation.AutoProfiles
 import app.inkdark.reader.core.DocFormat
@@ -190,10 +194,12 @@ private enum class ViewMode { LINES, BLOCKS, JSON_TREE, XML_TREE, CSV_TABLE, HTM
 
 private data class PendingSave(val text: String, val openAfter: Boolean, val successMessage: String)
 
-private fun bookmarkLabelFor(mode: ViewMode?, index: Int, headerOffset: Int): String = when (mode) {
+private fun bookmarkLabelFor(mode: ViewMode?, index: Int, headerOffset: Int, csvHasHeader: Boolean = false): String = when (mode) {
     ViewMode.BLOCKS -> "Block ${index + 1}"
     ViewMode.JSON_TREE, ViewMode.XML_TREE -> "Item ${index + 1}"
-    ViewMode.CSV_TABLE -> "Row ${index + 1}"
+    // CSV anchors are body-row indices (the header renders outside the list); with a header
+    // present, body row i is file row i + 2.
+    ViewMode.CSV_TABLE -> "Row ${index + if (csvHasHeader) 2 else 1}"
     ViewMode.HTML_ORIGINAL -> "Top of page"
     ViewMode.PDF_PAGES -> "Page ${index + 1}"
     else -> "Line ${(index - headerOffset + 1).coerceAtLeast(1)}"
@@ -236,6 +242,11 @@ fun ReaderScreen(
     onToggleSplit: (() -> Unit)? = null,
     splitActive: Boolean = false,
     tabCount: Int = 1,
+    /**
+     * Whether this pane accumulates reading-goal minutes. In split view only the primary pane
+     * passes true, so the same wall-clock time is never counted twice.
+     */
+    countsReadingGoal: Boolean = true,
     /** Re-points a stale library entry at a freshly picked file (oldUri, newUri). */
     onRelink: ((oldUri: String, newUri: String) -> Unit)? = null,
 ) {
@@ -286,6 +297,10 @@ fun ReaderScreen(
     var archivePassword by remember { mutableStateOf<String?>(null) }
     var archivePasswordPrompt by remember { mutableStateOf(false) }
     var archivePasswordError by remember { mutableStateOf<String?>(null) }
+    // Bumped on every Unlock tap: re-submitting the SAME wrong password doesn't change
+    // archivePassword, and without this nonce the load effect never restarts — the second
+    // tap would be a silent no-op forever.
+    var passwordNonce by remember { mutableIntStateOf(0) }
     var searchRegex by rememberSaveable { mutableStateOf(appSettings.defaultSearchRegex) }
     var logLevelFilter by remember { mutableStateOf<Set<String>?>(null) }
     var showTtsSettings by rememberSaveable { mutableStateOf(false) }
@@ -310,7 +325,7 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(target.uri, prefs.encoding, retryNonce, archivePassword) {
+    LaunchedEffect(target.uri, prefs.encoding, retryNonce, archivePassword, passwordNonce) {
         loadState = LoadState.Loading
         runCatching { strayPdfSession[0]?.close() }
         strayPdfSession[0] = null
@@ -358,6 +373,15 @@ fun ReaderScreen(
                         val session = renderAttempt.getOrNull()
                         if (session != null) {
                             strayPdfSession[0] = session
+                            // The reader can be closed while text extraction is still running:
+                            // the DisposableEffect that closes stray sessions has already run,
+                            // so if this job is cancelled, close the session now instead of
+                            // orphaning the native PdfRenderer and its file descriptors.
+                            if (!isActive) {
+                                runCatching { session.close() }
+                                strayPdfSession[0] = null
+                                throw CancellationException("Reader closed while the PDF was loading")
+                            }
                             val extraction = runCatching { PdfTextExtractor.extractWithPages(bytes.data) }.getOrNull()
                             val raw = extraction?.extracted?.text
                                 ?.replace("\r\n", "\n")?.replace('\r', '\n') ?: ""
@@ -652,13 +676,20 @@ fun ReaderScreen(
         else -> null
     }
 
+    // Outline anchors must live in the SAME index space the current view scrolls: block indices
+    // only in the rendered-block view, line indices for every text view (including Markdown/
+    // HTML/Word "Source" and PDF "Text"), page indices only for PDF pages. Building the outline
+    // once from blocks and then using it in line mode jumped to block-index-as-line-index.
     val outlineItems: List<OutlineItem> = remember(ready, blocks, mode) {
         when {
             ready == null -> emptyList()
-            blocks != null -> OutlineBuilder.fromMarkdown(blocks)
-            ready.format.group == FormatGroup.PDF -> OutlineBuilder.fromPdfPages(ready.pdfPageTexts)
-            ready.format.isRawText || ready.format.group == FormatGroup.EPUB ||
-                ready.format.group == FormatGroup.MOBI || ready.format.group == FormatGroup.WORD ->
+            blocks != null && mode == ViewMode.BLOCKS -> OutlineBuilder.fromMarkdown(blocks)
+            ready.format.group == FormatGroup.PDF && mode == ViewMode.PDF_PAGES ->
+                OutlineBuilder.fromPdfPages(ready.pdfPageTexts)
+            blocks != null || ready.format.isRawText ||
+                ready.format.group == FormatGroup.EPUB ||
+                ready.format.group == FormatGroup.MOBI || ready.format.group == FormatGroup.WORD ||
+                ready.format.group == FormatGroup.PDF ->
                 OutlineBuilder.fromLines(ready.lines)
             else -> emptyList()
         }
@@ -760,10 +791,12 @@ fun ReaderScreen(
         }
     }
 
-    // Switching views (rendered pages <-> extracted text) can leave the list anchored past the
-    // new item count; pull it back inside the PDF page range.
-    LaunchedEffect(mode) {
-        val pdf = (loadState as? LoadState.Ready)?.pdf
+    // Switching views (rendered pages <-> extracted text) or the one/two-page mode can leave the
+    // list anchored past the new item count; pull it back inside the PDF page range. Keyed on the
+    // page mode and count too, so toggling "two-page" while already in PDF_PAGES re-clamps.
+    val clampPdf = (loadState as? LoadState.Ready)?.pdf
+    LaunchedEffect(mode, prefs.pdfMode, clampPdf?.pageCount) {
+        val pdf = clampPdf
         if (mode == ViewMode.PDF_PAGES && pdf != null && pdf.pageCount > 0) {
             val idx = listState.firstVisibleItemIndex
             val maxItem = if (prefs.pdfMode == "two") ((pdf.pageCount + 1) / 2) - 1 else pdf.pageCount - 1
@@ -1105,7 +1138,13 @@ fun ReaderScreen(
         return when (mode) {
             ViewMode.BLOCKS -> blocksSearchTexts(blocks.orEmpty()).getOrNull(anchor)?.take(500).orEmpty()
             ViewMode.PDF_PAGES -> state.pdfPageTexts.getOrNull(anchor)?.take(500).orEmpty()
-            ViewMode.CSV_TABLE -> state.csv?.rows?.getOrNull(anchor)?.joinToString(" | ")?.take(500).orEmpty()
+            ViewMode.CSV_TABLE -> {
+                // The table renders its header row outside the list, so anchors are body-row
+                // indices — skip the header when quoting, or every note cites the wrong row.
+                val rows = state.csv?.rows.orEmpty()
+                val row = if (rows.size > 1) rows.getOrNull(anchor + 1) else rows.getOrNull(anchor)
+                row?.joinToString(" | ")?.take(500).orEmpty()
+            }
             else -> state.lines.getOrNull((anchor - headerOffset).coerceAtLeast(0))?.take(500).orEmpty()
         }
     }
@@ -1179,11 +1218,37 @@ fun ReaderScreen(
     }
 
     // ---------- Reading goals ----------
-    val goalsOpenedAt = remember(target.uri) { System.currentTimeMillis() }
-    DisposableEffect(target.uri) {
+    // Only FOREGROUND time counts: each ON_RESUME opens an interval and ON_PAUSE/ON_STOP closes
+    // it, so time the app spent in the background no longer inflates the daily minutes (the old
+    // open→close wall-clock span did). The split view's second pane passes countsReadingGoal
+    // = false so one wall-clock minute is never banked twice.
+    var goalAccumulatedMs by remember(target.uri) { mutableLongStateOf(0L) }
+    var goalResumeAt by remember(target.uri) { mutableLongStateOf(0L) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, target.uri) {
+        fun settle() {
+            val started = goalResumeAt
+            if (started > 0L) {
+                goalAccumulatedMs += System.currentTimeMillis() - started
+                goalResumeAt = 0L
+            }
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> if (goalResumeAt == 0L) goalResumeAt = System.currentTimeMillis()
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> settle()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            goalResumeAt = System.currentTimeMillis()
+        }
         onDispose {
-            val minutes = ((System.currentTimeMillis() - goalsOpenedAt) / 60_000L).toInt()
-            if (minutes > 0 && !target.incognito && !target.ephemeral) {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            settle()
+            val minutes = (goalAccumulatedMs / 60_000L).toInt()
+            if (minutes > 0 && countsReadingGoal && !target.incognito && !target.ephemeral) {
                 runCatching { app.goals.recordReading(minutes) }
             }
         }
@@ -1267,7 +1332,8 @@ fun ReaderScreen(
         } else {
             val anchor = if (mode == ViewMode.HTML_ORIGINAL) 0 else currentPdfAnchor()
             val pct = if (mode == ViewMode.HTML_ORIGINAL) 0f else progressPercent
-            library.addBookmark(target.uri, bookmarkLabelFor(mode, anchor, headerOffset), pct, anchor)
+            val csvHasHeader = (ready as? LoadState.Ready)?.csv?.let { it.rows.size > 1 } == true
+            library.addBookmark(target.uri, bookmarkLabelFor(mode, anchor, headerOffset, csvHasHeader), pct, anchor)
             onMessage("Bookmark added")
         }
     }
@@ -1618,9 +1684,14 @@ fun ReaderScreen(
                                     onToggleSearchRegex = { searchRegex = !searchRegex },
                                     logLevelFilter = if (format.group == FormatGroup.LOG) logLevelFilter else null,
                                     enableSelection = format.group == FormatGroup.PDF && mode == ViewMode.LINES,
-                                    onLineLongPress = { anchor, line ->
+                                    onLineLongPress = { rawLine, line ->
                                         if (persist) {
-                                            library.addBookmark(target.uri, "Line ${anchor + 1}", progressPercent, anchor)
+                                            // Canonical bookmark anchor = raw list index (header
+                                            // included), the same space the menu bookmark and the
+                                            // jump/quote handlers use — otherwise this lands one
+                                            // row high whenever an error header is shown.
+                                            val anchor = rawLine + headerOffset
+                                            library.addBookmark(target.uri, bookmarkLabelFor(mode, anchor, headerOffset), progressPercent, anchor)
                                         }
                                         onMessage(line.take(120).ifBlank { "Empty line" }.let { "Marked: $it" })
                                     },
@@ -1735,11 +1806,19 @@ fun ReaderScreen(
                     }
                 }
 
-                // Volume-key paging (only while the reader is open and the user enabled it).
+                // Volume-key paging. This reader only claims the volume keys while it is the
+                // active, paging-enabled, single-pane view, so the system volume still works
+                // everywhere else in InkDark and split view never double-scrolls both panes.
+                val volumePagingEnabled =
+                    prefs.volumeKeysPaging && mode != null && mode != ViewMode.HTML_ORIGINAL && !splitActive
+                DisposableEffect(volumePagingEnabled) {
+                    ReaderKeys.setActive(volumePagingEnabled)
+                    onDispose { ReaderKeys.setActive(false) }
+                }
                 val keyEvents by ReaderKeys.events.collectAsState()
-                LaunchedEffect(keyEvents, prefs.volumeKeysPaging, mode) {
+                LaunchedEffect(keyEvents, volumePagingEnabled) {
                     val event = keyEvents ?: return@LaunchedEffect
-                    if (!prefs.volumeKeysPaging || mode == null || mode == ViewMode.HTML_ORIGINAL) {
+                    if (!volumePagingEnabled) {
                         ReaderKeys.consume(event.token)
                         return@LaunchedEffect
                     }
@@ -1927,6 +2006,7 @@ fun ReaderScreen(
                 onSubmit = { password ->
                     archivePasswordError = null
                     archivePassword = password
+                    passwordNonce++
                 },
                 onDismiss = {
                     archivePasswordPrompt = false
@@ -2072,7 +2152,9 @@ fun ReaderScreen(
             NotesSheetContent(
                 annotations = annotations,
                 incognito = !persist,
-                currentQuote = currentQuoteFor(listState.firstVisibleItemIndex),
+                // Use the same anchor addNoteAtCurrent stores, so the preview matches the note
+                // (matters in two-page PDF view, where the anchor is a page, not a list item).
+                currentQuote = currentQuoteFor(if (mode == ViewMode.HTML_ORIGINAL) 0 else currentPdfAnchor()),
                 page = page,
                 onAdd = { note, color -> addNoteAtCurrent(note, color) },
                 onJump = { anchor ->

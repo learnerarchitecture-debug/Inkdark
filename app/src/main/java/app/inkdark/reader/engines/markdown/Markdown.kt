@@ -178,10 +178,17 @@ object MdParser {
     }
 }
 
+/**
+ * Plain-text projection of inline markdown. Links/images collapse to their label; emphasis and
+ * code spans are removed by running the SAME parser the renderer uses, so what search, TTS and
+ * word counts see matches what is displayed. (A blind character-strip used to eat intra-word
+ * underscores and asterisks — `word_count`, `a*b` — which the renderer shows literally, making
+ * those visible strings unsearchable.)
+ */
 fun stripInlineMarkdown(s: String): String = s
     .replace(Regex("!\\[([^]]*)]\\([^)]*\\)"), "$1")
     .replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1")
-    .replace(Regex("(\\*\\*|__|~~|`|\\*|_)"), "")
+    .let { InlineMarkdownParser.plainText(InlineMarkdownParser.parse(it)) }
 
 /** Plain-text projection used for TTS, word counts and search across rendered blocks. */
 fun blocksToPlainText(blocks: List<MdBlock>): String = buildString {

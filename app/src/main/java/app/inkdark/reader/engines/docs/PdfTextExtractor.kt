@@ -188,12 +188,25 @@ object PdfTextExtractor {
             val after = if (afterIdx >= text.length) '\n' else text[afterIdx]
             val beforeOk = before.isWhitespace() || before == '>' || before == ']' || before == ')'
             val afterOk = after.isWhitespace() || after == '<' || after == '['
-            if (beforeOk && afterOk && !(keyword == "stream" && idx >= 1 && text[idx - 1] == 'd' && text.regionMatches(idx - 6, "endstream", 0, 9))) {
+            // The idx >= 6 guard matters: regionMatches throws on a negative offset, and a
+            // "stream" keyword found at index 1..5 would otherwise crash extraction.
+            if (beforeOk && afterOk && !(keyword == "stream" && idx >= 6 && text[idx - 1] == 'd' && text.regionMatches(idx - 6, "endstream", 0, 9))) {
                 return idx
             }
             from = idx + 1
         }
     }
+
+    /**
+     * Guarded charset lookup. Some names PDF fonts use ("x-MacRoman") are not present on every
+     * runtime, and an unguarded Charset.forName would turn one legacy font into a wholesale
+     * "format error reading" for the whole document.
+     */
+    private fun safeCharset(name: String): java.nio.charset.Charset =
+        runCatching { java.nio.charset.Charset.forName(name) }.getOrElse {
+            runCatching { java.nio.charset.Charset.forName("windows-1252") }
+                .getOrElse { java.nio.charset.StandardCharsets.UTF_8 }
+        }
 
     private fun intInDict(dict: String, key: String): Int? =
         Regex("/$key\\s+(\\d+)(?!\\s+\\d+\\s+R)").find(dict)?.groupValues?.get(1)?.toIntOrNull()
@@ -474,8 +487,8 @@ object PdfTextExtractor {
             }
         }
         val base = when {
-            enc != null && enc.contains("MacRomanEncoding") -> java.nio.charset.Charset.forName("x-MacRoman")
-            else -> java.nio.charset.Charset.forName("windows-1252")
+            enc != null && enc.contains("MacRomanEncoding") -> safeCharset("x-MacRoman")
+            else -> safeCharset("windows-1252")
         }
         return FontDecoder(cmap, sizes, differences, base)
     }
@@ -528,8 +541,8 @@ object PdfTextExtractor {
         }
 
         companion object {
-            fun empty(): FontDecoder = FontDecoder(null, emptyList(), emptyMap(), java.nio.charset.Charset.forName("windows-1252"))
-            fun simple(): FontDecoder = FontDecoder(null, emptyList(), emptyMap(), java.nio.charset.Charset.forName("windows-1252"))
+            fun empty(): FontDecoder = FontDecoder(null, emptyList(), emptyMap(), safeCharset("windows-1252"))
+            fun simple(): FontDecoder = FontDecoder(null, emptyList(), emptyMap(), safeCharset("windows-1252"))
         }
     }
 
@@ -659,7 +672,12 @@ object PdfTextExtractor {
             if (sb.isNotEmpty()) return sb.toString()
         }
         Regex("^u([0-9A-Fa-f]{4,6})$").find(name)?.let { m ->
-            m.groupValues[1].toIntOrNull(16)?.let { return String(Character.toChars(it)) }
+            m.groupValues[1].toIntOrNull(16)?.let { cp ->
+                // Reject surrogates and out-of-range code points: Character.toChars throws
+                // IllegalArgumentException for those, and one bad glyph name in a malformed
+                // font's Differences array must not crash the whole extraction.
+                if (cp in 0..0x10FFFF && cp !in 0xD800..0xDFFF) return String(Character.toChars(cp))
+            }
         }
         return GLYPHS[name]
     }
@@ -727,6 +745,10 @@ object PdfTextExtractor {
                     while (pos < s.length && s[pos] != '\n' && s[pos] != '\r') pos++
                     continue
                 }
+                // Skipped iteratively on purpose: recursing once per character would blow the
+                // stack on long runs of junk delimiters inside a damaged content stream.
+                if (c == '{' || c == '}') { pos++; continue }
+                if (c == '>' && !(pos + 1 < s.length && s[pos + 1] == '>')) { pos++; continue }
                 return when (c) {
                     '/' -> readName()
                     '(' -> readLiteralString()
@@ -740,10 +762,7 @@ object PdfTextExtractor {
                     }
                     '[' -> { pos++; Value.Op("[") }
                     ']' -> { pos++; Value.Op("]") }
-                    '>' -> {
-                        if (pos + 1 < s.length && s[pos + 1] == '>') { pos += 2; Value.Op(">>") } else { pos++; next() }
-                    }
-                    '{', '}' -> { pos++; next() }
+                    '>' -> { pos += 2; Value.Op(">>") }
                     else -> readRegular()
                 }
             }

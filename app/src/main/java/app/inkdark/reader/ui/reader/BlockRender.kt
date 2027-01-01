@@ -282,7 +282,7 @@ private fun BlockView(
                 else -> 0.96f
             }
             val size = (base * scale).coerceIn(base + 1f, 40f)
-            val annotated = remember(block.text, query, page.fg, page.isLight, base) {
+            val annotated = remember(block.text, query, search, page.fg, page.isLight, base) {
                 inlineMarkdown(block.text, page.fg, page.accent, codeText, codeBg)
                     .highlightSearch(search, searchBg)
             }
@@ -310,7 +310,7 @@ private fun BlockView(
         }
 
         is MdBlock.Paragraph -> {
-            val annotated = remember(block.text, query, page.fg, page.isLight) {
+            val annotated = remember(block.text, query, search, page.fg, page.isLight) {
                 inlineMarkdown(block.text, page.fg, page.accent, codeText, codeBg)
                     .highlightSearch(search, searchBg)
             }
@@ -398,7 +398,7 @@ private fun BlockView(
         }
 
         is MdBlock.Quote -> {
-            val annotated = remember(block.text, query, page.muted, page.isLight) {
+            val annotated = remember(block.text, query, search, page.muted, page.isLight) {
                 inlineMarkdown(block.text, page.muted, page.accent, codeText, codeBg)
                     .highlightSearch(search, searchBg)
             }
@@ -475,7 +475,7 @@ private fun CodeBlockCard(
             }
         }
     }
-    val shown = remember(highlighted, code, query, searchBg) {
+    val shown = remember(highlighted, code, query, search, searchBg) {
         val base = highlighted ?: AnnotatedString(code)
         if (query.isEmpty()) base else base.highlightSearch(search, searchBg)
     }
@@ -580,7 +580,7 @@ private fun MdTableView(
             Row(modifier = Modifier.width(totalWidth).background(page.surface)) {
                 for (c in 0 until colCount) {
                     val text = headers.getOrNull(c) ?: ""
-                    val annotated = remember(text, query, page.fg, page.isLight) {
+                    val annotated = remember(text, query, search, page.fg, page.isLight) {
                         inlineMarkdown(text, page.fg, page.accent, codeText, codeBg).highlightSearch(search, searchBg)
                     }
                     Text(
@@ -604,7 +604,7 @@ private fun MdTableView(
                 ) {
                     for (c in 0 until colCount) {
                         val text = row.getOrNull(c) ?: ""
-                        val annotated = remember(text, query, page.fg, page.isLight) {
+                        val annotated = remember(text, query, search, page.fg, page.isLight) {
                             inlineMarkdown(text, page.fg, page.accent, codeText, codeBg).highlightSearch(search, searchBg)
                         }
                         Text(

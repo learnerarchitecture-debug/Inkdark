@@ -104,7 +104,10 @@ class AppLockStore(context: Context) {
         } else {
             val attempts = cfg.failedAttempts + 1
             val lockMs = if (attempts >= 5) {
-                minOf(60_000L shl (attempts - 5), 600_000L)
+                // Clamp the shift so a long brute-force grind can never overflow Long and
+                // silently disable the lockout (60_000L shl 48 wraps negative).
+                val exponent = (attempts - 5).coerceIn(0, 20)
+                minOf(60_000L shl exponent, 600_000L)
             } else 0L
             val lockUntil = if (lockMs > 0) System.currentTimeMillis() + lockMs else 0L
             persist(cfg.copy(failedAttempts = attempts, lockoutUntil = lockUntil))

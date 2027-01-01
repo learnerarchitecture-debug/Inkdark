@@ -144,6 +144,18 @@ fun LineReader(
             }
         }
     }
+    // When a log-level filter hides lines, list positions no longer match raw line numbers.
+    // This parallel list maps visible index -> raw line index so bookmarks, notes and
+    // highlights keep pointing at the same line with or without the filter. Null = no filter.
+    val rawIndexes: List<Int>? = remember(lines, logLevelFilter) {
+        if (logLevelFilter == null || logLevelFilter.isEmpty()) {
+            null
+        } else {
+            lines.mapIndexedNotNull { i, line ->
+                if (line.isBlank() || LogTools.levelOf(line) in logLevelFilter) i else null
+            }
+        }
+    }
     val search = remember(query, searchRegex) { SearchQueryParser.parse(query, searchRegex) }
     val matches = remember(displayLines, search) {
         if (query.isEmpty() || search.error != null) emptyList()
@@ -248,7 +260,10 @@ fun LineReader(
                                 base
                             }
                             val lineHeight = (zp.fontSize * zp.lineHeight).sp
-                            val isHighlight = idx in highlightAnchors
+                            // Anchors are raw list indices (header included, filter-independent);
+                            // translate this row's visible index into that space before comparing.
+                            val rawLine = rawIndexes?.getOrNull(idx) ?: idx
+                            val isHighlight = (rawLine + offset) in highlightAnchors
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -262,7 +277,9 @@ fun LineReader(
                                     .then(
                                         if (onLineLongPress != null) {
                                             Modifier.pointerInput(idx, raw) {
-                                                detectTapGestures(onLongPress = { onLineLongPress(idx, raw) })
+                                                // Report the RAW line index (not the visible one)
+                                                // so a filtered view can't save a shifted anchor.
+                                                detectTapGestures(onLongPress = { onLineLongPress(rawLine, raw) })
                                             }
                                         } else Modifier,
                                     )

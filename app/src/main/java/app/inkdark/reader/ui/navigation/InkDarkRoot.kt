@@ -177,21 +177,28 @@ fun InkDarkRoot(activity: MainActivity) {
                 )
             }
         }
-        val meta = runCatching { DocumentLoader.queryMeta(context, parsed) }.getOrNull()
-        app.library.relink(oldUri, newUri, newName = meta?.name, newSize = meta?.size)
-        app.contentIndex.remove(oldUri)
-        val current = targets.toMutableList()
-        val idx = current.indexOfFirst { it.uri == oldUri }
-        if (idx >= 0) {
-            current[idx] = current[idx].copy(
-                uri = newUri,
-                name = meta?.name?.takeIf { it.isNotBlank() } ?: current[idx].name,
-                size = meta?.size ?: current[idx].size,
-                mime = meta?.mime ?: current[idx].mime,
-            )
-            persistTargets(current)
+        if (newUri == oldUri) {
+            // Same file re-picked: the read grant was just refreshed, but the tab URI (and so its
+            // reload key) is unchanged. Don't wipe the content index or fake a relink — tell the
+            // user the access is refreshed and the reader's "Try again" will reopen it.
+            showMessage("Access refreshed — tap Try again to open it")
+        } else {
+            val meta = runCatching { DocumentLoader.queryMeta(context, parsed) }.getOrNull()
+            app.library.relink(oldUri, newUri, newName = meta?.name, newSize = meta?.size)
+            app.contentIndex.remove(oldUri)
+            val current = targets.toMutableList()
+            val idx = current.indexOfFirst { it.uri == oldUri }
+            if (idx >= 0) {
+                current[idx] = current[idx].copy(
+                    uri = newUri,
+                    name = meta?.name?.takeIf { it.isNotBlank() } ?: current[idx].name,
+                    size = meta?.size ?: current[idx].size,
+                    mime = meta?.mime ?: current[idx].mime,
+                )
+                persistTargets(current)
+            }
+            showMessage("File re-linked — opening it now")
         }
-        showMessage("File re-linked — opening it now")
     }
 
     // ---------- "What's New" pop-up for a newer signed release ----------
@@ -250,6 +257,15 @@ fun InkDarkRoot(activity: MainActivity) {
         }
     }
 
+    // Keep the reading-goal store in step with the Settings toggles. The store owns the streak and
+    // minutes; the enabled flag and daily target live in AppSettings, so mirror them here (the
+    // goal progress ring reads goalEnabled/dailyMinutes from the store).
+    LaunchedEffect(settings.goalsEnabled, settings.dailyReadingMinutes) {
+        app.goals.update {
+            it.copy(goalEnabled = settings.goalsEnabled, dailyMinutes = settings.dailyReadingMinutes)
+        }
+    }
+
     // ---------- External opens (VIEW / SEND) ----------
     LaunchedEffect(pendingOpen?.id) {
         val pending = pendingOpen ?: return@LaunchedEffect
@@ -285,7 +301,9 @@ fun InkDarkRoot(activity: MainActivity) {
                             )
                         }
                         if (splitActive && targets.size >= 2) {
-                            val secondIndex = (activeTabIndex + 1).coerceAtMost(targets.size - 1)
+                            // Never render the same document in both panes: on the last tab, wrap
+                            // around to the first instead of clamping onto the active one.
+                            val secondIndex = if (activeTabIndex + 1 < targets.size) activeTabIndex + 1 else 0
                             Row(modifier = Modifier.fillMaxSize().weight(1f)) {
                                 key("tab-$activeTabIndex-${currentTarget.uri}-${currentTarget.ephemeral}") {
                                     ReaderScreen(
@@ -314,6 +332,9 @@ fun InkDarkRoot(activity: MainActivity) {
                                         onToggleSplit = { splitActive = false },
                                         splitActive = true,
                                         tabCount = targets.size,
+                                        // The companion pane must not bank reading-goal minutes —
+                                        // the primary pane already counts the shared wall time.
+                                        countsReadingGoal = false,
                                         onRelink = relinkTarget,
                                     )
                                 }
@@ -436,7 +457,14 @@ fun InkDarkRoot(activity: MainActivity) {
                 },
                 onInstall = {
                     when (app.updateManager.install()) {
-                        InstallOutcome.STARTED -> dismissWhatsNew()
+                        // Skip the auto-lock for the system-installer round trip, exactly like the
+                        // Automation update card does, so returning doesn't land on the lock screen.
+                        InstallOutcome.STARTED -> {
+                            app.lockManager.beginExternalFlow()
+                            dismissWhatsNew()
+                        }
+                        // The pop-up stays open so the user can grant the permission in system
+                        // settings and tap Install again without losing the release notes.
                         InstallOutcome.NEEDS_PERMISSION ->
                             showMessage("Allow “Install unknown apps” for InkDark in system settings, then tap Install")
                         InstallOutcome.FAILED -> showMessage("Couldn't open the system installer")

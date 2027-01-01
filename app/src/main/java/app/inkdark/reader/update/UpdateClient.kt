@@ -156,14 +156,22 @@ object UpdateClient {
         val assets = root.optJSONArray("assets")
             ?: throw UpdateException("The latest release has no installable package yet")
         var chosen: JSONObject? = null
+        var chosenScore = -1
         for (i in 0 until assets.length()) {
             val candidate = assets.optJSONObject(i) ?: continue
             val name = candidate.optString("name", "")
             if (!name.endsWith(".apk", ignoreCase = true)) continue
-            val preferred = name.contains("inkdark", ignoreCase = true)
-            if (chosen == null || preferred) {
+            val lower = name.lowercase()
+            // Skip auxiliary / non-installable packages so a debug, unsigned, sources or
+            // per-ABI split APK can never be mistaken for the main release package.
+            if (lower.contains("debug") || lower.contains("unsigned") || lower.contains("sources") ||
+                lower.contains("javadoc") || lower.contains("-src") || lower.endsWith("-src.apk")
+            ) continue
+            var score = 1
+            if (lower.contains("inkdark")) score += 10
+            if (score > chosenScore) {
+                chosenScore = score
                 chosen = candidate
-                if (preferred) break
             }
         }
         val apk = chosen ?: throw UpdateException("The latest release has no installable package yet")

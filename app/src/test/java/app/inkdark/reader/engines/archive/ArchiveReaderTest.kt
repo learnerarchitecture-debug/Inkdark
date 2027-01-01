@@ -94,6 +94,19 @@ class ArchiveReaderTest {
     }
 
     @Test
+    fun `empty zip entries are listed and read`() {
+        // Regression: a stored/deflated 0-byte entry legitimately has compressedSize 0. The old
+        // size check rejected 0 and every empty file in a valid ZIP failed to preview.
+        val fmt = Formats.fromName("bundle.zip")!!
+        val bytes = zip(listOf("empty.txt" to "", "notes.txt" to "hello"))
+        val listing = ArchiveReader.list(bytes, fmt)
+        assertEquals(2, listing.totalEntries)
+        assertEquals(0L, listing.entries.first { it.name == "empty.txt" }.size)
+        assertArrayEquals(ByteArray(0), ArchiveReader.readEntry(bytes, fmt, "empty.txt"))
+        assertEquals("hello", String(ArchiveReader.readEntry(bytes, fmt, "notes.txt"), Charsets.UTF_8))
+    }
+
+    @Test
     fun `tar entries are listed and read`() {
         val fmt = Formats.fromName("bundle.tar")!!
         val bytes = tar(listOf("a.txt" to "first", "dir/b.txt" to "second"))

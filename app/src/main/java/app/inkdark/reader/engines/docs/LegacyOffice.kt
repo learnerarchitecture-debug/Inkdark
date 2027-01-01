@@ -82,12 +82,14 @@ object LegacyOffice {
             val compressed = (fcRaw.toLong() and 0x40000000L) != 0L
             val fc = ((fcRaw.toLong() and 0x3FFFFFFFL) / if (compressed) 2L else 1L).toInt()
             if (compressed) {
-                val end = minOf(fc + chars, wd.size)
+                // Long math: a damaged piece table can declare chars near Int.MAX_VALUE, and
+                // fc + chars would overflow negative and crash String() below.
+                val end = minOf(fc.toLong() + chars, wd.size.toLong()).toInt()
                 if (fc < 0 || fc >= wd.size) continue
                 val piece = String(wd, fc, end - fc, cp1252)
                 for (ch in piece) out.append(docChar(ch.code))
             } else {
-                val end = minOf(fc + chars * 2, wd.size)
+                val end = minOf(fc.toLong() + chars * 2L, wd.size.toLong()).toInt()
                 if (fc < 0 || fc >= wd.size) continue
                 for (k in 0 until (end - fc) / 2) {
                     out.append(docChar(ByteHelpers.u16le(wd, fc + k * 2)))
@@ -322,15 +324,15 @@ object LegacyOffice {
                             0x0006 -> { // FORMULA
                                 if (len >= 20) {
                                     val b6 = wb[dataStart + 6].toInt() and 0xFF
-                                    val b7 = wb[dataStart + 7].toInt() and 0xFF
                                     val b12 = wb[dataStart + 12].toInt() and 0xFF
                                     val b13 = wb[dataStart + 13].toInt() and 0xFF
                                     if (b12 == 0xFF && b13 == 0xFF) {
-                                        when (wb[dataStart + 6].toInt() and 0xFF) {
+                                        when (b6) {
                                             0 -> pendingFormulaCell = Triple(currentSheetIdx, row, col)
                                             1 -> putValue(row, col, if (wb[dataStart + 8].toInt() != 0) "TRUE" else "FALSE")
                                             2 -> putValue(row, col, xlsError(wb[dataStart + 8].toInt() and 0xFF))
-                                            3 -> putValue(row, col, if (b6 == 3) "" else "")
+                                            // 3 = string result: the cached string payload is not
+                                            // decoded here; the cell is left blank on purpose.
                                             else -> Unit
                                         }
                                     } else {
@@ -486,14 +488,18 @@ object LegacyOffice {
                 val verInst = ByteHelpers.u16le(stream, p)
                 val recType = ByteHelpers.u16le(stream, p + 2)
                 val recLen = ByteHelpers.u32le(stream, p + 4)
-                val recVer = verInst and 0x0F
+                // OfficeArt container records — where ALL text in real PowerPoint 97-2003
+                // files lives — are identified by RecInstance == 0xF in the high 12 bits
+                // (MS-OART 2.1), with RecVersion 0. Testing the version nibble instead meant
+                // no real .ppt container was ever entered and extraction found nothing.
+                val isOfficeArtContainer = (verInst and 0xFFF0) == 0x00F0
                 val dataStart = p + 8
                 if (recLen < 0) break
                 val recEnd = dataStart.toLong() + recLen.toLong()
                 if (recEnd > end) break
                 val dEnd = recEnd.toInt()
                 when {
-                    recVer == 0x0F -> walk(dataStart, dEnd, depth + 1)
+                    isOfficeArtContainer -> walk(dataStart, dEnd, depth + 1)
                     recType == 0x0F9F -> flush() // TextHeaderAtom starts a new text block
                     recType == 0x0FA0 -> { // TextCharsAtom (UTF-16LE)
                         val n = (recLen / 2) * 2

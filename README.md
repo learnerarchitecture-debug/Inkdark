@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.4-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.4" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.5-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.5" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.4">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.3.4-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.4" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.5">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.3.5-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.5" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.3.4-7C5CFF?style=flat-square" alt="Version 1.3.4" />
+  <img src="https://img.shields.io/badge/Version-1.3.5-7C5CFF?style=flat-square" alt="Version 1.3.5" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-228_passing-2EA043?style=flat-square" alt="228 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-232_passing-2EA043?style=flat-square" alt="232 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,7 +47,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.4-Faithful_DOCX_document_render-2EA043?style=for-the-badge" alt="New in 1.3.4: faithful DOCX document rendering" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.5-Full_code_audit_hardening-2EA043?style=for-the-badge" alt="New in 1.3.5: full code audit hardening" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -59,6 +59,40 @@
 </p>
 
 ---
+
+## 🚀 What's new in 1.3.5
+
+- **Full code audit — 50+ findings verified and fixed** across three independent review passes
+  (extraction engines, reader UI, app shell/infrastructure). Highlights:
+  - **No more silent truncation**: BOM-less UTF-16 files larger than 8 KB decode in full (the old
+    detector returned only its 8 KB sample); ZIP entries that are 0 bytes preview correctly; the
+    compare view now says so when a diff hits its line cap instead of falsely reporting "No
+    changes"; EPUB chapters with percent-encoded file names are found.
+  - **Real PowerPoint 97–2003 files extract text**: the record walker now enters OfficeArt
+    containers (identified by RecInstance, per MS-OART) — previously no real `.ppt` yielded text.
+  - **Crash-hardened extractors**: malformed PDFs (short `stream` keywords, surrogate glyph names,
+    brace runs), damaged DOC piece tables, crafted MOBI records and deeply nested XML (depth-capped
+    like the JSON parser) now fail with clear messages instead of raw exceptions.
+  - **Search that matches what you see**: markdown plain-text projection reuses the renderer's
+    inline parser, so `word_count` / `a*b` stay searchable; literal queries containing slashes
+    (e.g. `/usr/bin`) no longer get hijacked into regex mode; escaped-slash detection is fixed.
+  - **Reader fixes**: outline jumps land on the right heading in every view mode; re-submitting the
+    same wrong archive password actually retries; CSV notes/bookmarks quote the right row; tree-view
+    note highlights align with the banner; long-press bookmarks and log-level filters keep correct
+    anchors; PDF render sessions can't leak when a large file is closed mid-load; custom theme
+    colours apply instantly in Original view.
+  - **Printing**: requested page ranges are honoured (both adapters), long text lines wrap instead
+    of clipping, Letter/Legal/A3 paper sizes are respected, and wide tables can no longer overflow
+    the page.
+  - **Performance & privacy plumbing**: the content index loads/persists on a background thread
+    (was main-thread at startup) and never drops the newest state; home content search runs off the
+    UI thread; reading-goal minutes count foreground time only and never double-count in split
+    view; volume keys work app-wide again (only the active single-pane reader claims them); the
+    app-lock backoff can't overflow; library favourites are never evicted by the 300-entry cap;
+    "reset settings" keeps incognito on; the updater can't mistake a debug/split APK for the main
+    package.
+- 4 new regression tests (232 total): large BOM-less UTF-16 decoding, empty ZIP entries, escaped
+  slash queries, diff truncation reporting — plus a real OfficeArt container fixture for PPT.
 
 ## 🚀 What's new in 1.3.4
 
@@ -453,11 +487,18 @@ SHA-256 (InkDark-1.3.3.apk):
 4cac72f4b5a06e963a135aea33d8b67b522f0aa6630ec8387c6ce179d0a54195
 ```
 
-**🔐 Release 1.3.4 checksum**
+**🔐 Release 1.3.4 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.3.4.apk):
 fc049e0234033f961cffe53ed55c8abb72f4baf136e5315f89a8c173ffb01ae0
+```
+
+**🔐 Release 1.3.5 checksum**
+
+```text
+SHA-256 (InkDark-1.3.5.apk):
+57ced5efa97e95cd2341f80708c58f70b2db8b52c64e61c27861e5dc5f1955df
 ```
 
 ### 🧰 Requirements
@@ -470,7 +511,7 @@ fc049e0234033f961cffe53ed55c8abb72f4baf136e5315f89a8c173ffb01ae0
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 228 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists and the DOCX→HTML converter), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 232 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -579,7 +620,7 @@ InkDark/
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 109 JVM unit tests
+├─ app/src/test/                 232 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)

@@ -51,7 +51,10 @@ object SearchQueryParser {
                 }
                 val options = parseFlags(flags)
                 if (options == null) {
-                    return SearchQuery(raw, true, null, "Unknown flag '$flags' (supported: i, g, m, s)")
+                    // The tail isn't valid flags — this is almost certainly a literal string
+                    // that happens to contain slashes (e.g. the path /usr/bin in a log file).
+                    // Fall back to a literal search instead of erroring with no matches.
+                    return SearchQuery(raw, false, null, null)
                 }
                 return compile(raw, body, options)
             }
@@ -92,16 +95,20 @@ object SearchQueryParser {
         return options
     }
 
-    /** Index of the first '/' at or after [from] that is not escaped, or -1. */
+    /**
+     * Index of the first '/' at or after [from] that is not escaped, or -1. Escaping depends on
+     * the backslashes IMMEDIATELY BEFORE a slash, so the scan runs forward and tracks their
+     * parity (the old backward scan counted backslashes to the right, which mis-read cases
+     * like `/a\/` as having a closing delimiter).
+     */
     private fun findUnescapedSlash(s: String, from: Int): Int {
         var backslashes = 0
-        var i = s.length - 1
-        while (i >= from) {
+        for (i in from until s.length) {
             when (s[i]) {
-                '/' -> if (backslashes % 2 == 0) return i
                 '\\' -> backslashes++
+                '/' -> if (backslashes % 2 == 0) return i
+                else -> backslashes = 0
             }
-            i--
         }
         return -1
     }

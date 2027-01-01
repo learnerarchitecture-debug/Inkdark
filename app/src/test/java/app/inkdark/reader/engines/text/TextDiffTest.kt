@@ -79,12 +79,25 @@ class TextDiffTest {
     }
 
     @Test
-    fun `maxLines caps the compared input`() {
+    fun `maxLines caps the compared input and reports the truncation`() {
         val left = (1..30).joinToString("\n")
         val right = (1..10).joinToString("\n")
         val result = TextDiff.lines(left, right, maxLines = 10)
+        // The first 10 lines of both sides are identical, but 20 left lines went uncompared —
+        // the result must say so instead of falsely claiming "No changes".
+        assertEquals(11, result.size)
+        val note = result.last()
+        assertEquals(DiffLine.Kind.REMOVE, note.kind)
+        assertTrue(note.text.contains("limited to the first 10 lines"))
+        assertTrue(note.text.contains("20 more lines not compared"))
+        assertTrue(TextDiff.summary(result) != "No changes")
+    }
+
+    @Test
+    fun `uncapped identical inputs report no changes`() {
+        val result = TextDiff.lines((1..30).joinToString("\n"), (1..30).joinToString("\n"))
         assertEquals("No changes", TextDiff.summary(result))
-        assertEquals(10, result.size)
+        assertTrue(result.none { it.text.contains("not compared") })
     }
 
     @Test

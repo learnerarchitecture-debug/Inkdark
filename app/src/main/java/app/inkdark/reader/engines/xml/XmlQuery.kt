@@ -47,7 +47,9 @@ object XmlQuery {
         if (plan is AttrPlan) {
             val matches = ArrayList<XmlQueryMatch>()
             val all = ArrayList<XmlQueryMatch>()
-            collectAll("/" + root.tag, root, all)
+            // The whole-document walk is bounded by MAX_VISITED like every other path, so a
+            // huge document can't blow up memory before the match cap is ever reached.
+            val walkCut = collectAll("/" + root.tag, root, all)
             for (match in all) {
                 for ((name, _) in match.element.attrs) {
                     if (name == plan.name) {
@@ -58,7 +60,7 @@ object XmlQuery {
                     }
                 }
             }
-            return XmlQueryResult(matches, null, false)
+            return XmlQueryResult(matches, null, walkCut)
         }
 
         val steps = (plan as StepsPlan).steps
@@ -106,12 +108,14 @@ object XmlQuery {
                         continue
                     }
                     val children = match.element.children.filterIsInstance<XmlContent.El>()
+                    val totals = HashMap<String, Int>()
+                    for (child in children) totals[child.tag] = (totals[child.tag] ?: 0) + 1
                     val grouped = HashMap<String, Int>()
                     for (child in children) {
                         if (!step.tagMatches(child.tag) || !step.predicatesOk(child)) continue
                         val occurrence = (grouped[child.tag] ?: 0) + 1
                         grouped[child.tag] = occurrence
-                        val total = children.count { it.tag == child.tag }
+                        val total = totals[child.tag] ?: 1
                         val suffix = if (total > 1) "[$occurrence]" else ""
                         next.add(XmlQueryMatch(match.path + "/" + child.tag + suffix, child, "element"))
                         if (next.size >= MAX_MATCHES) {
@@ -144,9 +148,12 @@ object XmlQuery {
         out: MutableList<XmlQueryMatch>,
     ): Boolean {
         val children = el.children.filterIsInstance<XmlContent.El>()
+        // Tag totals are precomputed once per element; counting per child was O(children²).
+        val totals = HashMap<String, Int>()
+        for (child in children) totals[child.tag] = (totals[child.tag] ?: 0) + 1
         val grouped = HashMap<String, Int>()
         for (child in children) {
-            val total = children.count { it.tag == child.tag }
+            val total = totals[child.tag] ?: 1
             val occurrence = (grouped[child.tag] ?: 0) + 1
             grouped[child.tag] = occurrence
             val suffix = if (total > 1) "[$occurrence]" else ""
@@ -160,18 +167,25 @@ object XmlQuery {
         return false
     }
 
-    /** Collects every element with its full path (used by //@attr). */
-    private fun collectAll(path: String, el: XmlContent.El, out: MutableList<XmlQueryMatch>) {
+    /**
+     * Collects every element with its full path (used by //@attr). Returns true when the
+     * MAX_VISITED safety valve stopped the walk, so the caller can report truncation.
+     */
+    private fun collectAll(path: String, el: XmlContent.El, out: MutableList<XmlQueryMatch>): Boolean {
+        if (out.size >= MAX_VISITED) return true
         out.add(XmlQueryMatch(path, el, "element"))
         val children = el.children.filterIsInstance<XmlContent.El>()
+        val totals = HashMap<String, Int>()
+        for (child in children) totals[child.tag] = (totals[child.tag] ?: 0) + 1
         val grouped = HashMap<String, Int>()
         for (child in children) {
-            val total = children.count { it.tag == child.tag }
+            val total = totals[child.tag] ?: 1
             val occurrence = (grouped[child.tag] ?: 0) + 1
             grouped[child.tag] = occurrence
             val suffix = if (total > 1) "[$occurrence]" else ""
-            collectAll(path + "/" + child.tag + suffix, child, out)
+            if (collectAll(path + "/" + child.tag + suffix, child, out)) return true
         }
+        return false
     }
 
     // ---- parsing ----

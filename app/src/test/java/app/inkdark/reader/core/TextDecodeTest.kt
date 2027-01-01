@@ -144,6 +144,22 @@ class TextDecodeTest {
     }
 
     @Test
+    fun `bom-less utf-16 larger than the detection sample is fully decoded`() {
+        // Regression: byte-order detection only samples the first 8 KB. The old code returned
+        // that sample as the whole document, silently truncating any BOM-less UTF-16 file
+        // over ~4096 characters. The sample must only pick LE vs BE; the full file decodes.
+        val body = buildString {
+            repeat(600) { append("Line $it with some padding text. ") }
+        }.toByteArray(Charsets.UTF_16LE)
+        assertTrue(body.size > 8192)
+        val r = TextDecode.decode(body)
+        assertFalse(r.binary)
+        assertEquals("UTF-16 LE (no BOM)", r.charsetLabel)
+        assertEquals(String(body, Charsets.UTF_16LE), r.text)
+        assertFalse(r.truncated)
+    }
+
+    @Test
     fun `nul-heavy binary data is still refused`() {
         val binary = ByteArray(512) { i -> if (i % 4 == 0) 0 else 0x9A.toByte() }
         val r = TextDecode.decode(binary)

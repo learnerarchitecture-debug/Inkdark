@@ -120,6 +120,16 @@ class BlockPrintAdapter(
     private var y = 0f
     private var pagesStarted = 0
 
+    /** 1-based number of pages actually written (skipped pages don't count). */
+    private var outputPages = 0
+
+    /**
+     * Which 0-based document pages go into the output. The flow layout must render every page
+     * (page breaks depend on the full content), so pages outside the requested ranges are drawn
+     * into a throwaway bitmap and dropped instead of being added to the PDF.
+     */
+    private var pageFilter: (Int) -> Boolean = { true }
+
     override fun onWrite(
         pages: Array<out PageRange>?,
         destination: ParcelFileDescriptor,
@@ -130,9 +140,26 @@ class BlockPrintAdapter(
             callback.onWriteCancelled()
             return
         }
+        // Honor the requested page ranges instead of always printing everything.
+        val requested = if (pages == null || pages.isEmpty()) {
+            arrayOf(PageRange.ALL_PAGES)
+        } else pages
+        pageFilter = if (requested.any { it == PageRange.ALL_PAGES }) {
+            { true }
+        } else {
+            val wanted = sortedSetOf<Int>()
+            for (r in requested) {
+                val from = r.start.coerceAtLeast(0)
+                val to = r.end.coerceAtMost(1_000_000)
+                for (p in from..to) wanted.add(p)
+                if (wanted.size >= 100_000) break
+            }
+            { wanted.contains(it) }
+        }
         val document = PdfDocument()
         pdf = document
         pagesStarted = 0
+        outputPages = 0
         try {
             newPage()
             if (blocks.isEmpty()) {
@@ -148,7 +175,7 @@ class BlockPrintAdapter(
                 }
             }
             FileOutputStream(destination.fileDescriptor).use { document.writeTo(it); it.flush() }
-            callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+            callback.onWriteFinished(requested)
         } catch (_: Exception) {
             callback.onWriteFailed("The document couldn't be prepared for printing.")
         } finally {
@@ -159,12 +186,25 @@ class BlockPrintAdapter(
     }
 
     private fun newPage() {
+        val idx = pagesStarted
         pagesStarted += 1
-        val pageInfo = PdfDocument.PageInfo.Builder(pageW.toInt(), pageH.toInt(), pagesStarted).create()
-        val page = pdf!!.startPage(pageInfo)
-        canvas = page.canvas
-        canvas!!.drawColor(Color.WHITE)
         y = margin
+        val document = pdf
+        if (document == null) return
+        if (pageFilter(idx)) {
+            outputPages += 1
+            val pageInfo = PdfDocument.PageInfo.Builder(pageW.toInt(), pageH.toInt(), outputPages).create()
+            val page = document.startPage(pageInfo)
+            canvas = page.canvas
+            canvas!!.drawColor(Color.WHITE)
+        } else {
+            // Unrequested page: same layout pass, but into a bitmap that is dropped afterwards.
+            val scratch = android.graphics.Bitmap.createBitmap(
+                pageW.toInt(), pageH.toInt(), android.graphics.Bitmap.Config.ARGB_8888,
+            )
+            canvas = Canvas(scratch)
+            canvas!!.drawColor(Color.WHITE)
+        }
     }
 
     private fun ensureSpace(needed: Float) {
@@ -268,9 +308,12 @@ class BlockPrintAdapter(
             longest.coerceIn(4, 40).toDouble()
         }
         val weightSum = weights.sum().coerceAtLeast(1.0)
-        val widths = weights.map {
-            ((it / weightSum) * usableW).coerceIn(46.0, usableW.toDouble()).toFloat()
-        }.toFloatArray()
+        // Proportional widths with a small floor, then scaled down uniformly so the table can
+        // never overflow the printable width (a hard 46pt floor pushed wide tables off the page).
+        val floored = weights.map { (((it / weightSum) * usableW).coerceAtLeast(24.0)) }
+        val flooredSum = floored.sum()
+        val scale = if (flooredSum > usableW && flooredSum > 0) usableW / flooredSum else 1.0
+        val widths = floored.map { (it * scale).coerceIn(12.0, usableW.toDouble()).toFloat() }.toFloatArray()
         val totalW = widths.sum()
         val cp = paint(tableSize, serif())
         val headerPaint = paint(tableSize, serif(bold = true))
