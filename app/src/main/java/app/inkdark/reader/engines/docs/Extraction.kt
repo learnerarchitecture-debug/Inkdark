@@ -6,7 +6,7 @@ import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 
 /** User-facing extraction failure. The message is shown directly in the reader error state. */
-class ExtractionException(message: String) : Exception(message)
+open class ExtractionException(message: String) : Exception(message)
 
 /** Result of an on-device text extraction. */
 data class ExtractedText(

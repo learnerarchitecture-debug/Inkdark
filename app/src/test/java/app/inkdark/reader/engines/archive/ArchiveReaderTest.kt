@@ -211,4 +211,135 @@ class ArchiveReaderTest {
         assertEquals(20, listing.totalEntries)
         assertEquals(20, listing.entries.size)
     }
+
+    @Test
+    fun `traditional encrypted zip asks for a password and decrypts with it`() {
+        val fmt = Formats.fromName("secret.zip")!!
+        val password = "correct horse"
+        val bytes = storedZipCrypto("notes.txt", "hello encrypted zip", password)
+
+        try {
+            ArchiveReader.list(bytes, fmt)
+            fail("expected ArchivePasswordRequiredException")
+        } catch (e: ArchivePasswordRequiredException) {
+            assertTrue(e.message!!.contains("password"))
+        }
+
+        val listing = ArchiveReader.list(bytes, fmt, password = password)
+        assertEquals(1, listing.totalEntries)
+        assertTrue(listing.entries[0].encrypted)
+        assertEquals(
+            "hello encrypted zip",
+            String(ArchiveReader.readEntry(bytes, fmt, "notes.txt", password = password), Charsets.UTF_8),
+        )
+
+        try {
+            ArchiveReader.readEntry(bytes, fmt, "notes.txt", password = "wrong password")
+            fail("expected ArchivePasswordRequiredException for wrong password")
+        } catch (e: ArchivePasswordRequiredException) {
+            assertTrue(e.message!!.contains("password") || e.message!!.contains("checksum"))
+        }
+    }
+
+    /**
+     * Builds a one-entry STORED ZIP whose payload is protected with traditional ZipCrypto and
+     * whose central/local headers carry the encrypted flag. The fixture is produced with the same
+     * key schedule the reader uses, so it verifies the decryption path end to end.
+     */
+    private fun storedZipCrypto(name: String, text: String, password: String): ByteArray {
+        val payload = text.toByteArray(Charsets.UTF_8)
+        val out = ByteArrayOutputStream()
+        val crc = java.util.zip.CRC32().apply { update(payload) }.value
+        ZipOutputStream(out).use { zos ->
+            val entry = ZipEntry(name).apply {
+                method = ZipEntry.STORED
+                size = payload.size.toLong()
+                compressedSize = payload.size.toLong()
+                this.crc = crc
+            }
+            zos.putNextEntry(entry)
+            zos.write(payload)
+            zos.closeEntry()
+        }
+        val original = out.toByteArray()
+
+        fun u16(bytes: ByteArray, off: Int): Int = (bytes[off].toInt() and 0xFF) or ((bytes[off + 1].toInt() and 0xFF) shl 8)
+        fun u32(bytes: ByteArray, off: Int): Int =
+            (bytes[off].toInt() and 0xFF) or ((bytes[off + 1].toInt() and 0xFF) shl 8) or
+                ((bytes[off + 2].toInt() and 0xFF) shl 16) or ((bytes[off + 3].toInt() and 0xFF) shl 24)
+
+        var eocd = -1
+        for (i in original.size - 22 downTo maxOf(0, original.size - 22 - 65_535)) {
+            if (u32(original, i) == 0x06054B50) { eocd = i; break }
+        }
+        require(eocd >= 0)
+        val central = u32(original, eocd + 16)
+        require(u32(original, central) == 0x02014B50)
+        val local = u32(original, central + 42)
+        require(u32(original, local) == 0x04034B50)
+        val nameLen = u16(original, local + 26)
+        val extraLen = u16(original, local + 28)
+        val dataStart = local + 30 + nameLen + extraLen
+        val compressedSize = u32(original, central + 20)
+        require(dataStart + compressedSize <= original.size)
+
+        val encrypted = zipCryptoEncrypt(ByteArray(12) + payload, password)
+        val result = ByteArray(dataStart + encrypted.size + (original.size - dataStart - compressedSize))
+        original.copyInto(result, 0, 0, dataStart)
+        encrypted.copyInto(result, dataStart)
+        original.copyInto(result, dataStart + encrypted.size, dataStart + compressedSize)
+
+        // The encrypted payload is 12 bytes longer, so the central directory moved by that delta.
+        // Patch the moved central header and the EOCD's central-directory offset.
+        val delta = encrypted.size - compressedSize
+        val movedCentral = central + delta
+        result[local + 6] = ((result[local + 6].toInt() or 0x1) and 0xFF).toByte()
+        result[local + 7] = ((result[local + 7].toInt() or 0x8) and 0xFF).toByte()
+        result[movedCentral + 8] = ((result[movedCentral + 8].toInt() or 0x1) and 0xFF).toByte()
+        result[movedCentral + 9] = ((result[movedCentral + 9].toInt() or 0x8) and 0xFF).toByte()
+        val newSize = encrypted.size
+        result[movedCentral + 20] = (newSize and 0xFF).toByte()
+        result[movedCentral + 21] = ((newSize shr 8) and 0xFF).toByte()
+        result[movedCentral + 22] = ((newSize shr 16) and 0xFF).toByte()
+        result[movedCentral + 23] = ((newSize shr 24) and 0xFF).toByte()
+        val movedEocd = eocd + delta
+        result[movedEocd + 16] = (movedCentral and 0xFF).toByte()
+        result[movedEocd + 17] = ((movedCentral shr 8) and 0xFF).toByte()
+        result[movedEocd + 18] = ((movedCentral shr 16) and 0xFF).toByte()
+        result[movedEocd + 19] = ((movedCentral shr 24) and 0xFF).toByte()
+        return result
+    }
+
+    private fun zipCryptoEncrypt(plain: ByteArray, password: String): ByteArray {
+        val keys = intArrayOf(0x12345678, 0x23456789, 0x34567890)
+        val table = IntArray(256).also { t ->
+            for (i in 0 until 256) {
+                var value = i
+                repeat(8) { value = if (value and 1 != 0) (value ushr 1) xor 0xEDB88320.toInt() else value ushr 1 }
+                t[i] = value
+            }
+        }
+        fun crc(crc: Int, b: Int): Int {
+            val index = (crc xor b) and 0xFF
+            return (table[index] ushr 8) xor (crc ushr 8)
+        }
+        fun update(b: Int) {
+            keys[0] = crc(keys[0], b)
+            keys[1] = keys[1] + keys[0]
+            keys[1] = keys[1] * 134775813 + 1
+            keys[2] = crc(keys[2], (keys[1] shr 24) and 0xFF)
+        }
+        fun decryptByte(): Int {
+            val temp = (keys[2] and 0xFFFF) or 2
+            return ((temp * (temp xor 1)) and 0xFFFF) shr 8
+        }
+        password.toByteArray(Charsets.UTF_8).forEach { update(it.toInt() and 0xFF) }
+        return ByteArray(plain.size).also { out ->
+            for (i in plain.indices) {
+                val p = plain[i].toInt() and 0xFF
+                out[i] = ((p + decryptByte()) and 0xFF).toByte()
+                update(p)
+            }
+        }
+    }
 }

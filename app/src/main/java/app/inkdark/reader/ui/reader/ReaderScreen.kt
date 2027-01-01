@@ -1,9 +1,14 @@
 package app.inkdark.reader.ui.reader
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.print.PrintManager
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,13 +33,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.List
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -61,10 +79,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -74,21 +94,32 @@ import app.inkdark.reader.InkDarkApp
 import app.inkdark.reader.automation.AutoProfiles
 import app.inkdark.reader.core.DocFormat
 import app.inkdark.reader.core.DocumentLoader
+import app.inkdark.reader.core.DocumentSaver
+import app.inkdark.reader.core.FontImport
 import app.inkdark.reader.core.FormatGroup
 import app.inkdark.reader.core.Formats
+import app.inkdark.reader.core.ReaderKeys
 import app.inkdark.reader.core.ReaderPrefs
 import app.inkdark.reader.core.TextDecode
+import app.inkdark.reader.core.TextPrintAdapter
 import app.inkdark.reader.core.relativeTime
+import app.inkdark.reader.data.Annotation
 import app.inkdark.reader.data.Bookmark
 import app.inkdark.reader.engines.archive.ArchiveEntry
 import app.inkdark.reader.engines.archive.ArchiveListing
+import app.inkdark.reader.engines.archive.ArchivePasswordRequiredException
 import app.inkdark.reader.engines.archive.ArchiveReader
 import app.inkdark.reader.engines.csv.CsvData
 import app.inkdark.reader.engines.csv.CsvParser
 import app.inkdark.reader.engines.docs.DocumentExtractor
+import app.inkdark.reader.engines.docs.DocumentInspector
 import app.inkdark.reader.engines.docs.ExtractionException
 import app.inkdark.reader.engines.docs.FormatSniffer
 import app.inkdark.reader.engines.docs.PdfTextExtractor
+import app.inkdark.reader.engines.log.LogTools
+import app.inkdark.reader.engines.ocr.OcrSupport
+import app.inkdark.reader.engines.outline.OutlineBuilder
+import app.inkdark.reader.engines.outline.OutlineItem
 import app.inkdark.reader.engines.html.HtmlArticle
 import app.inkdark.reader.engines.html.HtmlExtractor
 import app.inkdark.reader.engines.json.JsonDoc
@@ -105,6 +136,7 @@ import app.inkdark.reader.tts.ReaderTts
 import app.inkdark.reader.ui.theme.InkColors
 import app.inkdark.reader.ui.theme.PageThemes
 import app.inkdark.reader.ui.theme.PagePalette
+import app.inkdark.reader.ui.theme.readerFontFamily
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -150,6 +182,8 @@ private sealed interface LoadState {
 
 private enum class ViewMode { LINES, BLOCKS, JSON_TREE, XML_TREE, CSV_TABLE, HTML_ORIGINAL, PDF_PAGES }
 
+private data class PendingSave(val text: String, val openAfter: Boolean, val successMessage: String)
+
 private fun bookmarkLabelFor(mode: ViewMode?, index: Int, headerOffset: Int): String = when (mode) {
     ViewMode.BLOCKS -> "Block ${index + 1}"
     ViewMode.JSON_TREE, ViewMode.XML_TREE -> "Item ${index + 1}"
@@ -191,6 +225,11 @@ fun ReaderScreen(
     onClose: () -> Unit,
     onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTarget: ((ReaderTarget) -> Unit)? = null,
+    onOpenNewTab: (() -> Unit)? = null,
+    onToggleSplit: (() -> Unit)? = null,
+    splitActive: Boolean = false,
+    tabCount: Int = 1,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as InkDarkApp
@@ -211,7 +250,21 @@ fun ReaderScreen(
         )
     }
     val prefsState = rememberUpdatedState(prefs)
-    val page = PageThemes.byId(prefs.pageTheme)
+    val page = if (prefs.pageTheme == "custom") {
+        PageThemes.custom(prefs.customBackground, prefs.customText, prefs.customAccent)
+    } else {
+        PageThemes.byId(prefs.pageTheme)
+    }
+    val fontFamily = remember(prefs, context) { readerFontFamily(prefs, context) }
+
+    // ---------- Text to speech ----------
+    val tts = remember { ReaderTts(context) }
+    DisposableEffect(Unit) {
+        onDispose { runCatching { tts.shutdown() } }
+    }
+    LaunchedEffect(prefs.ttsVoice) {
+        tts.selectVoice(prefs.ttsVoice.ifBlank { null })
+    }
 
     // ---------- Load & decode ----------
     var retryNonce by rememberSaveable { mutableIntStateOf(0) }
@@ -222,6 +275,21 @@ fun ReaderScreen(
     var archivePreview by remember { mutableStateOf<ArchivePreview?>(null) }
     var archivePreviewName by remember { mutableStateOf<String?>(null) }
     var archivePreviewLoading by remember { mutableStateOf(false) }
+    var archivePassword by remember { mutableStateOf<String?>(null) }
+    var archivePasswordPrompt by remember { mutableStateOf(false) }
+    var archivePasswordError by remember { mutableStateOf<String?>(null) }
+    var searchRegex by rememberSaveable { mutableStateOf(appSettings.defaultSearchRegex) }
+    var logLevelFilter by remember { mutableStateOf<Set<String>?>(null) }
+    var showTtsSettings by rememberSaveable { mutableStateOf(false) }
+    var showNotes by rememberSaveable { mutableStateOf(false) }
+    var showOutline by rememberSaveable { mutableStateOf(false) }
+    var showInspector by rememberSaveable { mutableStateOf(false) }
+    var showLogTools by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var saveBusy by remember { mutableStateOf(false) }
+    var saveStatus by remember { mutableStateOf<String?>(null) }
+    var diffTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var ephemeralNotes by remember { mutableStateOf<List<Annotation>>(emptyList()) }
     val scope = rememberCoroutineScope()
     // Tracks the latest PDF render session, so a cancelled load or a composition leaving before
     // LoadState is disposed can never leak the native renderer or its descriptor (close is
@@ -234,7 +302,7 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(target.uri, prefs.encoding, retryNonce) {
+    LaunchedEffect(target.uri, prefs.encoding, retryNonce, archivePassword) {
         loadState = LoadState.Loading
         runCatching { strayPdfSession[0]?.close() }
         strayPdfSession[0] = null
@@ -243,6 +311,8 @@ fun ReaderScreen(
         archivePreview = null
         archivePreviewName = null
         archivePreviewLoading = false
+        archivePasswordPrompt = false
+        archivePasswordError = null
         val result = runCatching {
             withContext(Dispatchers.IO) {
                 val uri = Uri.parse(target.uri)
@@ -263,7 +333,13 @@ fun ReaderScreen(
                         throw ExtractionException("This document is larger than 32 MB, too large for on-device extraction in InkDark.")
                     }
                     if (fmt.group == FormatGroup.ARCHIVE) {
-                        val listing = ArchiveReader.list(bytes.data, fmt, target.name, scratchDir = context.cacheDir)
+                        val listing = ArchiveReader.list(
+                            bytes.data,
+                            fmt,
+                            target.name,
+                            scratchDir = context.cacheDir,
+                            password = archivePassword,
+                        )
                         return LoadState.Archive(listing, fmt, bytes.data)
                     }
                     if (fmt.group == FormatGroup.PDF) {
@@ -413,16 +489,33 @@ fun ReaderScreen(
                         library.updateSettings(target.uri, current, incognito = false)
                     }
                 }
+                if (appSettings.indexLibraryContents && persist && state is LoadState.Ready) {
+                    val indexed = state as LoadState.Ready
+                    if (indexed.format.isTextOutput && indexed.text.isNotBlank()) {
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                runCatching { app.contentIndex.record(target.uri, target.name, indexed.text) }
+                            }
+                        }
+                    }
+                }
             },
             onFailure = { e ->
                 if (e is CancellationException) throw e
-                val message = when (e) {
-                    is SecurityException -> "InkDark can't read this file. Re-open it from Open a file — if it came from another app, share it to InkDark again."
-                    is java.io.FileNotFoundException -> "The file could not be found. It may have been moved, renamed or deleted."
-                    is IllegalStateException -> "Couldn't open this file. The provider may have removed it or refused access — pick it again with Open a file."
-                    else -> e.message?.takeIf { it.isNotBlank() } ?: "Unknown error while reading the file."
+                if (e is ArchivePasswordRequiredException) {
+                    archivePasswordPrompt = true
+                    archivePasswordError = if (archivePassword.isNullOrBlank()) null
+                    else "That password didn't unlock this archive. Try again."
+                    loadState = LoadState.Loading
+                } else {
+                    val message = when (e) {
+                        is SecurityException -> "InkDark can't read this file. Re-open it from Open a file — if it came from another app, share it to InkDark again."
+                        is java.io.FileNotFoundException -> "The file could not be found. It may have been moved, renamed or deleted."
+                        is IllegalStateException -> "Couldn't open this file. The provider may have removed it or refused access — pick it again with Open a file."
+                        else -> e.message?.takeIf { it.isNotBlank() } ?: "Unknown error while reading the file."
+                    }
+                    loadState = LoadState.Error(message)
                 }
-                loadState = LoadState.Error(message)
             },
         )
     }
@@ -440,7 +533,14 @@ fun ReaderScreen(
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val data = ArchiveReader.readEntry(state.bytes, state.format, entry.name, target.name, scratchDir = context.cacheDir)
+                    val data = ArchiveReader.readEntry(
+                        state.bytes,
+                        state.format,
+                        entry.name,
+                        target.name,
+                        scratchDir = context.cacheDir,
+                        password = archivePassword,
+                    )
                     val entryFormat = Formats.fromName(entry.name) ?: FormatSniffer.sniff(data)
                         ?: DocFormat(FormatGroup.TEXT, "Plain text")
                     when {
@@ -495,7 +595,11 @@ fun ReaderScreen(
     val mode: ViewMode? = when {
         ready == null -> null
         else -> when (ready.format.group) {
-            FormatGroup.PDF -> if (ready.pdf != null && (prefs.pdfRendered || ready.lines.isEmpty())) ViewMode.PDF_PAGES else ViewMode.LINES
+            FormatGroup.PDF -> when {
+                prefs.pdfMode == "text" -> ViewMode.LINES
+                ready.pdf != null && (prefs.pdfRendered || ready.lines.isEmpty()) -> ViewMode.PDF_PAGES
+                else -> ViewMode.LINES
+            }
             FormatGroup.TEXT, FormatGroup.LOG, FormatGroup.CODE,
             FormatGroup.EPUB, FormatGroup.MOBI, FormatGroup.WORD,
             FormatGroup.SPREADSHEET, FormatGroup.PRESENTATION -> ViewMode.LINES
@@ -519,6 +623,30 @@ fun ReaderScreen(
         FormatGroup.MARKDOWN -> ready.mdBlocks
         FormatGroup.HTML -> ready.article?.blocks
         else -> null
+    }
+
+    val outlineItems: List<OutlineItem> = remember(ready, blocks, mode) {
+        when {
+            ready == null -> emptyList()
+            blocks != null -> OutlineBuilder.fromMarkdown(blocks)
+            ready.format.group == FormatGroup.PDF -> OutlineBuilder.fromPdfPages(ready.pdfPageTexts)
+            ready.format.isRawText || ready.format.group == FormatGroup.EPUB ||
+                ready.format.group == FormatGroup.MOBI || ready.format.group == FormatGroup.WORD ->
+                OutlineBuilder.fromLines(ready.lines)
+            else -> emptyList()
+        }
+    }
+
+    val annotations: List<Annotation> = if (persist) liveEntry?.annotations ?: emptyList() else ephemeralNotes
+
+    val highlightAnchors: Set<Int> = remember(annotations, tts.speaking, tts.paused, tts.currentSourceIndex) {
+        buildSet {
+            annotations.forEach { add(it.anchor) }
+            if (tts.speaking || tts.paused) {
+                val spoken = tts.currentSourceIndex
+                if (spoken >= 0) add(spoken)
+            }
+        }
     }
 
     val lineHeader: (@Composable () -> Unit)? = if (ready != null) {
@@ -590,13 +718,14 @@ fun ReaderScreen(
                 if (anchor > 0 && pct > 0.001f) {
                     withFrameNanos { }
                     val pdfPageCount = state.pdf?.pageCount ?: 0
-                    val targetIndex = when {
+                    val targetPage = when {
                         pdfPageCount <= 0 -> anchor
                         // Anchors saved from the old text-only PDF view are line indexes; map them
                         // to a page through the saved progress instead of clamping to the end.
                         anchor in 0 until pdfPageCount -> anchor
                         else -> (pct * pdfPageCount).toInt().coerceIn(0, pdfPageCount - 1)
                     }
+                    val targetIndex = if (state.pdf != null && prefs.pdfMode == "two") targetPage / 2 else targetPage
                     runCatching { listState.scrollToItem(targetIndex) }
                 }
             }
@@ -610,7 +739,8 @@ fun ReaderScreen(
         val pdf = (loadState as? LoadState.Ready)?.pdf
         if (mode == ViewMode.PDF_PAGES && pdf != null && pdf.pageCount > 0) {
             val idx = listState.firstVisibleItemIndex
-            if (idx > pdf.pageCount - 1) runCatching { listState.scrollToItem(pdf.pageCount - 1) }
+            val maxItem = if (prefs.pdfMode == "two") ((pdf.pageCount + 1) / 2) - 1 else pdf.pageCount - 1
+            if (idx > maxItem) runCatching { listState.scrollToItem(maxItem.coerceAtLeast(0)) }
         }
     }
 
@@ -628,6 +758,15 @@ fun ReaderScreen(
         return ((first + frac) / total).coerceIn(0f, 1f)
     }
 
+    /** PDF anchors are always page indexes; two-page view items hold two pages each. */
+    fun currentPdfAnchor(): Int {
+        val index = listState.firstVisibleItemIndex
+        return if (mode == ViewMode.PDF_PAGES && prefs.pdfMode == "two") index * 2 else index
+    }
+
+    fun pdfListItemForPage(page: Int): Int =
+        if (mode == ViewMode.PDF_PAGES && prefs.pdfMode == "two") page / 2 else page
+
     fun saveProgressNow() {
         if (!persist || !restored) return
         if (mode == null || mode == ViewMode.HTML_ORIGINAL) return
@@ -635,7 +774,7 @@ fun ReaderScreen(
         library.updateProgress(
             uri = target.uri,
             percent = computeProgress(),
-            anchor = listState.firstVisibleItemIndex,
+            anchor = currentPdfAnchor(),
             incognito = false,
         )
     }
@@ -701,11 +840,298 @@ fun ReaderScreen(
         )
     }
 
-    // ---------- Text to speech ----------
-    val tts = remember { ReaderTts(context) }
-    DisposableEffect(Unit) {
-        onDispose { runCatching { tts.shutdown() } }
+    // ---------- Save / export / compare (system SAF only; no storage permission) ----------
+    var pendingSave by remember { mutableStateOf<PendingSave?>(null) }
+    var editingDraft by remember { mutableStateOf("") }
+
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val uri = result.data?.data
+        val pending = pendingSave
+        pendingSave = null
+        if (uri == null || pending == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            saveBusy = true
+            saveStatus = "Saving…"
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) { DocumentSaver.writeText(context, uri, pending.text) }
+            }
+            saveBusy = false
+            outcome.fold(
+                onSuccess = { saved ->
+                    saveStatus = null
+                    onMessage(pending.successMessage)
+                    if (pending.openAfter) {
+                        onOpenTarget?.invoke(
+                            ReaderTarget(
+                                uri = saved.uri,
+                                name = target.name,
+                                size = saved.bytes.toLong(),
+                                mime = DocumentSaver.mimeFor(format),
+                                incognito = target.incognito,
+                                ephemeral = false,
+                            ),
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    if (e is CancellationException) throw e
+                    saveStatus = null
+                    onMessage(e.message?.takeIf { it.isNotBlank() } ?: "The file couldn't be saved.")
+                },
+            )
+        }
     }
+
+    fun launchCreateDocument(mime: String, name: String, pending: PendingSave) {
+        pendingSave = pending
+        app.lockManager.beginExternalFlow()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = mime
+            putExtra(Intent.EXTRA_TITLE, DocumentSaver.suggestName(name))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        if (!runCatching { createDocumentLauncher.launch(intent) }.isSuccess) {
+            pendingSave = null
+            onMessage("No system file picker is available on this device")
+        }
+    }
+
+    suspend fun loadCompareText(uri: Uri): Pair<String, String> {
+        val meta = runCatching { DocumentLoader.queryMeta(context, uri) }.getOrNull()
+        val name = meta?.name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Comparison"
+        val byName = Formats.fromName(name)
+        val byMime = Formats.fromMime(meta?.mime)
+        val fmt = byName ?: byMime ?: DocFormat(FormatGroup.TEXT, "Plain text")
+        return if (fmt.isRawText) {
+            val bytes = DocumentLoader.readCapped(context, uri, TextDecode.MAX_BYTES)
+            val decoded = TextDecode.decode(bytes.data, "Auto", bytes.truncated)
+            if (decoded.binary) throw ExtractionException("That file is binary, so it can't be compared as text.")
+            name to decoded.text.replace("\r\n", "\n").replace('\r', '\n')
+        } else {
+            val bytes = DocumentLoader.readCapped(context, uri, BINARY_MAX_BYTES)
+            if (bytes.truncated) throw ExtractionException("That file is larger than 32 MB, too large to compare here.")
+            val extracted = DocumentExtractor.extract(fmt, bytes.data)
+            name to extracted.text.replace("\r\n", "\n").replace('\r', '\n')
+        }
+    }
+
+    val openCompareLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            saveStatus = "Reading the comparison file…"
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) { loadCompareText(uri) }
+            }
+            saveStatus = null
+            outcome.fold(
+                onSuccess = { (name, text) -> diffTarget = name to text },
+                onFailure = { e ->
+                    if (e is CancellationException) throw e
+                    onMessage(e.message?.takeIf { it.isNotBlank() } ?: "That file couldn't be read for comparison.")
+                },
+            )
+        }
+    }
+
+    val writeInPlaceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val uri = result.data?.data
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            saveBusy = true
+            saveStatus = "Saving…"
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                        )
+                    }
+                    DocumentSaver.writeText(context, uri, editingDraft)
+                }
+            }
+            saveBusy = false
+            outcome.fold(
+                onSuccess = {
+                    saveStatus = null
+                    editing = false
+                    onMessage("Saved in place")
+                    retryNonce++
+                },
+                onFailure = { e ->
+                    if (e is CancellationException) throw e
+                    saveStatus = null
+                    onMessage(e.message?.takeIf { it.isNotBlank() } ?: "The original file couldn't be written. Use Save as instead.")
+                },
+            )
+        }
+    }
+
+    fun launchWriteInPlace() {
+        app.lockManager.beginExternalFlow()
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = DocumentSaver.mimeFor(format)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        if (!runCatching { writeInPlaceLauncher.launch(intent) }.isSuccess) {
+            onMessage("No system file picker is available on this device")
+        }
+    }
+
+    fun exportText() {
+        val text = ready?.text
+        if (text.isNullOrBlank()) {
+            onMessage("There is no extracted text to export for this file")
+            return
+        }
+        launchCreateDocument(
+            DocumentSaver.mimeFor(format),
+            target.name,
+            PendingSave(text, openAfter = false, successMessage = "Text exported"),
+        )
+    }
+
+    fun printText() {
+        val text = ready?.text
+        if (text.isNullOrBlank()) {
+            onMessage("There is no extracted text to print for this file")
+            return
+        }
+        runCatching { TextPrintAdapter.requirePrintable(text) }
+            .onFailure { onMessage(it.message ?: "This document can't be printed."); return }
+        val manager = context.getSystemService(PrintManager::class.java)
+        if (manager == null) {
+            onMessage("No system print service is available on this device")
+            return
+        }
+        app.lockManager.beginExternalFlow()
+        val opened = runCatching {
+            manager.print("InkDark · ${target.name}", TextPrintAdapter(target.name, text, format.group == FormatGroup.LOG || format.group == FormatGroup.CODE), null)
+        }.isSuccess
+        if (!opened) onMessage("The system print service couldn't be opened")
+    }
+
+    // ---------- Editing ----------
+    val canEdit = format.isRawText && ready is LoadState.Ready && !(ready as LoadState.Ready).truncated
+
+    fun startEditing() {
+        val text = (ready as? LoadState.Ready)?.text
+        if (text == null) {
+            onMessage("Wait for the file to finish opening")
+            return
+        }
+        if (!format.isRawText) {
+            onMessage("Only text-based files can be edited; binary documents stay read-only")
+            return
+        }
+        if ((ready as? LoadState.Ready)?.truncated == true) {
+            onMessage("This file was truncated while opening, so editing it could lose content")
+            return
+        }
+        editingDraft = text
+        saveStatus = null
+        editing = true
+    }
+
+    // ---------- Notes & highlights ----------
+    fun currentQuoteFor(anchor: Int): String {
+        val state = ready ?: return ""
+        return when (mode) {
+            ViewMode.BLOCKS -> blocksSearchTexts(blocks.orEmpty()).getOrNull(anchor)?.take(500).orEmpty()
+            ViewMode.PDF_PAGES -> state.pdfPageTexts.getOrNull(anchor)?.take(500).orEmpty()
+            ViewMode.CSV_TABLE -> state.csv?.rows?.getOrNull(anchor)?.joinToString(" | ")?.take(500).orEmpty()
+            else -> state.lines.getOrNull((anchor - headerOffset).coerceAtLeast(0))?.take(500).orEmpty()
+        }
+    }
+
+    fun addNoteAtCurrent(note: String, color: String) {
+        if (ready == null || mode == null) {
+            onMessage("Wait for the file to finish opening")
+            return
+        }
+        val anchor = if (mode == ViewMode.HTML_ORIGINAL) 0 else currentPdfAnchor()
+        val percent = if (mode == ViewMode.HTML_ORIGINAL) 0f else progressPercent
+        val quote = currentQuoteFor(anchor)
+        if (persist) {
+            library.addAnnotation(target.uri, anchor, percent, quote, note, color)
+        } else {
+            ephemeralNotes = ephemeralNotes + Annotation(
+                id = java.util.UUID.randomUUID().toString(),
+                anchor = anchor.coerceAtLeast(0),
+                percent = percent.coerceIn(0f, 1f),
+                quote = quote.take(500),
+                note = note.take(2000),
+                createdAt = System.currentTimeMillis(),
+                color = color,
+            )
+        }
+        onMessage("Note added")
+    }
+
+    fun removeNote(id: String) {
+        if (persist) library.removeAnnotation(target.uri, id)
+        else ephemeralNotes = ephemeralNotes.filterNot { it.id == id }
+    }
+
+    // ---------- Custom font import (system picker -> private files dir) ----------
+    var fontsNonce by remember { mutableIntStateOf(0) }
+    val fontPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) { FontImport.import(context, uri, null) }
+            }
+            outcome.fold(
+                onSuccess = { imported ->
+                    updatePrefs(prefs.copy(customFont = imported.path))
+                    fontsNonce++
+                    onMessage("Font imported: ${imported.name}")
+                },
+                onFailure = { e ->
+                    if (e is CancellationException) throw e
+                    onMessage(e.message?.takeIf { it.isNotBlank() } ?: "That font couldn't be imported.")
+                },
+            )
+        }
+    }
+
+    fun importFont() {
+        app.lockManager.beginExternalFlow()
+        runCatching { fontPickerLauncher.launch(arrayOf("*/*")) }
+            .onFailure { onMessage("No system file picker is available on this device") }
+    }
+
+    fun removeFont() {
+        val path = prefs.customFont
+        if (path.isBlank()) return
+        FontImport.delete(context, path)
+        updatePrefs(prefs.copy(customFont = ""))
+        fontsNonce++
+        onMessage("Imported font removed")
+    }
+
+    // ---------- Reading goals ----------
+    val goalsOpenedAt = remember(target.uri) { System.currentTimeMillis() }
+    DisposableEffect(target.uri) {
+        onDispose {
+            val minutes = ((System.currentTimeMillis() - goalsOpenedAt) / 60_000L).toInt()
+            if (minutes > 0 && !target.incognito && !target.ephemeral) {
+                runCatching { app.goals.recordReading(minutes) }
+            }
+        }
+    }
+
+    // ---------- Text to speech ----------
     val onTtsClick: () -> Unit = {
         when {
             tts.speaking -> tts.pause()
@@ -724,7 +1150,7 @@ fun ReaderScreen(
                     else onMessage("Nothing to read aloud")
                 } else {
                     val start = if (mode == ViewMode.PDF_PAGES) {
-                        val pageIdx = listState.firstVisibleItemIndex
+                        val pageIdx = currentPdfAnchor()
                         val pageTexts = ready?.pdfPageTexts.orEmpty()
                         if (pageIdx > 0 && pageTexts.isNotEmpty()) {
                             pageTexts.take(pageIdx.coerceAtMost(pageTexts.size))
@@ -734,7 +1160,7 @@ fun ReaderScreen(
                     } else {
                         (listState.firstVisibleItemIndex - headerOffset).coerceAtLeast(0)
                     }
-                    tts.speak(items, start, prefs.ttsSpeed)
+                    tts.speak(items, start, prefs.ttsSpeed, prefs.ttsPitch, prefs.ttsSleepMinutes)
                     if (tts.available == false) onMessage("Text-to-speech isn't available on this device")
                 }
             }
@@ -781,7 +1207,7 @@ fun ReaderScreen(
         } else if (ready == null || mode == null) {
             onMessage("Wait for the file to finish opening")
         } else {
-            val anchor = if (mode == ViewMode.HTML_ORIGINAL) 0 else listState.firstVisibleItemIndex
+            val anchor = if (mode == ViewMode.HTML_ORIGINAL) 0 else currentPdfAnchor()
             val pct = if (mode == ViewMode.HTML_ORIGINAL) 0f else progressPercent
             library.addBookmark(target.uri, bookmarkLabelFor(mode, anchor, headerOffset), pct, anchor)
             onMessage("Bookmark added")
@@ -890,6 +1316,90 @@ fun ReaderScreen(
                         label = "Reading settings",
                         onClick = { menuOpen = false; showSettings = true },
                     )
+                    MenuRow(
+                        icon = Icons.Rounded.RecordVoiceOver,
+                        label = "Read-aloud settings",
+                        onClick = { menuOpen = false; showTtsSettings = true },
+                    )
+                    if (outlineItems.isNotEmpty()) {
+                        MenuRow(
+                            icon = Icons.Rounded.List,
+                            label = "Outline",
+                            trailing = "${outlineItems.size}",
+                            onClick = { menuOpen = false; showOutline = true },
+                        )
+                    }
+                    MenuRow(
+                        icon = Icons.Rounded.NoteAdd,
+                        label = "Notes & highlights",
+                        trailing = "${annotations.size}",
+                        onClick = { menuOpen = false; showNotes = true },
+                    )
+                    MenuRow(
+                        icon = Icons.Rounded.Info,
+                        label = "Document inspector",
+                        onClick = { menuOpen = false; showInspector = true },
+                    )
+                    if (canEdit) {
+                        MenuRow(
+                            icon = Icons.Rounded.Edit,
+                            label = "Edit text",
+                            onClick = { menuOpen = false; startEditing() },
+                        )
+                    }
+                    if (ready != null && ready.format.isTextOutput) {
+                        MenuRow(
+                            icon = Icons.Rounded.CompareArrows,
+                            label = "Compare with…",
+                            onClick = {
+                                menuOpen = false
+                                app.lockManager.beginExternalFlow()
+                                runCatching { openCompareLauncher.launch(arrayOf("*/*")) }
+                                    .onFailure { onMessage("No system file picker is available on this device") }
+                            },
+                        )
+                        MenuRow(
+                            icon = Icons.Rounded.UploadFile,
+                            label = "Export text…",
+                            onClick = { menuOpen = false; exportText() },
+                        )
+                        MenuRow(
+                            icon = Icons.Rounded.Print,
+                            label = "Print…",
+                            onClick = { menuOpen = false; printText() },
+                        )
+                    }
+                    if (format.group == FormatGroup.LOG) {
+                        MenuRow(
+                            icon = Icons.Rounded.Tune,
+                            label = "Log tools",
+                            onClick = { menuOpen = false; showLogTools = true },
+                        )
+                    }
+                    if (format.group == FormatGroup.PDF && ready != null && ready.lines.isEmpty()) {
+                        MenuRow(
+                            icon = Icons.Rounded.Lock,
+                            label = "Scanned text (OCR)",
+                            onClick = {
+                                menuOpen = false
+                                onMessage(OcrSupport.availability().reason)
+                            },
+                        )
+                    }
+                    if (onOpenNewTab != null) {
+                        MenuRow(
+                            icon = Icons.Rounded.Description,
+                            label = "Open in new tab",
+                            onClick = { menuOpen = false; onOpenNewTab.invoke() },
+                        )
+                    }
+                    if (onToggleSplit != null) {
+                        MenuRow(
+                            icon = Icons.Rounded.GridView,
+                            label = if (splitActive) "Exit split view" else "Split view",
+                            onClick = { menuOpen = false; onToggleSplit.invoke() },
+                        )
+                    }
                     val pdfForMenu = ready?.pdf
                     if (mode == ViewMode.PDF_PAGES && pdfForMenu != null) {
                         MenuRow(
@@ -933,7 +1443,8 @@ fun ReaderScreen(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .then(if (prefs.contentMargin > 0) Modifier.padding(horizontal = prefs.contentMargin.dp) else Modifier),
             ) {
                 val state = loadState
                 when (state) {
@@ -1007,6 +1518,10 @@ fun ReaderScreen(
                                         onCloseSearch = closeSearch,
                                         onPageTap = { zoomPage = it },
                                         modifier = Modifier.fillMaxSize(),
+                                        twoPage = prefs.pdfMode == "two",
+                                        marginPercent = prefs.pdfMargin,
+                                        onCopy = copyText,
+                                        pageTextsForSelection = state.pdfPageTexts,
                                     )
                                 }
                             }
@@ -1024,6 +1539,18 @@ fun ReaderScreen(
                                     onCloseSearch = closeSearch,
                                     header = lineHeader,
                                     modifier = Modifier.fillMaxSize(),
+                                    fontFamily = fontFamily,
+                                    highlightAnchors = highlightAnchors,
+                                    searchRegex = searchRegex,
+                                    onToggleSearchRegex = { searchRegex = !searchRegex },
+                                    logLevelFilter = if (format.group == FormatGroup.LOG) logLevelFilter else null,
+                                    enableSelection = format.group == FormatGroup.PDF && mode == ViewMode.LINES,
+                                    onLineLongPress = { anchor, line ->
+                                        if (persist) {
+                                            library.addBookmark(target.uri, "Line ${anchor + 1}", progressPercent, anchor)
+                                        }
+                                        onMessage(line.take(120).ifBlank { "Empty line" }.let { "Marked: $it" })
+                                    },
                                 )
                             }
                             ViewMode.BLOCKS -> {
@@ -1048,6 +1575,10 @@ fun ReaderScreen(
                                         onCloseSearch = closeSearch,
                                         onCopyText = copyText,
                                         modifier = Modifier.fillMaxSize(),
+                                        fontFamily = fontFamily,
+                                        highlightAnchors = highlightAnchors,
+                                        searchRegex = searchRegex,
+                                        onToggleSearchRegex = { searchRegex = !searchRegex },
                                     )
                                 }
                             }
@@ -1065,6 +1596,11 @@ fun ReaderScreen(
                                         onCloseSearch = closeSearch,
                                         banner = jsonBanner,
                                         modifier = Modifier.fillMaxSize(),
+                                        fontFamily = FontFamily.Monospace,
+                                        onCopy = copyText,
+                                        highlightAnchors = highlightAnchors,
+                                        searchRegex = searchRegex,
+                                        onToggleSearchRegex = { searchRegex = !searchRegex },
                                     )
                                 }
                             }
@@ -1082,6 +1618,11 @@ fun ReaderScreen(
                                         onCloseSearch = closeSearch,
                                         banner = xmlBanner,
                                         modifier = Modifier.fillMaxSize(),
+                                        fontFamily = FontFamily.Monospace,
+                                        onCopy = copyText,
+                                        highlightAnchors = highlightAnchors,
+                                        searchRegex = searchRegex,
+                                        onToggleSearchRegex = { searchRegex = !searchRegex },
                                     )
                                 }
                             }
@@ -1098,6 +1639,11 @@ fun ReaderScreen(
                                         onQueryChange = { query = it },
                                         onCloseSearch = closeSearch,
                                         modifier = Modifier.fillMaxSize(),
+                                        fontFamily = fontFamily,
+                                        onCopy = copyText,
+                                        highlightAnchors = highlightAnchors,
+                                        searchRegex = searchRegex,
+                                        onToggleSearchRegex = { searchRegex = !searchRegex },
                                     )
                                 }
                             }
@@ -1110,6 +1656,54 @@ fun ReaderScreen(
                                 )
                             }
                         }
+                    }
+                }
+
+                // Volume-key paging (only while the reader is open and the user enabled it).
+                val keyEvents by ReaderKeys.events.collectAsState()
+                LaunchedEffect(keyEvents, prefs.volumeKeysPaging, mode) {
+                    val event = keyEvents ?: return@LaunchedEffect
+                    if (!prefs.volumeKeysPaging || mode == null || mode == ViewMode.HTML_ORIGINAL) {
+                        ReaderKeys.consume(event.token)
+                        return@LaunchedEffect
+                    }
+                    val total = listState.layoutInfo.totalItemsCount
+                    if (total > 0) {
+                        val pageStep = if (mode == ViewMode.PDF_PAGES) 1 else 12
+                        val delta = if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) pageStep else -pageStep
+                        val next = (listState.firstVisibleItemIndex + delta).coerceIn(0, total - 1)
+                        runCatching { listState.animateScrollToItem(next) }
+                    }
+                    ReaderKeys.consume(event.token)
+                }
+
+                // Optional edge tap zones for one-handed paging. They cover only narrow side
+                // strips, so normal reading, selection and tree expansion stay untouched.
+                if (prefs.tapZones == "scroll" && mode != null && mode != ViewMode.HTML_ORIGINAL) {
+                    val total = listState.layoutInfo.totalItemsCount
+                    if (total > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .fillMaxHeight()
+                                .width(44.dp)
+                                .clickable {
+                                    val next = (listState.firstVisibleItemIndex - 12).coerceAtLeast(0)
+                                    scope.launch { runCatching { listState.animateScrollToItem(next) } }
+                                },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {}
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
+                                .width(44.dp)
+                                .clickable {
+                                    val next = (listState.firstVisibleItemIndex + 12).coerceAtMost(total - 1)
+                                    scope.launch { runCatching { listState.animateScrollToItem(next) } }
+                                },
+                            contentAlignment = Alignment.CenterEnd,
+                        ) {}
                     }
                 }
 
@@ -1134,11 +1728,17 @@ fun ReaderScreen(
         val showDock = mode != null
         if (!immersive) {
             if (showDock) {
+                val layoutDirection = LocalLayoutDirection.current
+                val dockAlignment = when (prefs.handedness) {
+                    "left" -> Alignment.BottomStart
+                    "right" -> Alignment.BottomEnd
+                    else -> if (layoutDirection == LayoutDirection.Rtl) Alignment.BottomEnd else Alignment.BottomStart
+                }
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
+                        .align(dockAlignment)
                         .navigationBarsPadding()
-                        .padding(bottom = 10.dp),
+                        .padding(bottom = 10.dp, start = if (dockAlignment == Alignment.BottomStart) 10.dp else 0.dp, end = if (dockAlignment == Alignment.BottomEnd) 10.dp else 0.dp),
                 ) {
                     val dockProgress = run {
                         val pdf = ready?.pdf
@@ -1202,6 +1802,64 @@ fun ReaderScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+
+        // Full-screen text editor (raw text formats only).
+        if (editing) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                TextEditorScreen(
+                    name = target.name,
+                    text = editingDraft,
+                    page = page,
+                    busy = saveBusy,
+                    status = saveStatus,
+                    onSave = { draft ->
+                        editingDraft = draft
+                        launchWriteInPlace()
+                    },
+                    onSaveAs = { draft ->
+                        editingDraft = draft
+                        launchCreateDocument(
+                            DocumentSaver.mimeFor(format),
+                            target.name,
+                            PendingSave(draft, openAfter = true, successMessage = "Saved as a new file"),
+                        )
+                    },
+                    onCancel = { editing = false },
+                )
+            }
+        }
+
+        // Full-screen line diff against another local file.
+        val diff = diffTarget
+        if (diff != null) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                DiffScreen(
+                    leftName = target.name,
+                    rightName = diff.first,
+                    leftText = ready?.text.orEmpty(),
+                    rightText = diff.second,
+                    onClose = { diffTarget = null },
+                )
+            }
+        }
+
+        if (archivePasswordPrompt) {
+            ArchivePasswordDialog(
+                format = format.badge,
+                error = archivePasswordError,
+                busy = false,
+                onSubmit = { password ->
+                    archivePasswordError = null
+                    archivePassword = password
+                },
+                onDismiss = {
+                    archivePasswordPrompt = false
+                    archivePassword = null
+                    archivePasswordError = null
+                    loadState = LoadState.Error("The archive stays closed until its password is entered.")
+                },
+            )
+        }
     }
 
     // ---------- Reading settings sheet ----------
@@ -1229,6 +1887,9 @@ fun ReaderScreen(
                 },
                 savedNote = if (persist) "Saved for this file" else "Incognito — changes apply to this session only",
                 onUpdate = updatePrefs,
+                onImportFont = { importFont() },
+                onRemoveFont = { removeFont() },
+                customFontName = prefs.customFont.substringAfterLast('/').substringAfterLast('\\').takeIf { it.isNotBlank() },
                 onReset = {
                     prefs = baseline
                     if (persist) library.clearSettings(target.uri)
@@ -1250,7 +1911,8 @@ fun ReaderScreen(
             onSelect = { targetPage ->
                 showPages = false
                 if (mode == ViewMode.PDF_PAGES) {
-                    val idx = targetPage.coerceIn(0, pdf.pageCount - 1)
+                    val page = targetPage.coerceIn(0, pdf.pageCount - 1)
+                    val idx = if (prefs.pdfMode == "two") page / 2 else page
                     scope.launch { runCatching { listState.scrollToItem(idx) } }
                 }
             },
@@ -1276,12 +1938,13 @@ fun ReaderScreen(
                         onMessage("Switch out of Original HTML view to jump to a bookmark")
                     } else {
                         val pdfPages = ready?.pdf?.pageCount ?: 0
-                        val targetIndex = when {
+                        val targetPage = when {
                             mode != ViewMode.PDF_PAGES || pdfPages <= 0 -> bm.anchor.coerceAtLeast(0)
                             bm.anchor in 0 until pdfPages -> bm.anchor
                             // Old text-view bookmarks ("Line N") map by saved percentage.
                             else -> (bm.percent * pdfPages).toInt().coerceIn(0, pdfPages - 1)
                         }
+                        val targetIndex = if (mode == ViewMode.PDF_PAGES) pdfListItemForPage(targetPage) else targetPage
                         scope.launch { runCatching { listState.scrollToItem(targetIndex) } }
                     }
                 },
@@ -1289,6 +1952,204 @@ fun ReaderScreen(
                 onAdd = {
                     showBookmarks = false
                     addBookmark()
+                },
+            )
+        }
+    }
+
+    // ---------- Read-aloud settings ----------
+    if (showTtsSettings) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showTtsSettings = false },
+            sheetState = sheetState,
+            containerColor = InkColors.Surface,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = InkColors.Stroke) },
+        ) {
+            TtsSheetContent(
+                speed = prefs.ttsSpeed,
+                pitch = prefs.ttsPitch,
+                sleepMinutes = prefs.ttsSleepMinutes,
+                voices = tts.voices,
+                selectedVoice = tts.selectedVoice,
+                available = tts.available,
+                onSpeed = { updatePrefs(prefs.copy(ttsSpeed = it)) },
+                onPitch = { updatePrefs(prefs.copy(ttsPitch = it)) },
+                onSleep = { updatePrefs(prefs.copy(ttsSleepMinutes = it)) },
+                onVoice = { id ->
+                    updatePrefs(prefs.copy(ttsVoice = id.orEmpty()))
+                    tts.selectVoice(id)
+                },
+            )
+        }
+    }
+
+    // ---------- Notes & highlights ----------
+    if (showNotes) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showNotes = false },
+            sheetState = sheetState,
+            containerColor = InkColors.Surface,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = InkColors.Stroke) },
+        ) {
+            NotesSheetContent(
+                annotations = annotations,
+                incognito = !persist,
+                currentQuote = currentQuoteFor(listState.firstVisibleItemIndex),
+                page = page,
+                onAdd = { note, color -> addNoteAtCurrent(note, color) },
+                onJump = { anchor ->
+                    showNotes = false
+                    if (mode == ViewMode.HTML_ORIGINAL) {
+                        onMessage("Switch out of Original HTML view to jump to a note")
+                    } else {
+                        val item = if (mode == ViewMode.PDF_PAGES) pdfListItemForPage(anchor) else anchor
+                        scope.launch { runCatching { listState.scrollToItem(item.coerceAtLeast(0)) } }
+                    }
+                },
+                onDelete = { id -> removeNote(id) },
+            )
+        }
+    }
+
+    // ---------- Outline ----------
+    if (showOutline) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showOutline = false },
+            sheetState = sheetState,
+            containerColor = InkColors.Surface,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = InkColors.Stroke) },
+        ) {
+            OutlineSheetContent(
+                items = outlineItems,
+                onSelect = { item ->
+                    showOutline = false
+                    if (mode == ViewMode.HTML_ORIGINAL) {
+                        onMessage("Switch out of Original HTML view to use the outline")
+                    } else {
+                        val targetIndex = when (mode) {
+                            ViewMode.PDF_PAGES -> pdfListItemForPage(item.anchor)
+                            ViewMode.BLOCKS -> item.anchor
+                            else -> item.anchor + headerOffset
+                        }
+                        scope.launch { runCatching { listState.scrollToItem(targetIndex.coerceAtLeast(0)) } }
+                    }
+                },
+            )
+        }
+    }
+
+    // ---------- Document inspector ----------
+    if (showInspector) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showInspector = false },
+            sheetState = sheetState,
+            containerColor = InkColors.Surface,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = InkColors.Stroke) },
+        ) {
+            val state = loadState
+            val facts = remember(state, target, format) {
+                when (state) {
+                    is LoadState.Ready -> {
+                        val extras = ArrayList<Pair<String, String>>()
+                        state.pdf?.let { pdf -> extras += "PDF pages" to pdf.pageCount.toString() }
+                        (state.jsonDoc as? JsonDoc.Valid)?.let { json ->
+                            extras += "JSON nodes" to json.nodeCount.toString()
+                            extras += "JSON Lines" to if (json.isLines) "yes" else "no"
+                        }
+                        state.xmlResult?.let { xml ->
+                            extras += "XML elements" to xml.nodeCount.toString()
+                            extras += "XML attributes" to xml.attributeCount.toString()
+                        }
+                        state.csv?.let { csv ->
+                            extras += "CSV rows" to csv.rows.size.toString()
+                            extras += "CSV delimiter" to CsvParser.delimiterLabel(csv.delimiter)
+                        }
+                        DocumentInspector.inspect(
+                            name = target.name,
+                            sizeBytes = target.size,
+                            formatLabel = format.label,
+                            encoding = state.encoding,
+                            text = state.text,
+                            truncated = state.truncated,
+                            extras = extras,
+                        )
+                    }
+                    is LoadState.Image -> DocumentInspector.inspect(
+                        name = target.name,
+                        sizeBytes = target.size,
+                        formatLabel = state.format.label,
+                        encoding = "image",
+                        text = "",
+                        truncated = false,
+                        extras = listOf("Image size" to "${state.width} × ${state.height}", "Rendering" to "on-device"),
+                    )
+                    is LoadState.Archive -> DocumentInspector.inspect(
+                        name = target.name,
+                        sizeBytes = target.size,
+                        formatLabel = state.format.label,
+                        encoding = "archive",
+                        text = "",
+                        truncated = false,
+                        extras = listOf(
+                            "Entries" to state.listing.totalEntries.toString(),
+                            "Preview cap" to "16 MB per entry",
+                        ),
+                    )
+                    else -> null
+                }
+            }
+            if (facts != null) {
+                InspectorSheetContent(facts = facts, onCopy = copyText)
+            } else {
+                Text(
+                    "Wait for the file to finish opening, then inspect it here.",
+                    color = InkColors.Muted,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(24.dp),
+                )
+            }
+        }
+    }
+
+    // ---------- Log tools ----------
+    if (showLogTools && format.group == FormatGroup.LOG) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showLogTools = false },
+            sheetState = sheetState,
+            containerColor = InkColors.Surface,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = InkColors.Stroke) },
+        ) {
+            val lines = ready?.lines.orEmpty()
+            val stamps = remember(lines) { LogTools.timestamps(lines) }
+            LogToolsSheetContent(
+                timestamps = stamps,
+                levelFilter = logLevelFilter.orEmpty(),
+                onToggleLevel = { level ->
+                    val current = logLevelFilter.orEmpty().toMutableSet()
+                    if (level in current) current.remove(level) else current.add(level)
+                    logLevelFilter = if (current.isEmpty()) null else current
+                },
+                onClearLevels = { logLevelFilter = null },
+                onJump = { line ->
+                    showLogTools = false
+                    scope.launch { runCatching { listState.scrollToItem(line) } }
+                },
+                onTail = {
+                    showLogTools = false
+                    val total = listState.layoutInfo.totalItemsCount
+                    if (total > 0) scope.launch { runCatching { listState.scrollToItem(total - 1) } }
+                },
+                onFollow = {
+                    showLogTools = false
+                    autoScroll = true
+                    val total = listState.layoutInfo.totalItemsCount
+                    if (total > 0) scope.launch { runCatching { listState.scrollToItem(total - 1) } }
+                    onMessage("Following — InkDark will keep scrolling until the end or you stop it")
                 },
             )
         }

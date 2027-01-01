@@ -22,6 +22,20 @@ data class Bookmark(
     val createdAt: Long,
 )
 
+/**
+ * A user note or highlight attached to one reading position. [quote] is a short excerpt captured
+ * when the note was added so the note stays meaningful even if the document changes slightly.
+ */
+data class Annotation(
+    val id: String,
+    val anchor: Int,
+    val percent: Float,
+    val quote: String,
+    val note: String,
+    val createdAt: Long,
+    val color: String = "blue",
+)
+
 data class DocEntry(
     val uri: String,
     val name: String,
@@ -37,6 +51,7 @@ data class DocEntry(
     val favorite: Boolean = false,
     val settings: ReaderPrefs? = null,
     val bookmarks: List<Bookmark> = emptyList(),
+    val annotations: List<Annotation> = emptyList(),
 )
 
 fun bookmarkToJson(b: Bookmark): JSONObject = JSONObject().apply {
@@ -52,6 +67,21 @@ fun bookmarkFromJson(o: JSONObject): Bookmark = Bookmark(
     createdAt = o.optLong("createdAt", System.currentTimeMillis()),
 )
 
+fun annotationToJson(a: Annotation): JSONObject = JSONObject().apply {
+    put("id", a.id); put("anchor", a.anchor); put("percent", a.percent.toDouble())
+    put("quote", a.quote); put("note", a.note); put("createdAt", a.createdAt); put("color", a.color)
+}
+
+fun annotationFromJson(o: JSONObject): Annotation = Annotation(
+    id = o.optString("id", UUID.randomUUID().toString()),
+    anchor = o.optInt("anchor", 0),
+    percent = o.optDouble("percent", 0.0).toFloat(),
+    quote = o.optString("quote", "").take(500),
+    note = o.optString("note", "").take(2000),
+    createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+    color = o.optString("color", "blue"),
+)
+
 fun entryToJson(e: DocEntry): JSONObject = JSONObject().apply {
     put("uri", e.uri); put("name", e.name); put("sizeBytes", e.sizeBytes)
     put("formatGroup", e.formatGroup); put("formatLabel", e.formatLabel); put("formatBadge", e.formatBadge)
@@ -59,6 +89,7 @@ fun entryToJson(e: DocEntry): JSONObject = JSONObject().apply {
     put("progressPercent", e.progressPercent.toDouble()); put("anchor", e.anchor); put("favorite", e.favorite)
     if (e.settings != null) put("settings", readerPrefsToJson(e.settings))
     put("bookmarks", JSONArray().apply { e.bookmarks.forEach { put(bookmarkToJson(it)) } })
+    put("annotations", JSONArray().apply { e.annotations.forEach { put(annotationToJson(it)) } })
 }
 
 fun entryFromJson(o: JSONObject): DocEntry = DocEntry(
@@ -77,6 +108,9 @@ fun entryFromJson(o: JSONObject): DocEntry = DocEntry(
     settings = o.optJSONObject("settings")?.let { readerPrefsFromJson(it) },
     bookmarks = o.optJSONArray("bookmarks")?.let { arr ->
         (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { bookmarkFromJson(it) } }
+    } ?: emptyList(),
+    annotations = o.optJSONArray("annotations")?.let { arr ->
+        (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { annotationFromJson(it) } }
     } ?: emptyList(),
 )
 
@@ -184,6 +218,40 @@ class LibraryStore(context: Context) {
         mutate { list -> list.map { if (it.uri == uri) it.copy(bookmarks = it.bookmarks.filterNot { b -> b.id == id }) else it } }
     }
 
+    fun addAnnotation(uri: String, anchor: Int, percent: Float, quote: String, note: String, color: String = "blue") {
+        val annotation = Annotation(
+            id = UUID.randomUUID().toString(),
+            anchor = anchor.coerceAtLeast(0),
+            percent = percent.coerceIn(0f, 1f),
+            quote = quote.take(500),
+            note = note.take(2000),
+            createdAt = System.currentTimeMillis(),
+            color = color,
+        )
+        mutate { list -> list.map { if (it.uri == uri) it.copy(annotations = it.annotations + annotation) else it } }
+    }
+
+    fun updateAnnotation(uri: String, id: String, note: String, color: String) {
+        mutate { list ->
+            list.map { entry ->
+                if (entry.uri != uri) return@map entry
+                entry.copy(
+                    annotations = entry.annotations.map {
+                        if (it.id == id) it.copy(note = note.take(2000), color = color) else it
+                    },
+                )
+            }
+        }
+    }
+
+    fun removeAnnotation(uri: String, id: String) {
+        mutate { list -> list.map { if (it.uri == uri) it.copy(annotations = it.annotations.filterNot { a -> a.id == id }) else it } }
+    }
+
+    fun clearAnnotations(uri: String) {
+        mutate { list -> list.map { if (it.uri == uri) it.copy(annotations = emptyList()) else it } }
+    }
+
     fun remove(uri: String) {
         mutate { list -> list.filterNot { it.uri == uri } }
     }
@@ -209,6 +277,7 @@ class LibraryStore(context: Context) {
                     favorite = existing.favorite || inc.favorite,
                     settings = inc.settings ?: existing.settings,
                     bookmarks = (existing.bookmarks + inc.bookmarks).distinctBy { it.id },
+                    annotations = (existing.annotations + inc.annotations).distinctBy { it.id },
                 )
             }
             map.values.sortedByDescending { it.lastOpenedAt }.take(MAX_ENTRIES)

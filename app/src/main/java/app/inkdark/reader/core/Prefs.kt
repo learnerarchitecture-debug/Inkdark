@@ -39,7 +39,29 @@ data class ReaderPrefs(
     val csvTable: Boolean = true,
     val pdfRendered: Boolean = true,
     val keepScreenOn: Boolean = false,
+    // v1.3 reader power tools. Every field has a backward-compatible default so old JSON loads.
+    val ttsPitch: Float = 1f,
+    val ttsVoice: String = "",
+    val ttsSleepMinutes: Int = 0,
+    val pdfMode: String = "pages", // pages | two | text
+    val pdfMargin: Int = 0,
+    val contentMargin: Int = 0,
+    val tapZones: String = "off", // off | scroll | controls
+    val volumeKeysPaging: Boolean = true,
+    val handedness: String = "auto", // auto | left | right
+    val customBackground: String = "",
+    val customText: String = "",
+    val customAccent: String = "",
+    val customFont: String = "",
 )
+
+/** Accepts #RGB, #RRGGBB and bare RRGGBB; anything else becomes an empty (unset) value. */
+fun normalizeHexColor(raw: String): String {
+    val value = raw.trim().removePrefix("#").uppercase()
+    if (value.isBlank()) return ""
+    val expanded = if (value.length == 3) value.map { "$it$it" }.joinToString("") else value
+    return if (expanded.length == 6 && expanded.all { it in "0123456789ABCDEF" }) "#$expanded" else ""
+}
 
 fun readerPrefsToJson(p: ReaderPrefs): JSONObject = JSONObject().apply {
     put("fontSize", p.fontSize.toDouble())
@@ -61,6 +83,19 @@ fun readerPrefsToJson(p: ReaderPrefs): JSONObject = JSONObject().apply {
     put("csvTable", p.csvTable)
     put("pdfRendered", p.pdfRendered)
     put("keepScreenOn", p.keepScreenOn)
+    put("ttsPitch", p.ttsPitch.toDouble())
+    put("ttsVoice", p.ttsVoice)
+    put("ttsSleepMinutes", p.ttsSleepMinutes)
+    put("pdfMode", p.pdfMode)
+    put("pdfMargin", p.pdfMargin)
+    put("contentMargin", p.contentMargin)
+    put("tapZones", p.tapZones)
+    put("volumeKeysPaging", p.volumeKeysPaging)
+    put("handedness", p.handedness)
+    put("customBackground", p.customBackground)
+    put("customText", p.customText)
+    put("customAccent", p.customAccent)
+    put("customFont", p.customFont)
     put("appearanceVersion", APPEARANCE_VERSION)
 }
 
@@ -93,6 +128,28 @@ fun readerPrefsFromJson(o: JSONObject, base: ReaderPrefs = ReaderPrefs()): Reade
         csvTable = o.optBoolean("csvTable", base.csvTable),
         pdfRendered = o.optBoolean("pdfRendered", base.pdfRendered),
         keepScreenOn = o.optBoolean("keepScreenOn", base.keepScreenOn),
+        ttsPitch = o.optDouble("ttsPitch", base.ttsPitch.toDouble()).toFloat().coerceIn(0.5f, 2f),
+        ttsVoice = o.optString("ttsVoice", base.ttsVoice).take(160),
+        ttsSleepMinutes = o.optInt("ttsSleepMinutes", base.ttsSleepMinutes).coerceIn(0, 180),
+        pdfMode = when (val mode = o.optString("pdfMode", base.pdfMode)) {
+            "pages", "two", "text" -> mode
+            else -> "pages"
+        },
+        pdfMargin = o.optInt("pdfMargin", base.pdfMargin).coerceIn(0, 14),
+        contentMargin = o.optInt("contentMargin", base.contentMargin).coerceIn(0, 48),
+        tapZones = when (val zones = o.optString("tapZones", base.tapZones)) {
+            "off", "scroll", "controls" -> zones
+            else -> "off"
+        },
+        volumeKeysPaging = o.optBoolean("volumeKeysPaging", base.volumeKeysPaging),
+        handedness = when (val hand = o.optString("handedness", base.handedness)) {
+            "auto", "left", "right" -> hand
+            else -> "auto"
+        },
+        customBackground = normalizeHexColor(o.optString("customBackground", base.customBackground)),
+        customText = normalizeHexColor(o.optString("customText", base.customText)),
+        customAccent = normalizeHexColor(o.optString("customAccent", base.customAccent)),
+        customFont = o.optString("customFont", base.customFont).take(240),
     )
     return migrateReaderPrefs(parsed, o.optInt("appearanceVersion", 1))
 }
@@ -108,6 +165,11 @@ data class AppSettings(
     val autoProfiles: Boolean = true,
     val lockTimeoutSeconds: Int = 0, // 0 = immediately when backgrounded
     val autoUpdateCheck: Boolean = true,
+    val indexLibraryContents: Boolean = true,
+    val librarySnippetPrivacy: Boolean = false,
+    val goalsEnabled: Boolean = false,
+    val dailyReadingMinutes: Int = 15,
+    val defaultSearchRegex: Boolean = false,
     val appearanceVersion: Int = APPEARANCE_VERSION,
 )
 
@@ -122,6 +184,11 @@ fun appSettingsToJson(s: AppSettings): JSONObject = JSONObject().apply {
     put("autoProfiles", s.autoProfiles)
     put("lockTimeoutSeconds", s.lockTimeoutSeconds)
     put("autoUpdateCheck", s.autoUpdateCheck)
+    put("indexLibraryContents", s.indexLibraryContents)
+    put("librarySnippetPrivacy", s.librarySnippetPrivacy)
+    put("goalsEnabled", s.goalsEnabled)
+    put("dailyReadingMinutes", s.dailyReadingMinutes)
+    put("defaultSearchRegex", s.defaultSearchRegex)
     put("appearanceVersion", s.appearanceVersion)
 }
 
@@ -140,6 +207,11 @@ fun appSettingsFromJson(o: JSONObject): AppSettings {
         autoProfiles = o.optBoolean("autoProfiles", base.autoProfiles),
         lockTimeoutSeconds = o.optInt("lockTimeoutSeconds", base.lockTimeoutSeconds).coerceIn(0, 3600),
         autoUpdateCheck = o.optBoolean("autoUpdateCheck", base.autoUpdateCheck),
+        indexLibraryContents = o.optBoolean("indexLibraryContents", base.indexLibraryContents),
+        librarySnippetPrivacy = o.optBoolean("librarySnippetPrivacy", base.librarySnippetPrivacy),
+        goalsEnabled = o.optBoolean("goalsEnabled", base.goalsEnabled),
+        dailyReadingMinutes = o.optInt("dailyReadingMinutes", base.dailyReadingMinutes).coerceIn(1, 240),
+        defaultSearchRegex = o.optBoolean("defaultSearchRegex", base.defaultSearchRegex),
     )
 }
 

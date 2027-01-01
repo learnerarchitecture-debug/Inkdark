@@ -102,7 +102,9 @@ private val PdfWhitespace = Regex("\\s+")
  * text, images and layout. The whole page list supports direct pinch-to-zoom (no tap needed)
  * and pans while zoomed; tapping a page still opens the dedicated full-screen zoom viewer. The
  * same [listState] powers progress, bookmarks and auto-scroll, so PDF pages behave like every
- * other InkDark document.
+ * other InkDark document. [twoPage] renders pages in side-by-side pairs, [marginPercent]
+ * (0..14) insets the pages horizontally, and a top-end chip copies the current page's text
+ * layer when [pageTextsForSelection] is provided.
  */
 @Composable
 internal fun PdfPagesReader(
@@ -116,6 +118,10 @@ internal fun PdfPagesReader(
     onCloseSearch: () -> Unit,
     onPageTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    twoPage: Boolean = false,
+    marginPercent: Int = 0,
+    onCopy: (String) -> Unit = {},
+    pageTextsForSelection: List<String> = emptyList(),
 ) {
     val scope = rememberCoroutineScope()
     val searchable = remember(pageTexts) {
@@ -127,6 +133,12 @@ internal fun PdfPagesReader(
         else searchable.mapIndexedNotNull { idx, text -> if (text.contains(needle)) idx else null }
     }
     var current by remember(matches) { mutableIntStateOf(0) }
+
+    // Page shown at the top of the viewport; used by the "Copy text layer" action.
+    var visiblePage by remember(session) { mutableIntStateOf(0) }
+
+    // In two-page mode each list item holds two pages, so page numbers map to half items.
+    fun itemForPage(pageIndex: Int): Int = if (twoPage) pageIndex / 2 else pageIndex
 
     // Inline zoom state for the page list. At 1x the list scrolls normally; once zoomed the list
     // stops scrolling and drag gestures pan the enlarged pages instead.
@@ -150,21 +162,32 @@ internal fun PdfPagesReader(
     fun jumpTo(pageIndex: Int) {
         if (pageIndex !in 0 until session.pageCount) return
         resetZoom()
-        scope.launch { runCatching { listState.scrollToItem(pageIndex) } }
+        scope.launch { runCatching { listState.scrollToItem(itemForPage(pageIndex)) } }
     }
 
     LaunchedEffect(matches) {
         current = 0
         if (matches.isNotEmpty()) {
             resetZoom()
-            runCatching { listState.scrollToItem(matches[0]) }
+            runCatching { listState.scrollToItem(itemForPage(matches[0])) }
         }
     }
 
+    // Copies the current page's text layer, falling back to the whole document's text when the
+    // current page has none.
+    fun copyTextLayer() {
+        val source = if (pageTexts.isNotEmpty()) pageTexts else pageTextsForSelection
+        val currentText = source.getOrNull(visiblePage)?.trim()
+        val text = if (!currentText.isNullOrEmpty()) currentText else source.joinToString("\n\n") { it }
+        if (text.isNotBlank()) onCopy(text)
+    }
+
     // External jumps (bookmarks, page overview) move the first visible page; drop any zoom.
-    LaunchedEffect(session) {
+    // Also tracks the page at the top of the viewport for the text-layer copy action.
+    LaunchedEffect(session, twoPage) {
         var lastIndex = listState.firstVisibleItemIndex
         snapshotFlow { listState.firstVisibleItemIndex }.collect { idx ->
+            visiblePage = (if (twoPage) idx * 2 else idx).coerceIn(0, maxOf(session.pageCount - 1, 0))
             if (idx != lastIndex && zoom > 1.001f) resetZoom()
             lastIndex = idx
         }
@@ -277,38 +300,101 @@ internal fun PdfPagesReader(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 110.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                items(count = session.pageCount, key = { idx -> "pdf-page-$idx" }) { index ->
-                    PdfPageItem(
-                        session = session,
-                        index = index,
-                        page = page,
-                        zoom = zoom,
-                        tapEnabled = !zoomed,
-                        onTap = { onPageTap(index) },
-                    )
+                val itemCount = if (twoPage) (session.pageCount + 1) / 2 else session.pageCount
+                items(count = itemCount, key = { idx -> "pdf-page-$idx" }) { itemIndex ->
+                    if (twoPage) {
+                        // Pages rendered in pairs; an odd page count leaves one page alone.
+                        val leftIndex = itemIndex * 2
+                        val rightIndex = leftIndex + 1
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            PdfPageItem(
+                                session = session,
+                                index = leftIndex,
+                                page = page,
+                                zoom = zoom,
+                                tapEnabled = !zoomed,
+                                onTap = { onPageTap(leftIndex) },
+                                modifier = Modifier.weight(1f),
+                                marginPercent = marginPercent,
+                            )
+                            if (rightIndex < session.pageCount) {
+                                PdfPageItem(
+                                    session = session,
+                                    index = rightIndex,
+                                    page = page,
+                                    zoom = zoom,
+                                    tapEnabled = !zoomed,
+                                    onTap = { onPageTap(rightIndex) },
+                                    modifier = Modifier.weight(1f),
+                                    marginPercent = marginPercent,
+                                )
+                            }
+                        }
+                    } else {
+                        PdfPageItem(
+                            session = session,
+                            index = itemIndex,
+                            page = page,
+                            zoom = zoom,
+                            tapEnabled = !zoomed,
+                            onTap = { onPageTap(itemIndex) },
+                            modifier = Modifier.fillMaxWidth(),
+                            marginPercent = marginPercent,
+                        )
+                    }
                 }
             }
-            if (zoomed) {
-                Row(
+            val showCopyChip = pageTextsForSelection.isNotEmpty()
+            if (showCopyChip || zoomed) {
+                Column(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(InkColors.Card.copy(alpha = 0.94f))
-                        .border(1.dp, InkColors.Stroke, RoundedCornerShape(50))
-                        .clickable { resetZoom() }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = "${(zoom * 100).roundToInt()}%",
-                        color = InkColors.Text,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text("Reset", color = InkColors.InkBlueSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    if (showCopyChip) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(InkColors.Card.copy(alpha = 0.94f))
+                                .border(1.dp, InkColors.Stroke, RoundedCornerShape(50))
+                                .clickable { copyTextLayer() }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Copy text",
+                                color = InkColors.InkBlueSoft,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                    if (zoomed) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(InkColors.Card.copy(alpha = 0.94f))
+                                .border(1.dp, InkColors.Stroke, RoundedCornerShape(50))
+                                .clickable { resetZoom() }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "${(zoom * 100).roundToInt()}%",
+                                color = InkColors.Text,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text("Reset", color = InkColors.InkBlueSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
@@ -323,6 +409,8 @@ private fun PdfPageItem(
     zoom: Float,
     tapEnabled: Boolean,
     onTap: () -> Unit,
+    modifier: Modifier = Modifier,
+    marginPercent: Int = 0,
 ) {
     val density = LocalDensity.current
     // Step the render resolution up while zoomed so enlarged text stays crisp; keep showing the
@@ -334,8 +422,11 @@ private fun PdfPageItem(
         zoom < 3.5f -> 2.5f
         else -> 3f
     }
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val baseWidth = with(density) { maxWidth.roundToPx() }.coerceAtLeast(64)
+    BoxWithConstraints(modifier = modifier) {
+        // Horizontal content margin as a fraction of the available width (0..14 percent).
+        val margin = maxWidth * (marginPercent.coerceIn(0, 14) / 100f)
+        val contentWidth = maxWidth - margin * 2f
+        val baseWidth = with(density) { contentWidth.roundToPx() }.coerceAtLeast(64)
         val targetWidth = (baseWidth * renderScale).roundToInt().coerceIn(64, 3200)
         var render by remember(session, index) { mutableStateOf<PdfPageRender>(PdfPageRender.Loading) }
         LaunchedEffect(session, index, targetWidth) {
@@ -347,7 +438,9 @@ private fun PdfPageItem(
             }
         }
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = margin),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val shape = RoundedCornerShape(10.dp)

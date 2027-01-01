@@ -3,6 +3,7 @@ package app.inkdark.reader
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,6 +11,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import app.inkdark.reader.core.ReaderKeys
 import app.inkdark.reader.ui.navigation.InkDarkRoot
 import app.inkdark.reader.ui.theme.InkDarkTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +59,16 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIntent(intent)
+    }
+
+    /**
+     * Volume keys are only forwarded to the open reader; the reader decides whether they page
+     * based on the user's setting. No hardware key is remapped globally and no permission is
+     * needed because InkDark is already the foreground activity.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (ReaderKeys.dispatch(keyCode)) return true
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onDestroy() {

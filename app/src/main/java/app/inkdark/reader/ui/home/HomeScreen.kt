@@ -48,6 +48,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,9 +76,14 @@ import app.inkdark.reader.BuildConfig
 import app.inkdark.reader.core.AppSettings
 import app.inkdark.reader.core.FormatGroup
 import app.inkdark.reader.core.HomeCategory
+import app.inkdark.reader.core.ReadingGoals
+import app.inkdark.reader.core.ReadingGoalLogic
 import app.inkdark.reader.core.humanSize
 import app.inkdark.reader.core.relativeTime
+import app.inkdark.reader.data.ContentIndexStore
+import app.inkdark.reader.data.ContentMatch
 import app.inkdark.reader.data.DocEntry
+import app.inkdark.reader.data.ReadingGoalsStore
 import app.inkdark.reader.engines.text.findRanges
 import app.inkdark.reader.ui.brand.BrandLockup
 import app.inkdark.reader.ui.brand.FormatBadge
@@ -128,6 +134,8 @@ private fun highlighted(text: String, query: String, base: Color, match: Color):
 fun HomeScreen(
     entries: List<DocEntry>,
     settings: AppSettings,
+    contentIndex: ContentIndexStore,
+    goalsStore: ReadingGoalsStore,
     onOpenFile: () -> Unit,
     onOpenEntry: (DocEntry) -> Unit,
     onToggleIncognito: () -> Unit,
@@ -148,14 +156,22 @@ fun HomeScreen(
     var sortMode by rememberSaveable { mutableStateOf("recent") }
 
     val recent = remember(entries) { entries.maxByOrNull { it.lastOpenedAt } }
+    val indexedSnippets by contentIndex.snippets.collectAsState()
+    val goals by goalsStore.goals.collectAsState()
+    val todayMinutes = goalsStore.todayMinutes()
     val trimmedQuery = query.trim()
-    val filtered = remember(entries, category, favoritesOnly, trimmedQuery, sortMode) {
+    val contentMatches: List<ContentMatch> = remember(indexedSnippets, trimmedQuery) {
+        if (settings.indexLibraryContents) contentIndex.search(trimmedQuery) else emptyList()
+    }
+    val contentByUri = remember(contentMatches) { contentMatches.associateBy { it.uri } }
+    val filtered = remember(entries, category, favoritesOnly, trimmedQuery, sortMode, contentMatches) {
         val base = entries.filter { e ->
             (category == HomeCategory.ALL || entryCategory(e) == category) &&
                 (!favoritesOnly || e.favorite) &&
                 (trimmedQuery.isEmpty() || e.name.contains(trimmedQuery, ignoreCase = true) ||
                     e.formatLabel.contains(trimmedQuery, ignoreCase = true) ||
-                    e.formatBadge.contains(trimmedQuery, ignoreCase = true))
+                    e.formatBadge.contains(trimmedQuery, ignoreCase = true) ||
+                    contentByUri.containsKey(e.uri))
         }
         when (sortMode) {
             "name" -> base.sortedBy { it.name.lowercase() }
@@ -235,6 +251,7 @@ fun HomeScreen(
                     LibrarySearchField(
                         query = query,
                         onQueryChange = { query = it },
+                        indexContents = settings.indexLibraryContents,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -304,6 +321,16 @@ fun HomeScreen(
                 }
             }
 
+            // ---------- Reading goals ----------
+            if (settings.goalsEnabled) {
+                item(key = "goals") {
+                    GoalsCard(
+                        goals = goals,
+                        todayMinutes = todayMinutes,
+                    )
+                }
+            }
+
             // ---------- Tools ----------
             item(key = "tools") {
                 Row(
@@ -340,7 +367,7 @@ fun HomeScreen(
                 }
                 item(key = "showcase-note") {
                     Text(
-                        text = "PDFs open as rendered white pages on-device with pinch-to-zoom and a page overview, and every text-based format (text, code, Markdown, HTML reader, JSON/XML, CSV, EPUB/MOBI/Office) zooms directly with a pinch — scanned PDFs render without OCR. Legacy DOC/XLS/PPT extraction is best-effort, and RAR archives are refused with a clear message.",
+                        text = "PDFs open as rendered white pages on-device with pinch-to-zoom, two-page mode and a page overview. Text-based formats add notes, outlines, inspector facts, regex search, JSONPath/XPath queries, CSV sort/filter/stats, diff compare, tabs, print/export and editable text — scanned PDFs still render without OCR. Legacy DOC/XLS/PPT extraction is best-effort, and RAR archives are refused with a clear message.",
                         color = InkColors.Faint,
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
@@ -446,6 +473,8 @@ fun HomeScreen(
                             LibraryItemCard(
                                 entry = entry,
                                 highlight = trimmedQuery,
+                                snippet = if (settings.librarySnippetPrivacy) null else contentByUri[entry.uri]?.snippet,
+                                matchCount = contentByUri[entry.uri]?.matchCount ?: 0,
                                 onOpen = { onOpenEntry(entry) },
                                 onToggleFavorite = { onToggleFavorite(entry.uri) },
                                 onRemove = { onRemoveEntry(entry.uri) },
@@ -495,6 +524,41 @@ fun HomeScreen(
                 fontWeight = FontWeight.Medium,
             )
         }
+    }
+}
+
+@Composable
+private fun GoalsCard(
+    goals: ReadingGoals,
+    todayMinutes: Int,
+) {
+    val progress = ReadingGoalLogic.progressPercent(goals, todayMinutes)
+    InkCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Today's reading", color = InkColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "$todayMinutes of ${goals.dailyMinutes} min · ${ReadingGoalLogic.streakLabel(goals)}",
+                    color = InkColors.Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Text(
+                text = "${progress.roundToInt()}%",
+                color = InkColors.InkBlueSoft,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+        ProgressTrack(progress = progress / 100f, modifier = Modifier.fillMaxWidth())
+        Text(
+            text = "Goals are counted only while InkDark is open and incognito is off. Stored on this device — no accounts, no sync.",
+            color = InkColors.Faint,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+        )
     }
 }
 
@@ -579,6 +643,7 @@ private fun HeaderIcon(
 private fun LibrarySearchField(
     query: String,
     onQueryChange: (String) -> Unit,
+    indexContents: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -607,7 +672,11 @@ private fun LibrarySearchField(
             decorationBox = { inner ->
                 Box {
                     if (query.isEmpty()) {
-                        Text("Search by name or format", color = InkColors.Faint, fontSize = 15.sp)
+                        Text(
+                            text = if (indexContents) "Search names, formats and file contents" else "Search by name or format",
+                            color = InkColors.Faint,
+                            fontSize = 15.sp,
+                        )
                     }
                     inner()
                 }
@@ -927,6 +996,8 @@ private fun StaggeredItem(index: Int, content: @Composable () -> Unit) {
 private fun LibraryItemCard(
     entry: DocEntry,
     highlight: String,
+    snippet: String?,
+    matchCount: Int,
     onOpen: () -> Unit,
     onToggleFavorite: () -> Unit,
     onRemove: () -> Unit,
@@ -983,6 +1054,23 @@ private fun LibraryItemCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (!snippet.isNullOrBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = highlighted(snippet, highlight, InkColors.Muted, InkColors.InkBlueSoft),
+                    color = InkColors.Muted,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "$matchCount ${if (matchCount == 1) "match" else "matches"} in file",
+                    color = InkColors.InkBlueSoft,
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             if (entry.progressPercent > 0.005f) {
                 Spacer(Modifier.height(7.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

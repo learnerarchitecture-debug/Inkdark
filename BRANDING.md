@@ -16,7 +16,7 @@ night reading. Nothing shouts, nothing blinks, nothing sells.
 | Tagline | *Read anything. Stay in the dark.* |
 | Package / app ID | `app.inkdark.reader` |
 | Debug app ID | `app.inkdark.reader.debug` (label "InkDark debug") |
-| Version 1.2.1 label | v1.2.1 · local-first · signed updates |
+| Version 1.3.0 label | v1.3.0 · local-first · signed updates |
 
 **Tagline usage:** set in sentence case after an em dash or on its own line under the wordmark.
 Never paraphrase it as "read everything" — InkDark reads the document, e-book, image and
@@ -110,6 +110,7 @@ of `branding/generate_brand_assets.py`.
 | **AMOLED** | `#000000` | `#E4E9F2` | `#8FA8FF` | No |
 | **Sepia** | `#F2E6CD` | `#3B2E1E` | `#9C5B1D` | Yes |
 | **Gray** | `#1B1E24` | `#D9DEE7` | `#88A2FF` | No |
+| **Custom** | user `#RRGGBB` | user `#RRGGBB` | user `#RRGGBB` | derived from background luminance |
 
 Dark page themes use `DarkSyntaxPalette` (keywords `#A9BEFF`, strings `#8FD6A8`, numbers
 `#FFC46B`, comments `#62708A`, types `#5FD6C9`); Sepia and Paper use `LightSyntaxPalette`
@@ -123,12 +124,15 @@ overlay when raised; extra dim lowers brightness without touching the chrome.
 ## 4. Typography
 
 InkDark bundles **no font files** — the APK stays small and there are no font licenses to track.
+Users may import their own TTF/OTF through the system picker; it is copied into InkDark's private
+`files/fonts` directory, validated with Android's Typeface loader and never shared.
 
 - **App UI:** Material 3 typography on the platform sans (Roboto on Android).
 - **Reading type:** three system families selectable per document — **Sans**, **Serif**
-  (default for prose) and **Mono** (default for logs, JSON, XML, CSV and code). Size defaults to
-  17 sp (logs 13 sp), line height 1.5, both adjustable per file. A direct pinch temporarily
-  scales text-based readers 1×–3× (reflowing, with a Reset chip); PDF pages zoom up to 5×.
+  (default for prose) and **Mono** (default for logs, JSON, XML, CSV and code) — plus an optional
+  imported font. Size defaults to 17 sp (logs 13 sp), line height 1.5, both adjustable per file.
+  A direct pinch temporarily scales text-based readers 1×–3× (reflowing, with a Reset chip);
+  PDF pages zoom up to 5×.
 - **Code:** system monospace, 13–15 sp depending on mode and language.
 - **Wordmark:** the word **InkDark** set bold with an animated ink-gradient shimmer
   (`AnimatedWordmark`), used on the intro and About screens; static `Wordmark` elsewhere.

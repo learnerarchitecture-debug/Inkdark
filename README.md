@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.2.7-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.2.7" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.0" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.2.7">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.2.7-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.2.7" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.0">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.3.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.0" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.2.7-7C5CFF?style=flat-square" alt="Version 1.2.7" />
+  <img src="https://img.shields.io/badge/Version-1.3.0-7C5CFF?style=flat-square" alt="Version 1.3.0" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-109_passing-2EA043?style=flat-square" alt="109 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-200_passing-2EA043?style=flat-square" alt="200 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,18 +47,45 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.2.7-Pinch--zoom_for_all_formats_%C2%B7_reflowing_text-2EA043?style=for-the-badge" alt="New in 1.2.7: pinch-zoom for all formats with reflowing text" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.0-Reader_power_tools_%C2%B7_notes_%C2%B7_queries_%C2%B7_tabs-2EA043?style=for-the-badge" alt="New in 1.3.0: reader power tools, notes, queries and tabs" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
 | :--- | :--- | :--- |
-| 🎨 **5 page themes** — Paper (pure white, default), Void, AMOLED, Sepia, Gray<br>🔆 **Night filter & extra dim** (0–100 %, off by default)<br>📏 **Focus ruler** & per-file settings memory<br>🤏 **Pinch-to-zoom everywhere** — PDF pages, text/EPUB/Office, Markdown, HTML, JSON/XML, CSV, images<br>👆 **Keep screen on** while reading<br>🎯 **Focus mode**, auto-scroll & read-aloud | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting<br>📚 **PDF, EPUB, MOBI, Office, images & archives** on-device | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — system picker, opt-in read-only storage access<br>🚫 **No analytics, ads, cloud backup or telemetry** |
+| 🎨 **5 page themes + custom colours** — Paper (pure white, default), Void, AMOLED, Sepia, Gray<br>🔆 **Night filter & extra dim** (0–100 %, off by default)<br>📏 **Focus ruler**, side margins & per-file settings memory<br>🤏 **Pinch-to-zoom everywhere** — PDF pages, text/EPUB/Office, Markdown, HTML, JSON/XML, CSV, images<br>👆 **Keep screen on**, volume-key paging & tap zones<br>🎯 **Focus mode**, auto-scroll & read-aloud with pitch/voice/timer | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting<br>📚 **PDF, EPUB, MOBI, Office, images & archives** on-device | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — system picker, opt-in read-only storage access<br>🚫 **No analytics, ads, cloud backup or telemetry** |
 
 <p align="center">
   <sub>💡 Reading, decoding, extraction and your library never touch the network. The only network capability is the built-in updater for verified, signed releases.</sub>
 </p>
 
 ---
+
+## 🚀 What's new in 1.3.0
+
+- **Reader power tools**: notes and highlights, best-effort outlines, a document inspector with
+  reading time and SHA-256, multi-document tabs, optional split view, an editable text surface
+  with **Save as** and in-place save when the provider grants write access, text export and
+  system print, plus line-by-line **diff compare** against another local file.
+- **Smarter data views**: JSONPath and XPath query modes, copy path/value/node actions,
+  expand/collapse depth controls, CSV sort/filter/column stats/freeze-first-column/copy tools,
+  and log level filters, timestamp jumps, tail/follow and regex search.
+- **Library content search**: an opt-in local index of short excerpts from files you open powers
+  "search inside files" without reading every document on every keystroke. The index stays in
+  app-private storage, is capped, is never written in incognito, and can be cleared from
+  Security or Automation.
+- **Protected archives**: traditional ZipCrypto-protected ZIP files and password-protected 7z
+  archives now ask for the password and decrypt in memory. The password is never saved. AES ZIP,
+  encrypted PDFs/e-books and DRM files are still refused with a clear message.
+- **Reading comfort**: PDF two-page mode and margins, PDF text-layer selection/copy, read-aloud
+  pitch/voice/sleep timer and resume position, sentence highlighting, volume-key paging, edge tap
+  zones, toolbar side, side margins, custom page colours and imported TTF/OTF fonts.
+- **Reading goals**: an optional local daily-minute goal and streak card — no accounts, no sync,
+  no notifications.
+- **Honest OCR limit**: InkDark still does not bundle an offline OCR engine. Scanned PDFs and
+  images render as page pixels; any text layer already embedded in a PDF is still searchable.
+- 91 new unit tests (200 total) covering search/regex, diff, JSONPath/XPath, CSV tools,
+  inspector, goals, log tools, outlines, OCR support reporting, prefs defaults and encrypted ZIP
+  decryption.
 
 ## 🚀 What's fixed in 1.2.7
 
@@ -161,7 +188,34 @@
 - 🧠 **Per-file settings memory**: every document keeps its own theme, typography and view mode;
   reset to the format baseline at any time.
 - 🎯 Immersive **focus mode** (hides system bars and chrome; controls return with a tap).
-- ▶️ **Auto-scroll** at five speed levels and 🔊 **read-aloud** through the device's TTS engine.
+- ▶️ **Auto-scroll** at five speed levels and 🔊 **read-aloud** through the device's TTS engine,
+  with speed, pitch, voice choice, sleep timer, resume position and sentence highlighting.
+- 🎚️ **Gesture and control customisation**: side margins, edge tap zones for paging, volume-key
+  paging while InkDark is open, and a toolbar side (auto/left/right) preference.
+
+### 🧰 Reader power tools (1.3.0)
+
+- 📑 **Multi-document tabs** and an optional **split view** for comparing two open files side by
+  side.
+- ✍️ **Text editor** for text-based formats with **Save as** through the system picker and
+  in-place save only when the chosen provider grants write access.
+- 📝 **Notes & highlights** at reading positions, 🔖 **bookmarks**, and a best-effort **outline**
+  from Markdown/HTML headings, chapter lines or PDF pages.
+- 🔍 **Library content search** through an opt-in local index of short excerpts from files you
+  open; 🔎 in-document **regex search** with a `.*` toggle.
+- 🧩 **JSONPath / XPath query modes**, copy path/value/node actions and expand/collapse depth
+  controls for JSON and XML trees.
+- 📊 **CSV tools**: sort by column, filter all/one column, column statistics, freeze the first
+  column and copy cell/row/column.
+- 📜 **Log tools**: level filters, timestamp jumps, tail/follow and regex search.
+- 🆚 **Diff compare** against another local file with a bounded line diff.
+- 📄 **PDF upgrades**: two-page mode, page margins, text-layer selection and copy.
+- 📤 **Export text** and **system print** through SAF and Android's print service.
+- 🧪 **Document inspector**: encoding, counts, reading time, format facts and SHA-256 of the
+  extracted text.
+- 🔐 **Password-protected archives**: traditional ZipCrypto ZIP and 7z archives prompt for the
+  password and decrypt in memory; the password is never saved.
+- 🎯 **Reading goals**: optional local daily-minute goal and streak card.
 
 ### 🗂️ Formats and views
 
@@ -180,15 +234,17 @@
 | 📊 Spreadsheets | `xlsx`, `xls` | Cell text per sheet with `## Sheet:` headers, tab-separated rows (shared strings, numbers, booleans, formulas) |
 | 📽️ Slides | `pptx`, `ppt` | Slide text in presentation order with `## Slide N` headers; legacy PPT is best-effort |
 | 🖼️ Images | `png`, `jpg`, `jpeg`, `gif`, `webp`, `bmp`, `heic`, `heif` | Full-screen on-device viewer with pinch zoom, pan and double-tap zoom (sub-sampled for large images) |
-| 🗜️ Archives | `zip`, `tar`, `gz`, `tgz`, `rar`, `7z`, `bz2`, `xz` | ZIP/TAR/GZ/TGZ/BZ2/XZ/7z contents listed with sizes; tap an entry to preview text, documents or images. RAR is proprietary and refused with a clear message |
+| 🗜️ Archives | `zip`, `tar`, `gz`, `tgz`, `rar`, `7z`, `bz2`, `xz` | ZIP/TAR/GZ/TGZ/BZ2/XZ/7z contents listed with sizes; tap an entry to preview text, documents or images. Password-protected ZIP (traditional ZipCrypto) and 7z archives ask for the password and decrypt in memory. RAR is proprietary and refused with a clear message |
 
 **Honest limits:** scanned image-only PDFs open as rendered page images but have no text layer,
 so they can't be searched, selected or read aloud — InkDark doesn't do OCR. Encrypted or
-DRM-protected PDFs and e-books aren't opened. Legacy DOC/XLS/PPT extraction is best-effort and
-heavily damaged files may fail with an explanation. RAR is proprietary and refused with a clear
-message; 7z, BZ2 and XZ are supported. Nested archives are not expanded inside the archive
-viewer. If PDF page rendering isn't possible on a device, InkDark falls back to its text
-extraction or shows a clear error.
+DRM-protected PDFs and e-books aren't opened. Traditional ZipCrypto-protected ZIP files and
+password-protected 7z archives can be unlocked with a password you type (never saved), but AES ZIP
+and other DRM formats are refused. Legacy DOC/XLS/PPT extraction is best-effort and heavily
+damaged files may fail with an explanation. RAR is proprietary and refused with a clear message;
+7z, BZ2 and XZ are supported. Nested archives are not expanded inside the archive viewer. If PDF
+page rendering isn't possible on a device, InkDark falls back to its text extraction or shows a
+clear error.
 
 Every text-based view above — line reader, rendered blocks, HTML reader, JSON/XML trees, CSV/TSV
 tables, extracted EPUB/MOBI/Word/Excel/PowerPoint text, the PDF text view and archive text
@@ -300,11 +356,18 @@ SHA-256 (InkDark-1.2.6.apk):
 41f0226ce05ad33db27d634661f00bb15d69f9a36e04da0ac127baccbbb47d1a
 ```
 
-**🔐 Release 1.2.7 checksum**
+**🔐 Release 1.2.7 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.2.7.apk):
 393e8fb01e312e5b316b15c9b846ce2d7e60a5be1e280360d3a935fd0aadbcbe
+```
+
+**🔐 Release 1.3.0 checksum**
+
+```text
+SHA-256 (InkDark-1.3.0.apk):
+37e113e94eb96f1633081801504f6149686d7dd291b70aedd1c5e7227ead9d00
 ```
 
 ### 🧰 Requirements
@@ -317,7 +380,7 @@ SHA-256 (InkDark-1.2.7.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 109 unit tests: parsers, extractors (incl. per-page PDF text), archives, profiles, pinch-zoom helpers, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 200 unit tests: parsers, extractors (incl. per-page PDF text), archives and encrypted ZIP, queries, diff, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 

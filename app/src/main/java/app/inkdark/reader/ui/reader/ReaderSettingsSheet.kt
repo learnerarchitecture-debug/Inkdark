@@ -1,16 +1,30 @@
 package app.inkdark.reader.ui.reader
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +56,9 @@ fun ReaderSettingsContent(
     modifier: Modifier = Modifier,
     pdfTextLayer: Boolean = true,
     pdfRenderAvailable: Boolean = true,
+    onImportFont: () -> Unit = {},
+    onRemoveFont: () -> Unit = {},
+    customFontName: String? = null,
 ) {
     Column(
         modifier = modifier
@@ -63,6 +80,24 @@ fun ReaderSettingsContent(
                 selectedId = prefs.pageTheme,
                 onSelect = { onUpdate(prefs.copy(pageTheme = it)) },
             )
+            HorizontalChipRow {
+                PillChip(
+                    label = "Custom colours",
+                    selected = prefs.pageTheme == "custom",
+                    onClick = { onUpdate(prefs.copy(pageTheme = "custom")) },
+                )
+            }
+            if (prefs.pageTheme == "custom") {
+                ColorField("Background", prefs.customBackground) { onUpdate(prefs.copy(customBackground = it)) }
+                ColorField("Text", prefs.customText) { onUpdate(prefs.copy(customText = it)) }
+                ColorField("Accent", prefs.customAccent) { onUpdate(prefs.copy(customAccent = it)) }
+                Text(
+                    text = "Use #RGB or #RRGGBB. Missing colours fall back to readable Paper/Void tones.",
+                    color = InkColors.Muted,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                )
+            }
             SliderRow(
                 label = "Night filter · warm tint",
                 value = prefs.nightFilter.toFloat(),
@@ -90,6 +125,46 @@ fun ReaderSettingsContent(
                         label = f.label,
                         selected = prefs.font == f,
                         onClick = { onUpdate(prefs.copy(font = f)) },
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(InkColors.Surface)
+                    .border(1.dp, InkColors.Stroke, RoundedCornerShape(12.dp))
+                    .clickable(onClick = onImportFont)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.FontDownload, contentDescription = null, tint = InkColors.InkBlueSoft, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(9.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = customFontName ?: "Import a font",
+                        color = InkColors.Text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = if (customFontName != null) "Used for reading type · tap to replace" else "TTF or OTF from the system picker · stays in InkDark's private folder",
+                        color = InkColors.Muted,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+                if (customFontName != null) {
+                    Text(
+                        text = "Remove",
+                        color = InkColors.Danger,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(9.dp))
+                            .clickable(onClick = onRemoveFont)
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
                     )
                 }
             }
@@ -144,6 +219,54 @@ fun ReaderSettingsContent(
                 checked = prefs.keepScreenOn,
                 onChange = { onUpdate(prefs.copy(keepScreenOn = it)) },
             )
+            SwitchRow(
+                title = "Volume keys turn pages",
+                subtitle = "While InkDark is open, volume up/down scroll the document",
+                checked = prefs.volumeKeysPaging,
+                onChange = { onUpdate(prefs.copy(volumeKeysPaging = it)) },
+            )
+            SliderRow(
+                label = "Side margins",
+                value = prefs.contentMargin.toFloat(),
+                range = 0f..48f,
+                steps = 7,
+                onValueChange = { onUpdate(prefs.copy(contentMargin = it.roundToInt().coerceIn(0, 48))) },
+                valueText = "${prefs.contentMargin} dp",
+            )
+            Text(
+                text = "EDGE TAP ZONES",
+                color = InkColors.Muted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.1.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            HorizontalChipRow {
+                for (zone in listOf("off" to "Off", "scroll" to "Page left/right")) {
+                    PillChip(
+                        label = zone.second,
+                        selected = prefs.tapZones == zone.first,
+                        onClick = { onUpdate(prefs.copy(tapZones = zone.first)) },
+                    )
+                }
+            }
+            Text(
+                text = "TOOLBAR SIDE",
+                color = InkColors.Muted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.1.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            HorizontalChipRow {
+                for (hand in listOf("auto" to "Auto", "left" to "Left", "right" to "Right")) {
+                    PillChip(
+                        label = hand.second,
+                        selected = prefs.handedness == hand.first,
+                        onClick = { onUpdate(prefs.copy(handedness = hand.first)) },
+                    )
+                }
+            }
             SliderRow(
                 label = "Auto-scroll speed",
                 value = prefs.autoScrollSpeed.toFloat(),
@@ -189,18 +312,29 @@ fun ReaderSettingsContent(
                         }
                         FormatGroup.PDF -> {
                             if (pdfRenderAvailable) {
-                                PillChip("Rendered", prefs.pdfRendered, { onUpdate(prefs.copy(pdfRendered = true)) })
+                                PillChip("Pages", prefs.pdfMode == "pages" && prefs.pdfRendered, { onUpdate(prefs.copy(pdfRendered = true, pdfMode = "pages")) })
+                                PillChip("Two-page", prefs.pdfMode == "two" && pdfTextLayer, { onUpdate(prefs.copy(pdfRendered = true, pdfMode = "two")) })
                             }
                             if (pdfTextLayer) {
                                 PillChip(
                                     label = "Text",
-                                    selected = !prefs.pdfRendered || !pdfRenderAvailable,
-                                    onClick = { onUpdate(prefs.copy(pdfRendered = false)) },
+                                    selected = prefs.pdfMode == "text" || !pdfRenderAvailable,
+                                    onClick = { onUpdate(prefs.copy(pdfMode = "text")) },
                                 )
                             }
                         }
                         else -> Unit
                     }
+                }
+                if (format.group == FormatGroup.PDF && prefs.pdfMode != "text" && pdfRenderAvailable) {
+                    SliderRow(
+                        label = "Page margins",
+                        value = prefs.pdfMargin.toFloat(),
+                        range = 0f..14f,
+                        steps = 6,
+                        onValueChange = { onUpdate(prefs.copy(pdfMargin = it.roundToInt().coerceIn(0, 14))) },
+                        valueText = "${prefs.pdfMargin}%",
+                    )
                 }
                 Text(
                     text = when (format.group) {
@@ -256,6 +390,30 @@ fun ReaderSettingsContent(
             onClick = onReset,
             accent = InkColors.Muted,
             modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun ColorField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(label, color = InkColors.Text, fontSize = 13.sp, modifier = Modifier.weight(0.34f))
+        BasicTextField(
+            value = value,
+            onValueChange = { onChange(it.take(9)) },
+            singleLine = true,
+            textStyle = TextStyle(color = InkColors.Text, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+            cursorBrush = SolidColor(InkColors.InkBlue),
+            modifier = Modifier
+                .weight(0.66f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(InkColors.Surface)
+                .border(1.dp, InkColors.Stroke, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
         )
     }
 }

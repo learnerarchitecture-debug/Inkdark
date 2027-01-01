@@ -54,6 +54,9 @@ fun ReaderSearchBar(
     page: PagePalette,
     modifier: Modifier = Modifier,
     hint: String = "Find in document",
+    regex: Boolean = false,
+    onToggleRegex: (() -> Unit)? = null,
+    regexError: String? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -101,13 +104,39 @@ fun ReaderSearchBar(
             )
             if (query.isNotEmpty()) {
                 Text(
-                    text = if (matchCount == 0) "No matches" else "${currentIndex + 1} / $matchCount",
-                    color = if (matchCount == 0) page.muted else page.fg,
+                    text = when {
+                        regexError != null -> "Bad regex"
+                        matchCount == 0 -> "No matches"
+                        else -> "${currentIndex + 1} / $matchCount"
+                    },
+                    color = when {
+                        regexError != null -> page.muted
+                        matchCount == 0 -> page.muted
+                        else -> page.fg
+                    },
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
+            }
+            if (onToggleRegex != null) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (regex) page.accent.copy(alpha = 0.18f) else Color.Transparent)
+                        .clickable(onClick = onToggleRegex),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = ".*",
+                        color = if (regex) page.accent else page.muted,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
             val navAlpha = if (matchCount > 0) 1f else 0.3f
             Box(

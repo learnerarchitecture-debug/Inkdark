@@ -1,6 +1,7 @@
 package app.inkdark.reader.ui.reader
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -39,8 +42,13 @@ import app.inkdark.reader.core.ReaderFont
 import app.inkdark.reader.core.ReaderPrefs
 import app.inkdark.reader.engines.code.CodeHighlighter
 import app.inkdark.reader.engines.code.CodeLanguage
+import app.inkdark.reader.engines.log.LogTools
+import app.inkdark.reader.engines.text.SearchQuery
+import app.inkdark.reader.engines.text.SearchQueryParser
 import app.inkdark.reader.engines.text.findLineMatches
+import app.inkdark.reader.engines.text.findRanges
 import app.inkdark.reader.engines.text.highlightQuery
+import app.inkdark.reader.engines.text.matches
 import app.inkdark.reader.ui.theme.InkColors
 import app.inkdark.reader.ui.theme.PagePalette
 import app.inkdark.reader.ui.theme.family
@@ -48,6 +56,23 @@ import app.inkdark.reader.ui.theme.syntaxPaletteFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private fun AnnotatedString.highlightSearch(
+    search: app.inkdark.reader.engines.text.SearchQuery,
+    bg: Color,
+): AnnotatedString {
+    if (search.error != null) return this
+    val ranges = search.findRanges(text)
+    if (ranges.isEmpty()) return this
+    val builder = AnnotatedString.Builder(this)
+    val style = SpanStyle(background = bg)
+    for (r in ranges) {
+        val start = r.first.coerceIn(0, text.length)
+        val end = (r.last + 1).coerceIn(0, text.length)
+        if (end > start) builder.addStyle(style, start, end)
+    }
+    return builder.toAnnotatedString()
+}
 
 private fun logLineColor(line: String, page: PagePalette): Color {
     if (line.isBlank()) return page.fg
@@ -85,6 +110,13 @@ fun LineReader(
     onCloseSearch: () -> Unit,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
+    fontFamily: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+    highlightAnchors: Set<Int> = emptySet(),
+    searchRegex: Boolean = false,
+    onToggleSearchRegex: () -> Unit = {},
+    logLevelFilter: Set<String>? = null,
+    onLineLongPress: ((Int, String) -> Unit)? = null,
+    enableSelection: Boolean = false,
 ) {
     val palette = remember(page.isLight) { syntaxPaletteFor(page) }
     val toHighlight = if (lang != null) lang else null
@@ -103,8 +135,19 @@ fun LineReader(
     }
 
     val offset = if (header != null) 1 else 0
-    val matches = remember(lines, query) {
-        if (query.isEmpty()) emptyList() else findLineMatches(lines, query, max = 5000)
+    val displayLines = remember(lines, logLevelFilter) {
+        if (logLevelFilter == null || logLevelFilter.isEmpty()) {
+            lines
+        } else {
+            lines.filterIndexed { _, line ->
+                line.isBlank() || LogTools.levelOf(line) in logLevelFilter
+            }
+        }
+    }
+    val search = remember(query, searchRegex) { SearchQueryParser.parse(query, searchRegex) }
+    val matches = remember(displayLines, search) {
+        if (query.isEmpty() || search.error != null) emptyList()
+        else search.findLineMatches(displayLines, max = 5000)
     }
     var current by remember(matches) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -127,7 +170,7 @@ fun LineReader(
     val searchBg = if (page.isLight) InkColors.EmberDeep.copy(alpha = 0.42f) else InkColors.Ember.copy(alpha = 0.34f)
 
     val configuration = LocalConfiguration.current
-    val maxLen = remember(lines) { lines.maxOfOrNull { it.length } ?: 0 }
+    val maxLen = remember(displayLines) { displayLines.maxOfOrNull { it.length } ?: 0 }
     val logColorsEnabled = group == FormatGroup.LOG
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -141,6 +184,11 @@ fun LineReader(
                 onNext = { jumpTo(current + 1) },
                 onClose = onCloseSearch,
                 page = page,
+                regex = searchRegex,
+                onToggleRegex = if (group == FormatGroup.LOG || group == FormatGroup.CODE || group == FormatGroup.TEXT) {
+                    onToggleSearchRegex
+                } else null,
+                regexError = search.error,
             )
         }
 
@@ -171,7 +219,7 @@ fun LineReader(
                 } else {
                     Modifier.fillMaxSize().horizontalScroll(rememberScrollState())
                 }
-                Box(modifier = containerModifier) {
+                val listContent: @Composable () -> Unit = {
                     LazyColumn(
                         state = listState,
                         modifier = listModifier,
@@ -181,29 +229,43 @@ fun LineReader(
                             item(key = "reader-header") { header() }
                         }
                         items(
-                            count = lines.size,
+                            count = displayLines.size,
                             key = { idx -> "line-$idx" },
                         ) { idx ->
-                            val raw = lines[idx]
+                            val raw = displayLines[idx]
                             val display = if (raw.isEmpty()) " " else raw
-                            val annotated: AnnotatedString = remember(idx, raw, highlighted, query, searchBg, logColorsEnabled, page.fg, page.isLight) {
+                            val annotated: AnnotatedString = remember(idx, raw, highlighted, search, query, searchBg, logColorsEnabled, page.fg, page.isLight) {
                                 val base = highlighted?.getOrNull(idx)?.let { hl ->
-                                    if (query.isEmpty()) hl else hl.highlightQuery(query, searchBg, null)
+                                    if (query.isEmpty() || search.error != null) hl else hl.highlightSearch(search, searchBg)
                                 } ?: run {
                                     val styled = if (logColorsEnabled) {
                                         AnnotatedString(raw, SpanStyle(color = logLineColor(raw, page)))
                                     } else {
                                         AnnotatedString(raw)
                                     }
-                                    if (query.isEmpty()) styled else styled.highlightQuery(query, searchBg, null)
+                                    if (query.isEmpty() || search.error != null) styled else styled.highlightSearch(search, searchBg)
                                 }
                                 base
                             }
                             val lineHeight = (zp.fontSize * zp.lineHeight).sp
+                            val isHighlight = idx in highlightAnchors
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(if (idx == currentLine) page.accent.copy(alpha = 0.10f) else Color.Transparent)
+                                    .background(
+                                        when {
+                                            idx == currentLine -> page.accent.copy(alpha = 0.10f)
+                                            isHighlight -> page.accent.copy(alpha = 0.16f)
+                                            else -> Color.Transparent
+                                        },
+                                    )
+                                    .then(
+                                        if (onLineLongPress != null) {
+                                            Modifier.pointerInput(idx, raw) {
+                                                detectTapGestures(onLongPress = { onLineLongPress(idx, raw) })
+                                            }
+                                        } else Modifier,
+                                    )
                                     .padding(horizontal = 16.dp, vertical = 1.dp),
                             ) {
                                 if (zp.lineNumbers) {
@@ -223,7 +285,7 @@ fun LineReader(
                                     color = page.fg,
                                     fontSize = zp.fontSize.sp,
                                     lineHeight = lineHeight,
-                                    fontFamily = zp.font.family,
+                                    fontFamily = fontFamily,
                                     fontWeight = if (logColorsEnabled) FontWeight.Medium else FontWeight.Normal,
                                     softWrap = zp.wordWrap,
                                     maxLines = if (zp.wordWrap) Int.MAX_VALUE else 1,
@@ -233,6 +295,13 @@ fun LineReader(
                             }
                         }
                     }
+                }
+                if (enableSelection) {
+                    SelectionContainer {
+                        Box(modifier = containerModifier) { listContent() }
+                    }
+                } else {
+                    Box(modifier = containerModifier) { listContent() }
                 }
             }
         }

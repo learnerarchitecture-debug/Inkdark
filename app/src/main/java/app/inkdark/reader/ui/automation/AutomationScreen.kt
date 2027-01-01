@@ -101,6 +101,7 @@ fun AutomationScreen(
     entriesCount: Int,
     prefs: Prefs,
     library: LibraryStore,
+    contentIndex: app.inkdark.reader.data.ContentIndexStore,
     lockManager: LockManager,
     updateManager: UpdateManager,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
@@ -403,6 +404,28 @@ fun AutomationScreen(
                         accent = InkColors.Danger,
                         enabled = entriesCount > 0,
                     )
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(InkColors.StrokeSoft))
+                    Text(
+                        text = "Clear local content index",
+                        color = InkColors.Text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Deletes the private excerpts used for “search inside files”. Your library entries, bookmarks, notes and settings stay.",
+                        color = InkColors.Muted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                    OutlineButton(
+                        text = "Clear content index",
+                        icon = Icons.Rounded.CleaningServices,
+                        onClick = {
+                            contentIndex.clear()
+                            onMessage("Content index cleared")
+                        },
+                        accent = InkColors.Ember,
+                    )
                 }
                 Spacer(Modifier.height(20.dp))
             }
@@ -451,8 +474,9 @@ fun AutomationScreen(
                             .border(1.dp, InkColors.Danger.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
                             .clickable {
                                 library.clearRecents()
+                                contentIndex.clear()
                                 showClearConfirm = false
-                                onMessage("Library history cleared")
+                                onMessage("Library history and content index cleared")
                             }
                             .padding(vertical = 13.dp),
                         horizontalArrangement = Arrangement.Center,

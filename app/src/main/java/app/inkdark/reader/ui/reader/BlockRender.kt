@@ -28,8 +28,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -59,13 +62,34 @@ import app.inkdark.reader.engines.code.CodeLanguages
 import app.inkdark.reader.engines.markdown.MdBlock
 import app.inkdark.reader.engines.markdown.blocksSearchTexts
 import app.inkdark.reader.engines.markdown.inlineMarkdown
+import app.inkdark.reader.engines.text.SearchQuery
+import app.inkdark.reader.engines.text.SearchQueryParser
+import app.inkdark.reader.engines.text.findRanges
 import app.inkdark.reader.engines.text.highlightQuery
+import app.inkdark.reader.engines.text.matches
 import app.inkdark.reader.ui.theme.InkColors
 import app.inkdark.reader.ui.theme.PagePalette
 import app.inkdark.reader.ui.theme.syntaxPaletteFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private fun AnnotatedString.highlightSearch(
+    search: app.inkdark.reader.engines.text.SearchQuery,
+    bg: Color,
+): AnnotatedString {
+    if (search.error != null) return this
+    val ranges = search.findRanges(text)
+    if (ranges.isEmpty()) return this
+    val builder = AnnotatedString.Builder(this)
+    val style = SpanStyle(background = bg)
+    for (r in ranges) {
+        val start = r.first.coerceIn(0, text.length)
+        val end = (r.last + 1).coerceIn(0, text.length)
+        if (end > start) builder.addStyle(style, start, end)
+    }
+    return builder.toAnnotatedString()
+}
 
 internal fun resolveFenceLanguage(info: String?): CodeLanguage? {
     if (info.isNullOrBlank()) return null
@@ -135,12 +159,21 @@ fun BlocksReader(
     onCopyText: (String) -> Unit,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
+    fontFamily: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+    highlightAnchors: Set<Int> = emptySet(),
+    searchRegex: Boolean = false,
+    onToggleSearchRegex: () -> Unit = {},
 ) {
     val offset = if (header != null) 1 else 0
     val searchTexts = remember(blocks) { blocksSearchTexts(blocks) }
-    val matches = remember(searchTexts, query) {
-        if (query.isEmpty()) emptyList()
-        else searchTexts.mapIndexedNotNull { idx, text -> if (text.contains(query, ignoreCase = true)) idx else null }
+    val search = remember(query, searchRegex) {
+        app.inkdark.reader.engines.text.SearchQueryParser.parse(query, searchRegex)
+    }
+    val matches = remember(searchTexts, search, query) {
+        if (query.isEmpty() || search.error != null) emptyList()
+        else searchTexts.mapIndexedNotNull { idx, text ->
+            if (search.matches(text)) idx else null
+        }
     }
     var current by remember(matches) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -159,6 +192,8 @@ fun BlocksReader(
         scope.launch { runCatching { listState.animateScrollToItem(matches[next] + offset) } }
     }
 
+    val searchBg = if (page.isLight) InkColors.EmberDeep.copy(alpha = 0.42f) else InkColors.Ember.copy(alpha = 0.34f)
+
     Column(modifier = modifier.fillMaxSize()) {
         if (searchOpen) {
             ReaderSearchBar(
@@ -170,6 +205,9 @@ fun BlocksReader(
                 onNext = { jumpTo(current + 1) },
                 onClose = onCloseSearch,
                 page = page,
+                regex = searchRegex,
+                onToggleRegex = onToggleSearchRegex,
+                regexError = search.error,
             )
         }
         ZoomableTextReader(
@@ -184,6 +222,7 @@ fun BlocksReader(
                     .then(if (zp.focusRuler) Modifier.focusRuler(page) else Modifier),
             ) {
                 SelectionContainer {
+                    CompositionLocalProvider(LocalTextStyle provides TextStyle(fontFamily = fontFamily)) {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -196,15 +235,19 @@ fun BlocksReader(
                         itemsIndexed(
                             items = blocks,
                             key = { idx, _ -> "block-$idx" },
-                        ) { _, block ->
+                        ) { idx, block ->
                             BlockView(
                                 block = block,
                                 prefs = zp,
                                 page = page,
                                 query = query,
+                                search = search,
+                                searchBg = searchBg,
+                                isHighlight = idx in highlightAnchors,
                                 onCopyText = onCopyText,
                             )
                         }
+                    }
                     }
                 }
             }
@@ -218,11 +261,13 @@ private fun BlockView(
     prefs: ReaderPrefs,
     page: PagePalette,
     query: String,
+    search: app.inkdark.reader.engines.text.SearchQuery,
+    searchBg: Color,
+    isHighlight: Boolean,
     onCopyText: (String) -> Unit,
 ) {
     val base = prefs.fontSize
     val lineHeight = prefs.lineHeight
-    val searchBg = if (page.isLight) InkColors.EmberDeep.copy(alpha = 0.42f) else InkColors.Ember.copy(alpha = 0.34f)
     val codeText = if (page.isLight) Color(0xFF9A3412) else InkColors.Ember
     val codeBg = page.surface
 
@@ -239,7 +284,7 @@ private fun BlockView(
             val size = (base * scale).coerceIn(base + 1f, 40f)
             val annotated = remember(block.text, query, page.fg, page.isLight, base) {
                 inlineMarkdown(block.text, page.fg, page.accent, codeText, codeBg)
-                    .highlightQuery(query, searchBg, null)
+                    .highlightSearch(search, searchBg)
             }
             Column(modifier = Modifier.fillMaxWidth().padding(top = if (block.level <= 2) 12.dp else 8.dp, bottom = 2.dp)) {
                 Text(
@@ -267,7 +312,7 @@ private fun BlockView(
         is MdBlock.Paragraph -> {
             val annotated = remember(block.text, query, page.fg, page.isLight) {
                 inlineMarkdown(block.text, page.fg, page.accent, codeText, codeBg)
-                    .highlightQuery(query, searchBg, null)
+                    .highlightSearch(search, searchBg)
             }
             Text(
                 text = annotated,
@@ -284,6 +329,7 @@ private fun BlockView(
             page = page,
             prefs = prefs,
             query = query,
+            search = search,
             searchBg = searchBg,
             onCopyText = onCopyText,
         )
@@ -291,7 +337,7 @@ private fun BlockView(
         is MdBlock.ListBlock -> {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 block.items.forEachIndexed { i, item ->
-                    val annotated = inlineMarkdown(item, page.fg, page.accent, codeText, codeBg).highlightQuery(query, searchBg, null)
+                    val annotated = inlineMarkdown(item, page.fg, page.accent, codeText, codeBg).highlightSearch(search, searchBg)
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = if (block.ordered) "${block.start + i}." else "•",
@@ -318,7 +364,7 @@ private fun BlockView(
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 block.items.forEach { (done, text) ->
                     val color = if (done) page.muted else page.fg
-                    val annotated = inlineMarkdown(text, color, page.accent, codeText, codeBg).highlightQuery(query, searchBg, null)
+                    val annotated = inlineMarkdown(text, color, page.accent, codeText, codeBg).highlightSearch(search, searchBg)
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                         Box(
                             modifier = Modifier
@@ -354,7 +400,7 @@ private fun BlockView(
         is MdBlock.Quote -> {
             val annotated = remember(block.text, query, page.muted, page.isLight) {
                 inlineMarkdown(block.text, page.muted, page.accent, codeText, codeBg)
-                    .highlightQuery(query, searchBg, null)
+                    .highlightSearch(search, searchBg)
             }
             Row(
                 modifier = Modifier
@@ -381,7 +427,7 @@ private fun BlockView(
             }
         }
 
-        is MdBlock.Table -> MdTableView(block.headers, block.rows, prefs, page, query, searchBg, codeText, codeBg)
+        is MdBlock.Table -> MdTableView(block.headers, block.rows, prefs, page, query, search, searchBg, codeText, codeBg)
 
         MdBlock.Rule -> {
             Box(
@@ -402,6 +448,7 @@ private fun CodeBlockCard(
     page: PagePalette,
     prefs: ReaderPrefs,
     query: String,
+    search: app.inkdark.reader.engines.text.SearchQuery,
     searchBg: Color,
     onCopyText: (String) -> Unit,
 ) {
@@ -430,7 +477,7 @@ private fun CodeBlockCard(
     }
     val shown = remember(highlighted, code, query, searchBg) {
         val base = highlighted ?: AnnotatedString(code)
-        if (query.isEmpty()) base else base.highlightQuery(query, searchBg, null)
+        if (query.isEmpty()) base else base.highlightSearch(search, searchBg)
     }
     val shape = RoundedCornerShape(14.dp)
     Column(
@@ -500,6 +547,7 @@ private fun MdTableView(
     prefs: ReaderPrefs,
     page: PagePalette,
     query: String,
+    search: app.inkdark.reader.engines.text.SearchQuery,
     searchBg: Color,
     codeText: Color,
     codeBg: Color,
@@ -533,7 +581,7 @@ private fun MdTableView(
                 for (c in 0 until colCount) {
                     val text = headers.getOrNull(c) ?: ""
                     val annotated = remember(text, query, page.fg, page.isLight) {
-                        inlineMarkdown(text, page.fg, page.accent, codeText, codeBg).highlightQuery(query, searchBg, null)
+                        inlineMarkdown(text, page.fg, page.accent, codeText, codeBg).highlightSearch(search, searchBg)
                     }
                     Text(
                         text = annotated,
@@ -557,7 +605,7 @@ private fun MdTableView(
                     for (c in 0 until colCount) {
                         val text = row.getOrNull(c) ?: ""
                         val annotated = remember(text, query, page.fg, page.isLight) {
-                            inlineMarkdown(text, page.fg, page.accent, codeText, codeBg).highlightQuery(query, searchBg, null)
+                            inlineMarkdown(text, page.fg, page.accent, codeText, codeBg).highlightSearch(search, searchBg)
                         }
                         Text(
                             text = annotated,

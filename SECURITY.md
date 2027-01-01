@@ -1,10 +1,12 @@
 # InkDark Security & Privacy
 
-InkDark is a local-first, read-only document reader. Reading, decoding, extraction and library
-data never leave the device. It has no accounts, no telemetry, no ads and no analytics. The only network
+InkDark is a local-first document reader. Reading, decoding, extraction and library data never
+leave the device. It has no accounts, no telemetry, no ads and no analytics. The only network
 capability is the built-in updater, which checks the official release channel and downloads a
-newer signed package over HTTPS. This document describes what the app actually does, which
-guarantees are enforced automatically, and where the limits are.
+newer signed package over HTTPS. Documents are opened read-only by default; the only write path
+is the explicit text editor, which can save only to a destination the user chooses through the
+system picker and only when that provider grants write access. This document describes what the
+app actually does, which guarantees are enforced automatically, and where the limits are.
 
 ---
 
@@ -21,11 +23,13 @@ guarantees are enforced automatically, and where the limits are.
 | App lock | 4–6 digit PIN hashed with salted PBKDF2-HMAC-SHA256 (60,000 iterations); optional biometric unlock | `AppLockStore`, `LockScreen` |
 | Lockout | From the 5th wrong PIN: 1 min, doubling up to 10 min; state persisted | `AppLockStore.verify` |
 | Screenshot / recents protection | `FLAG_SECURE` whenever app lock or incognito is on | `ApplySecureFlag` in `InkDarkRoot` |
-| Incognito mode | Skips library, progress, bookmarks and per-file settings writes | `ReaderScreen`, `InkDarkRoot` |
+| Incognito mode | Skips library, progress, bookmarks, notes, per-file settings, content-index and reading-goal writes; notes live only in the session | `ReaderScreen`, `InkDarkRoot`, `ContentIndexStore`, `ReadingGoalsStore` |
 | Clipboard hygiene | Copied passages auto-clear after 15 s / 30 s / 1 / 2 min (configurable, off switch) plus **Clear clipboard now** for an instant wipe | `ClipboardGuard` |
 | Tapjacking protection | `filterTouchesWhenObscured = true` on the window decor view | `MainActivity` |
 | HTML isolation | Reader mode extracts text with Jsoup; "Original" mode runs a fully locked-down WebView | `HtmlArticle`, `HtmlOriginalView` |
-| Read-only document access | Files open via the system file picker, incoming share/open intents, or an optional one-time read-only storage grant; every extractor and archive reader works in memory (7z listing and PDF page rendering use a short-lived scratch file in the app's private cache, deleted immediately; PDF bytes are unlinked as soon as the renderer opens them) and the app never writes to user storage | Manifest, `DocumentLoader`, `StorageAccess`, `engines/docs`, `engines/archive`, `ui/reader/PdfRenderSession.kt` |
+| Read-only by default, explicit saves only | Files open via the system file picker, incoming share/open intents, or an optional one-time read-only storage grant; every extractor and archive reader works in memory (7z listing and PDF page rendering use a short-lived scratch file in the app's private cache, deleted immediately; PDF bytes are unlinked as soon as the renderer opens them). The text editor is the only write path: it uses `ACTION_CREATE_DOCUMENT`/`ACTION_OPEN_DOCUMENT` and writes only when the chosen provider grants write access; no storage permission is requested or required | Manifest, `DocumentLoader`, `StorageAccess`, `engines/docs`, `engines/archive`, `ui/reader/PdfRenderSession.kt`, `core/DocumentSaver.kt` |
+| Local content index | Optional short excerpts of opened text files are stored in one app-private JSON file for library content search; capped, never written in incognito, clearable from Security/Automation | `data/ContentIndexStore.kt` |
+| Archive passwords | Password-protected traditional ZipCrypto ZIP and 7z archives are decrypted in memory after the user types the password; the password is not persisted; AES ZIP and DRM formats are refused | `engines/archive/ArchiveReader.kt`, `engines/archive/ZipCrypto.kt` |
 
 ---
 
@@ -200,7 +204,14 @@ Everything InkDark remembers lives in **app-private SharedPreferences** in the a
 
 - global settings, reading defaults and per-file overrides;
 - library metadata: display name, content URI or `file://` path, size, format,
-  timestamps, open count, reading progress, bookmarks, favorite flag;
+  timestamps, open count, reading progress, bookmarks, notes/highlights, favorite flag;
+- optional local content-index excerpts (`files/inkdark_content_index.json`) used for library
+  content search: only short prefixes of text files the user opened while indexing was on,
+  capped at about 120 files / 2.4 MB, never written in incognito and clearable at any time;
+- optional reading-goal state (`inkdark_goals`): daily target, minutes, streak and lifetime
+  total — no document identity is stored for goals;
+- user-imported fonts (`files/fonts/`) copied from a system-picker choice and validated before
+  being kept;
 - UI flags (`inkdark_ui`): whether the intro was seen and whether the one-time storage request
   was already shown;
 - app-lock configuration: enabled flag, PIN length, biometric flag, failure count, lockout
@@ -233,7 +244,7 @@ content URIs or read-only file paths into memory on demand. Two cache exceptions
 ### Explicit backup export/import
 
 Automation → Backup & restore writes a plain JSON file through the system file picker
-(`BackupCodec`). It contains reading settings and library metadata/progress/bookmarks only.
+(`BackupCodec`). It contains reading settings and library metadata/progress/bookmarks/notes only.
 It **never contains** the PIN, salt, hash, biometric flag, failure/lockout state, updater
 state, or document contents, and it always forces `incognito = false` on export. Import
 validates the `app` marker ("InkDark"), rejects malformed JSON, coerces/clamps every setting
@@ -310,11 +321,12 @@ Source: `security/AppLockStore.kt`, `security/LockManager.kt`, `security/Privacy
 
 Toggle on Home or in Settings. While active:
 
-- no library entry is created or updated, no progress is saved, no bookmarks are written and
-  per-file settings are not persisted (`persist = false` in `ReaderScreen`); changes apply to
-  the current session only;
+- no library entry is created or updated, no progress is saved, no bookmarks or notes are
+  written, no content-index excerpt is recorded, reading goals are not updated and per-file
+  settings are not persisted (`persist = false` in `ReaderScreen`); changes apply to the current
+  session only;
 - bookmarks are disabled with an explicit message ("Bookmarks are off in incognito mode so
-  nothing about what you read is written to this device");
+  nothing about what you read is written to this device"); notes stay in memory only;
 - `FLAG_SECURE` is on;
 - the state itself is a setting (not a record of what you read) and is excluded from exports.
 - Text shared in while incognito is still written to the cache as an ephemeral file for the
@@ -331,9 +343,10 @@ treat the timer as best-effort and prefer the shortest delay for sensitive text.
 
 ### Clearing library history
 
-Automation → Clear library history removes all library entries, bookmarks, progress and
-per-file settings and resets the library store. Files and the PIN/lock configuration are
-untouched (the confirmation dialog says so).
+Automation → Clear library history removes all library entries, bookmarks, notes, progress and
+per-file settings, resets the library store and clears the local content index. Security also has
+a dedicated **Clear local content index** action. Files and the PIN/lock configuration are
+untouched (the confirmation dialogs say so).
 
 ### Application audit screen
 
@@ -382,8 +395,15 @@ state and the local-only storage note.
 - **Archive previews** are read-only listings/previews for ZIP, TAR, GZ, TGZ, BZ2, XZ and 7z
   (Apache Commons Compress and XZ for Java); entries are extracted with size caps and nested
   archives are not expanded. 7z uses a short-lived private-cache scratch file that is deleted
-  immediately. RAR is proprietary and refused with a clear message. Archive images are decoded
-  through the platform decoder with subsampling; unsupported formats fail with a clear message.
+  immediately. Password-protected traditional ZipCrypto ZIP and 7z archives are decrypted in
+  memory only after the user supplies the password; the password is never stored, and AES ZIP or
+  other DRM schemes are refused. RAR is proprietary and refused with a clear message. Archive
+  images are decoded through the platform decoder with subsampling; unsupported formats fail with
+  a clear message.
+- **The text editor is the only user-data write path.** It never requests a storage permission;
+  it launches `ACTION_CREATE_DOCUMENT` or `ACTION_OPEN_DOCUMENT` and writes through the chosen
+  provider only when that provider grants write access. Binary documents are not editable, and a
+  failed write leaves the original file untouched.
 - **WebView** is used only for the `Original` HTML view, with the lockdown listed above
   (network loads blocked even though the app holds `INTERNET`), and is destroyed when you
   leave the view.
@@ -403,10 +423,11 @@ Automated checks (all run in CI, `.github/workflows/android.yml`):
 # 1. Source, dependency, updater and manifest rules (works before any build)
 ./scripts/verify-offline.ps1 -SkipApk
 
-# 2. JVM unit tests (109 tests: formats, text decoding, binary magic refusal,
+# 2. JVM unit tests (200 tests: formats, text decoding, binary magic refusal,
 #    Markdown/HTML/JSON/CSV parsers, PDF/EPUB/MOBI/Office extractors and per-page PDF text,
-#    format sniffer, archive listing/preview, auto profiles, text pinch-zoom helper, text
-#    search, updater helpers and scheduler)
+#    format sniffer, archive listing/preview and encrypted ZIP decryption, auto profiles,
+#    text pinch-zoom and search/regex, diff, JSONPath/XPath, CSV tools, inspector, goals,
+#    log tools, outlines, OCR support reporting, prefs defaults, updater helpers and scheduler)
 ./gradlew.bat :app:testDebugUnitTest --no-daemon
 
 # 3. Build, then re-run the gate so merged manifests and the APK are scanned

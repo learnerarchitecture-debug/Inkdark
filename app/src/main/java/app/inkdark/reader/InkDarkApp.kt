@@ -2,7 +2,9 @@ package app.inkdark.reader
 
 import android.app.Application
 import app.inkdark.reader.core.Prefs
+import app.inkdark.reader.data.ContentIndexStore
 import app.inkdark.reader.data.LibraryStore
+import app.inkdark.reader.data.ReadingGoalsStore
 import app.inkdark.reader.security.AppLockStore
 import app.inkdark.reader.security.LockManager
 import app.inkdark.reader.update.UpdateManager
@@ -18,6 +20,10 @@ class InkDarkApp : Application() {
         private set
     lateinit var library: LibraryStore
         private set
+    lateinit var contentIndex: ContentIndexStore
+        private set
+    lateinit var goals: ReadingGoalsStore
+        private set
     lateinit var lockStore: AppLockStore
         private set
     lateinit var lockManager: LockManager
@@ -29,6 +35,8 @@ class InkDarkApp : Application() {
         super.onCreate()
         prefs = Prefs(this)
         library = LibraryStore(this)
+        contentIndex = ContentIndexStore(this)
+        goals = ReadingGoalsStore(this)
         lockStore = AppLockStore(this)
         lockManager = LockManager(lockStore)
         lockManager.initOnLaunch()

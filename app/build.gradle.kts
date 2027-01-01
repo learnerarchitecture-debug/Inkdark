@@ -25,8 +25,8 @@ android {
         applicationId = "app.inkdark.reader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.2.7"
+        versionCode = 13
+        versionName = "1.3.0"
         manifestPlaceholders["appLabel"] = "InkDark"
 
         vectorDrawables {

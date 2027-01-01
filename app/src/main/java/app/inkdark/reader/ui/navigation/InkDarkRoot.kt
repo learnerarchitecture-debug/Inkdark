@@ -7,19 +7,33 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,8 +41,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -53,9 +71,12 @@ import app.inkdark.reader.ui.settings.SettingsScreen
 import app.inkdark.reader.ui.theme.InkColors
 import app.inkdark.reader.update.UpdatePhase
 import kotlinx.coroutines.Dispatchers
+import org.json.JSONArray
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+private const val MAX_TABS = 8
 
 @Composable
 fun InkDarkRoot(activity: MainActivity) {
@@ -72,8 +93,24 @@ fun InkDarkRoot(activity: MainActivity) {
     val uiPrefs = remember { context.getSharedPreferences("inkdark_ui", Context.MODE_PRIVATE) }
     var showIntro by rememberSaveable { mutableStateOf(!uiPrefs.getBoolean("intro_seen", false)) }
     var route by rememberSaveable { mutableStateOf("home") }
-    var targetJson by rememberSaveable { mutableStateOf<String?>(null) }
-    val target = remember(targetJson) { readerTargetFromJson(targetJson) }
+
+    // Multi-document tabs. The whole tab list is stored as one JSON string in rememberSaveable,
+    // so process death restores every open document (and ephemeral shared text is recreated by
+    // the system if the cache file is still there; otherwise the tab simply reports it is gone).
+    var tabsJson by rememberSaveable { mutableStateOf("[]") }
+    var activeTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var splitActive by rememberSaveable { mutableStateOf(false) }
+    val targets: List<ReaderTarget> = remember(tabsJson) {
+        runCatching {
+            val arr = JSONArray(tabsJson)
+            (0 until arr.length()).mapNotNull { i -> readerTargetFromJson(arr.optJSONObject(i)?.toString()) }
+        }.getOrDefault(emptyList())
+    }
+    val target = targets.getOrNull(activeTabIndex.coerceIn(0, maxOf(0, targets.size - 1)))
+
+    fun persistTargets(list: List<ReaderTarget>) {
+        tabsJson = JSONArray().apply { list.forEach { put(org.json.JSONObject(readerTargetToJson(it))) } }.toString()
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -93,7 +130,33 @@ fun InkDarkRoot(activity: MainActivity) {
         }
     }
 
-    val openTarget: (ReaderTarget) -> Unit = { t -> targetJson = readerTargetToJson(t) }
+    val openTarget: (ReaderTarget) -> Unit = { t ->
+        val current = targets.toMutableList()
+        // Re-opening the same document focuses its existing tab instead of duplicating it.
+        val existing = current.indexOfFirst { it.uri == t.uri && it.ephemeral == t.ephemeral }
+        if (existing >= 0) {
+            current[existing] = t
+            activeTabIndex = existing
+        } else {
+            current.add(t)
+            while (current.size > MAX_TABS) {
+                val removed = current.removeAt(0)
+                if (removed.ephemeral) cleanupSharedCache(context)
+            }
+            activeTabIndex = current.lastIndex
+        }
+        persistTargets(current)
+    }
+
+    fun closeTabIndex(index: Int) {
+        val current = targets.toMutableList()
+        if (index !in current.indices) return
+        val removed = current.removeAt(index)
+        if (removed.ephemeral) cleanupSharedCache(context)
+        persistTargets(current)
+        activeTabIndex = if (current.isEmpty()) 0 else index.coerceIn(0, current.lastIndex)
+        if (current.size < 2) splitActive = false
+    }
 
     // ---------- System file picker (the only "Open a file" path) ----------
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -158,15 +221,69 @@ fun InkDarkRoot(activity: MainActivity) {
             val currentTarget = target
             when {
                 currentTarget != null -> {
-                    key(currentTarget.uri, currentTarget.ephemeral) {
-                        ReaderScreen(
-                            target = currentTarget,
-                            onClose = {
-                                targetJson = null
-                                if (currentTarget.ephemeral) cleanupSharedCache(context)
-                            },
-                            onMessage = showMessage,
-                        )
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (targets.size > 1 || splitActive) {
+                            ReaderTabStrip(
+                                targets = targets,
+                                activeIndex = activeTabIndex,
+                                splitActive = splitActive,
+                                onSelect = { index -> activeTabIndex = index },
+                                onClose = { index -> closeTabIndex(index) },
+                                onAdd = openFilePicker,
+                                onToggleSplit = {
+                                    if (targets.size < 2) openFilePicker() else splitActive = !splitActive
+                                },
+                            )
+                        }
+                        if (splitActive && targets.size >= 2) {
+                            val secondIndex = (activeTabIndex + 1).coerceAtMost(targets.size - 1)
+                            Row(modifier = Modifier.fillMaxSize().weight(1f)) {
+                                key("tab-$activeTabIndex-${currentTarget.uri}-${currentTarget.ephemeral}") {
+                                    ReaderScreen(
+                                        target = currentTarget,
+                                        onClose = { closeTabIndex(activeTabIndex) },
+                                        onMessage = showMessage,
+                                        modifier = Modifier.weight(1f),
+                                        onOpenTarget = openTarget,
+                                        onOpenNewTab = openFilePicker,
+                                        onToggleSplit = { splitActive = false },
+                                        splitActive = true,
+                                        tabCount = targets.size,
+                                    )
+                                }
+                                Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(InkColors.Stroke))
+                                val secondTarget = targets[secondIndex]
+                                key("tab-$secondIndex-${secondTarget.uri}-${secondTarget.ephemeral}") {
+                                    ReaderScreen(
+                                        target = secondTarget,
+                                        onClose = { closeTabIndex(secondIndex) },
+                                        onMessage = showMessage,
+                                        modifier = Modifier.weight(1f),
+                                        onOpenTarget = openTarget,
+                                        onOpenNewTab = openFilePicker,
+                                        onToggleSplit = { splitActive = false },
+                                        splitActive = true,
+                                        tabCount = targets.size,
+                                    )
+                                }
+                            }
+                        } else {
+                            key("tab-$activeTabIndex-${currentTarget.uri}-${currentTarget.ephemeral}") {
+                                ReaderScreen(
+                                    target = currentTarget,
+                                    onClose = { closeTabIndex(activeTabIndex) },
+                                    onMessage = showMessage,
+                                    modifier = Modifier.weight(1f).fillMaxSize(),
+                                    onOpenTarget = openTarget,
+                                    onOpenNewTab = openFilePicker,
+                                    onToggleSplit = {
+                                        if (targets.size < 2) openFilePicker() else splitActive = !splitActive
+                                    },
+                                    splitActive = splitActive,
+                                    tabCount = targets.size,
+                                )
+                            }
+                        }
                     }
                 }
                 route == "settings" -> SettingsScreen(
@@ -183,12 +300,14 @@ fun InkDarkRoot(activity: MainActivity) {
                     onUpdateSettings = { transform -> app.prefs.update(transform) },
                     onMessage = showMessage,
                     onBack = { route = "home" },
+                    onClearContentIndex = { app.contentIndex.clear() },
                 )
                 route == "automation" -> AutomationScreen(
                     settings = settings,
                     entriesCount = entries.size,
                     prefs = app.prefs,
                     library = app.library,
+                    contentIndex = app.contentIndex,
                     lockManager = app.lockManager,
                     updateManager = app.updateManager,
                     onUpdateSettings = { transform -> app.prefs.update(transform) },
@@ -199,6 +318,8 @@ fun InkDarkRoot(activity: MainActivity) {
                 else -> HomeScreen(
                     entries = entries,
                     settings = settings,
+                    contentIndex = app.contentIndex,
+                    goalsStore = app.goals,
                     onOpenFile = openFilePicker,
                     onOpenEntry = { entry ->
                         openTarget(
@@ -220,6 +341,7 @@ fun InkDarkRoot(activity: MainActivity) {
                     onToggleFavorite = { uri -> app.library.toggleFavorite(uri) },
                     onRemoveEntry = { uri ->
                         app.library.remove(uri)
+                        app.contentIndex.remove(uri)
                         showMessage("Removed from library")
                     },
                     onOpenSettings = { route = "settings" },
@@ -375,5 +497,79 @@ private fun writeSharedText(context: Context, text: String): ReaderTarget? = run
 private fun cleanupSharedCache(context: Context) {
     runCatching {
         File(context.cacheDir, "shared").listFiles()?.forEach { it.delete() }
+    }
+}
+
+@Composable
+private fun ReaderTabStrip(
+    targets: List<ReaderTarget>,
+    activeIndex: Int,
+    splitActive: Boolean,
+    onSelect: (Int) -> Unit,
+    onClose: (Int) -> Unit,
+    onAdd: () -> Unit,
+    onToggleSplit: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(InkColors.Surface)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        targets.forEachIndexed { index, target ->
+            val selected = index == activeIndex
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) InkColors.InkBlue.copy(alpha = 0.18f) else InkColors.Card)
+                    .border(1.dp, if (selected) InkColors.InkBlue.copy(alpha = 0.55f) else InkColors.Stroke, RoundedCornerShape(10.dp))
+                    .clickable { onSelect(index) }
+                    .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = target.name,
+                    color = if (selected) InkColors.Text else InkColors.Muted,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(120.dp),
+                )
+                Text(
+                    text = "×",
+                    color = InkColors.Faint,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { onClose(index) }
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+            }
+        }
+        Text(
+            text = "+",
+            color = InkColors.InkBlueSoft,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onAdd)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+        Text(
+            text = if (splitActive) "One" else "Split",
+            color = if (splitActive) InkColors.Teal else InkColors.Muted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onToggleSplit)
+                .padding(horizontal = 9.dp, vertical = 6.dp),
+        )
     }
 }

@@ -174,6 +174,58 @@ fun SettingsScreen(
                             updateDefaults(defaults.copy(keepScreenOn = value))
                         },
                     )
+                    SwitchRow(
+                        title = "Regex search by default",
+                        subtitle = "New in-document searches start in regular-expression mode (the .* button still toggles)",
+                        checked = settings.defaultSearchRegex,
+                        onChange = { value -> onUpdate { it.copy(defaultSearchRegex = value) } },
+                    )
+                }
+
+                // ---------- Library index ----------
+                SectionLabel("Library · content search")
+                InkCard(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SwitchRow(
+                        title = "Index opened files",
+                        subtitle = "Keep a small local excerpt of each opened text document so the library can search inside files",
+                        checked = settings.indexLibraryContents,
+                        onChange = { value -> onUpdate { it.copy(indexLibraryContents = value) } },
+                    )
+                    SwitchRow(
+                        title = "Hide content snippets",
+                        subtitle = "Search still matches file contents, but results don't show quoted text in the library",
+                        checked = settings.librarySnippetPrivacy,
+                        onChange = { value -> onUpdate { it.copy(librarySnippetPrivacy = value) } },
+                    )
+                    Text(
+                        text = "The index stays in InkDark's private app folder, is capped at about 120 files / 2.4 MB, and is never indexed while incognito is on.",
+                        color = InkColors.Muted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+
+                // ---------- Reading goals ----------
+                SectionLabel("Reading goals")
+                InkCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SwitchRow(
+                        title = "Daily reading goal",
+                        subtitle = "Show today's minutes and streak on the home screen",
+                        checked = settings.goalsEnabled,
+                        onChange = { value -> onUpdate { it.copy(goalsEnabled = value) } },
+                    )
+                    if (settings.goalsEnabled) {
+                        SliderRow(
+                            label = "Daily target",
+                            value = settings.dailyReadingMinutes.toFloat(),
+                            range = 5f..120f,
+                            steps = 10,
+                            onValueChange = { v -> onUpdate { it.copy(dailyReadingMinutes = v.roundToInt().coerceIn(1, 240)) } },
+                            valueText = "${settings.dailyReadingMinutes} min",
+                            accent = InkColors.Teal,
+                        )
+                    }
                 }
 
                 // ---------- Night schedule ----------

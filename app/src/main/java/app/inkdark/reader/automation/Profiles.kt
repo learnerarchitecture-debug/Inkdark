@@ -20,15 +20,15 @@ object AutoProfiles {
     )
 
     val profiles: List<Profile> = listOf(
-        Profile(FormatGroup.TEXT, "Plain text", "Serif type, 17sp, comfortable line height"),
-        Profile(FormatGroup.LOG, "Logs", "Monospace 13sp · line numbers · level tinting"),
-        Profile(FormatGroup.MARKDOWN, "Markdown", "Rendered view with serif reading type"),
+        Profile(FormatGroup.TEXT, "Plain text", "Serif type, 17sp, comfortable line height · editable, exportable, printable"),
+        Profile(FormatGroup.LOG, "Logs", "Monospace 13sp · line numbers · level tinting · regex, filters, timestamps and tail"),
+        Profile(FormatGroup.MARKDOWN, "Markdown", "Rendered view with serif reading type · outline and notes"),
         Profile(FormatGroup.HTML, "HTML", "Offline reader mode · theme-matched CSS · original pinch zoom"),
-        Profile(FormatGroup.JSON, "JSON", "Validated tree view · monospace raw fallback"),
-        Profile(FormatGroup.XML, "XML", "Collapsible tree · malformed input shown with line/column"),
-        Profile(FormatGroup.CSV, "CSV / TSV", "Table view with sticky header · delimiter auto-detect"),
-        Profile(FormatGroup.CODE, "Code", "Monospace 13sp · line numbers · wrap off"),
-        Profile(FormatGroup.PDF, "PDF", "White rendered pages on-device · pinch zoom · page overview · text layer view"),
+        Profile(FormatGroup.JSON, "JSON", "Validated tree view · JSONPath queries · copy path/value · monospace raw fallback"),
+        Profile(FormatGroup.XML, "XML", "Collapsible tree · XPath queries · malformed input shown with line/column"),
+        Profile(FormatGroup.CSV, "CSV / TSV", "Table view with sticky header · sort, filter, stats, freeze column and copy tools"),
+        Profile(FormatGroup.CODE, "Code", "Monospace 13sp · line numbers · wrap off · regex search and diff compare"),
+        Profile(FormatGroup.PDF, "PDF", "White rendered pages on-device · pinch zoom · page overview · two-page mode · text layer view"),
         Profile(FormatGroup.EPUB, "EPUB", "Chapters extracted in spine order · serif reading type"),
         Profile(FormatGroup.MOBI, "MOBI", "Unencrypted text extracted on-device · serif reading type"),
         Profile(FormatGroup.WORD, "Word", "DOC/DOCX/ODT/RTF text and tables · serif reading type"),

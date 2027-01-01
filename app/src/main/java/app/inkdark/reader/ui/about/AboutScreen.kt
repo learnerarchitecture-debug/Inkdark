@@ -186,10 +186,10 @@ fun AboutScreen(
                         badges = listOf("ZIP", "7Z", "TAR"),
                         color = InkColors.InkBlue,
                         title = "Archives",
-                        detail = "ZIP, TAR, GZ, TGZ, BZ2, XZ and 7z archives list their contents and preview text, documents and images on-device.",
+                        detail = "ZIP, TAR, GZ, TGZ, BZ2, XZ and 7z archives list their contents and preview text, documents and images on-device. Password-protected ZIP (traditional ZipCrypto) and 7z archives ask for the password and decrypt in memory; the password is never saved.",
                     )
                     Text(
-                        text = "Honest limits: scanned PDFs render as page images without OCR, so their text isn't searchable or selectable. Encrypted or DRM-protected files aren't opened. Legacy DOC/XLS/PPT extraction is best-effort. RAR is proprietary and refused with a clear message.",
+                        text = "Honest limits: InkDark does not bundle an offline OCR engine, so scanned PDFs and images render as page pixels without searchable text; any text layer already embedded in a PDF is still used. Encrypted or DRM-protected PDFs and e-books aren't opened. Traditional ZipCrypto-protected ZIP files and password-protected 7z archives can be unlocked with a password you type; AES ZIP and other DRM formats are refused. Legacy DOC/XLS/PPT extraction is best-effort. RAR is proprietary and refused with a clear message.",
                         color = InkColors.Muted,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -204,13 +204,19 @@ fun AboutScreen(
                         icon = Icons.Rounded.AutoStories,
                         accent = InkColors.InkBlueSoft,
                         title = "Reading Mode Suite",
-                        detail = "White Paper page by default for every format, plus Void, AMOLED, Sepia and Gray themes · warm night filter off by default · extra dim · serif/sans/mono type with size and line-height controls · direct pinch-to-zoom (1×–3×) in all text-based views · focus ruler · word wrap and line numbers · keep screen on · per-file settings memory.",
+                        detail = "White Paper page by default for every format, plus Void, AMOLED, Sepia, Gray and custom colours · warm night filter off by default · extra dim · serif/sans/mono type with size and line-height controls · imported TTF/OTF fonts · direct pinch-to-zoom (1×–3×) in all text-based views · focus ruler · word wrap and line numbers · side margins, edge tap zones, volume-key paging and toolbar side · keep screen on · per-file settings memory.",
                     )
                     SpecRow(
                         icon = Icons.Rounded.Bolt,
                         accent = InkColors.Ember,
-                        title = "Automation",
-                        detail = "Per-format smart profiles · auto-resume to the exact position · optional auto-night schedule (off by default) · auto-scroll at five speed levels · read-aloud with the offline system TTS engine · JSON backup and restore through the system file picker · signed updates from the official release channel with checksum and signer verification.",
+                        title = "Reader power tools",
+                        detail = "Notes and highlights · best-effort outlines · document inspector with SHA-256 · local full-text library search · multi-document tabs and split view · text editor with save-as and in-place save when the provider allows it · export and system print · line diff compare · JSONPath and XPath queries · CSV sort/filter/stats/freeze/copy · log levels, timestamps, tail and regex search · password-protected ZIP (ZipCrypto) and 7z archives · JSON backup and restore · signed updates with checksum and signer verification.",
+                    )
+                    SpecRow(
+                        icon = Icons.Rounded.CloudOff,
+                        accent = InkColors.Teal,
+                        title = "Automation & read-aloud",
+                        detail = "Per-format smart profiles · auto-resume to the exact position · optional auto-night schedule (off by default) · auto-scroll at five speed levels · read-aloud with the offline system TTS engine, including speed, pitch, voice, sleep timer and resume position · optional local reading goals and streaks · no accounts, no sync and no notifications.",
                     )
                     SpecRow(
                         icon = Icons.Rounded.GppGood,

@@ -6,11 +6,15 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.toFontFamily
 import androidx.compose.ui.unit.sp
 import app.inkdark.reader.core.ReaderFont
+import app.inkdark.reader.core.ReaderPrefs
 import app.inkdark.reader.engines.code.SyntaxPalette
+import java.io.File
 
 /** Brand palette from branding/generate_brand_assets.py */
 object InkColors {
@@ -82,6 +86,25 @@ object PageThemes {
     // Paper (white) is the normal default; an unknown theme id also falls back to white.
     fun byId(id: String?): PagePalette = all.firstOrNull { it.id == id } ?: Paper
 
+    /** Builds a user-colour palette. Invalid or missing colours fall back to Paper/Void tones. */
+    fun custom(background: String?, text: String?, accent: String?): PagePalette {
+        val bg = parseColor(background) ?: Paper.bg
+        val fg = parseColor(text) ?: if (isLightColor(bg)) Paper.fg else Void.fg
+        val accentColor = parseColor(accent) ?: if (isLightColor(bg)) Paper.accent else Void.accent
+        val light = isLightColor(bg)
+        return PagePalette(
+            id = "custom",
+            label = "Custom",
+            bg = bg,
+            fg = fg,
+            muted = fg.copy(alpha = 0.62f),
+            surface = if (light) bg.darken(0.045f) else bg.lighten(0.055f),
+            divider = if (light) bg.darken(0.12f) else bg.lighten(0.14f),
+            accent = accentColor,
+            isLight = light,
+        )
+    }
+
     // Swatch backgrounds for the theme picker (always legible preview cards)
     fun swatchBg(p: PagePalette): Color = when (p.id) {
         "amoled" -> Color(0xFF000000)
@@ -89,6 +112,43 @@ object PageThemes {
         else -> p.bg
     }
 }
+
+/** Accepts #RGB, #RRGGBB and bare RRGGBB; returns null for anything else. */
+fun parseColor(raw: String?): Color? {
+    val value = raw?.trim()?.removePrefix("#")?.uppercase() ?: return null
+    if (value.isBlank()) return null
+    val expanded = if (value.length == 3) value.map { "$it$it" }.joinToString("") else value
+    if (expanded.length != 6 || expanded.any { it !in "0123456789ABCDEF" }) return null
+    val rgb = expanded.toLong(16)
+    return Color(
+        red = ((rgb shr 16) and 0xFF) / 255f,
+        green = ((rgb shr 8) and 0xFF) / 255f,
+        blue = (rgb and 0xFF) / 255f,
+        alpha = 1f,
+    )
+}
+
+private fun isLightColor(color: Color): Boolean {
+    // Relative luminance (sRGB); above 0.55 is treated as a light page.
+    val r = color.red
+    val g = color.green
+    val b = color.blue
+    return (0.2126f * r + 0.7152f * g + 0.0722f * b) > 0.55f
+}
+
+private fun Color.darken(amount: Float): Color = Color(
+    red * (1f - amount),
+    green * (1f - amount),
+    blue * (1f - amount),
+    alpha,
+)
+
+private fun Color.lighten(amount: Float): Color = Color(
+    red + (1f - red) * amount,
+    green + (1f - green) * amount,
+    blue + (1f - blue) * amount,
+    alpha,
+)
 
 val DarkSyntaxPalette = SyntaxPalette(
     keyword = Color(0xFFA9BEFF),
@@ -119,6 +179,24 @@ val ReaderFont.family: FontFamily
         ReaderFont.SERIF -> FontFamily.Serif
         ReaderFont.MONO -> FontFamily.Monospace
     }
+
+/**
+ * Resolves the reading font family. When the user imported a TTF/OTF font through the system
+ * picker, InkDark copies it into its private files directory and loads it from there; the base
+ * Sans/Serif/Mono choice is used if the file is missing or can't be parsed.
+ */
+fun readerFontFamily(prefs: ReaderPrefs, context: android.content.Context): FontFamily {
+    val base = prefs.font.family
+    val path = prefs.customFont.trim()
+    if (path.isBlank()) return base
+    val file = File(path)
+    if (!file.exists() || file.length() <= 0 || file.length() > 32L * 1024 * 1024) return base
+    return runCatching {
+        val typeface = android.graphics.Typeface.createFromFile(file)
+        if (typeface == null) return@runCatching base
+        Font(file).toFontFamily()
+    }.getOrDefault(base)
+}
 
 /** Material color scheme for badges and format accents. */
 fun badgeColor(group: String, badge: String): Color = when (badge.uppercase()) {

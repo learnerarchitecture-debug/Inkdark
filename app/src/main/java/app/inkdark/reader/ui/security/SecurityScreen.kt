@@ -76,6 +76,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.inkdark.reader.core.AppSettings
 import app.inkdark.reader.core.StorageAccess
 import app.inkdark.reader.security.AppLockStore
+import app.inkdark.reader.security.ClipboardGuard
 import app.inkdark.reader.security.LOCK_PIN_MAX
 import app.inkdark.reader.security.LOCK_PIN_MIN
 import app.inkdark.reader.security.LockConfig
@@ -134,6 +135,7 @@ fun SecurityScreen(
     onMessage: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onClearContentIndex: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val rawStorageState = rememberRawStorageGranted()
@@ -500,6 +502,32 @@ fun SecurityScreen(
                             onUpdateSettings { it.copy(incognito = value) }
                             onMessage(if (value) "Incognito is on — reading leaves no trace" else "Incognito is off")
                         },
+                    )
+                    OutlineButton(
+                        text = "Clear clipboard now",
+                        icon = Icons.Rounded.ContentCopy,
+                        onClick = {
+                            ClipboardGuard.clearNow(context)
+                            onMessage("Clipboard cleared")
+                        },
+                        accent = InkColors.Teal,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                    OutlineButton(
+                        text = "Clear local content index",
+                        icon = Icons.Rounded.CloudOff,
+                        onClick = {
+                            onClearContentIndex()
+                            onMessage("Content index cleared — library search will only match names and formats")
+                        },
+                        accent = InkColors.Ember,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "The index only holds short excerpts of files you opened with indexing on. Incognito files are never indexed.",
+                        color = InkColors.Faint,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
                     )
                 }
 

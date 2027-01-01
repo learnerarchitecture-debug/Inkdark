@@ -3,6 +3,7 @@ package app.inkdark.reader.engines.archive
 import app.inkdark.reader.core.DocFormat
 import app.inkdark.reader.engines.docs.ByteHelpers
 import app.inkdark.reader.engines.docs.ExtractionException
+import org.apache.commons.compress.PasswordRequiredException
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
@@ -11,9 +12,17 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
+import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
 import java.util.zip.ZipInputStream
 
-data class ArchiveEntry(val name: String, val size: Long)
+data class ArchiveEntry(val name: String, val size: Long, val encrypted: Boolean = false)
+
+/** Thrown when a protected ZIP/7z needs the user's password. The password is never stored. */
+class ArchivePasswordRequiredException(
+    message: String,
+    val format: String,
+) : ExtractionException(message)
 
 data class ArchiveListing(
     val entries: List<ArchiveEntry>,
@@ -33,19 +42,25 @@ object ArchiveReader {
     const val PREVIEW_CAP = 16 * 1024 * 1024
     private const val DECOMPRESS_CAP = 64 * 1024 * 1024
 
-    fun list(bytes: ByteArray, format: DocFormat, fileName: String? = null, scratchDir: File? = null): ArchiveListing {
+    fun list(
+        bytes: ByteArray,
+        format: DocFormat,
+        fileName: String? = null,
+        scratchDir: File? = null,
+        password: String? = null,
+    ): ArchiveListing {
         if (bytes.isEmpty()) throw ExtractionException("This archive is empty.")
         return when (format.badge.uppercase()) {
-            "ZIP" -> listZip(bytes)
+            "ZIP" -> listZip(bytes, password)
             "TAR" -> listTar(bytes)
             "GZ", "TGZ", "BZ2", "XZ" -> listSingleStream(bytes, format, fileName)
-            "7Z" -> list7z(bytes, scratchDir)
+            "7Z" -> list7z(bytes, scratchDir, password)
             "RAR" -> throw unsupported()
             else -> when {
-                isZip(bytes) -> listZip(bytes)
+                isZip(bytes) -> listZip(bytes, password)
                 looksLikeTar(bytes) -> listTar(bytes)
                 isGzip(bytes) || isBz2(bytes) || isXz(bytes) -> listSingleStream(bytes, format, fileName)
-                is7z(bytes) -> list7z(bytes, scratchDir)
+                is7z(bytes) -> list7z(bytes, scratchDir, password)
                 else -> throw ExtractionException("This doesn't look like a ZIP, TAR, GZ, BZ2, XZ or 7Z archive InkDark can read.")
             }
         }
@@ -58,20 +73,21 @@ object ArchiveReader {
         fileName: String? = null,
         cap: Int = PREVIEW_CAP,
         scratchDir: File? = null,
+        password: String? = null,
     ): ByteArray {
         if (bytes.isEmpty()) throw ExtractionException("This archive is empty.")
         val badge = format.badge.uppercase()
         return when (badge) {
-            "ZIP" -> readZipEntry(bytes, entryName, cap)
+            "ZIP" -> readZipEntry(bytes, entryName, cap, password)
             "TAR" -> readTarEntry(bytes, entryName, cap)
             "GZ", "TGZ", "BZ2", "XZ" -> readSingleStreamEntry(bytes, format, fileName, entryName, cap)
-            "7Z" -> read7zEntry(bytes, entryName, cap, scratchDir)
+            "7Z" -> read7zEntry(bytes, entryName, cap, scratchDir, password)
             "RAR" -> throw unsupported()
             else -> when {
-                isZip(bytes) -> readZipEntry(bytes, entryName, cap)
+                isZip(bytes) -> readZipEntry(bytes, entryName, cap, password)
                 looksLikeTar(bytes) -> readTarEntry(bytes, entryName, cap)
                 isGzip(bytes) || isBz2(bytes) || isXz(bytes) -> readSingleStreamEntry(bytes, format, fileName, entryName, cap)
-                is7z(bytes) -> read7zEntry(bytes, entryName, cap, scratchDir)
+                is7z(bytes) -> read7zEntry(bytes, entryName, cap, scratchDir, password)
                 else -> throw ExtractionException("This doesn't look like a ZIP, TAR, GZ, BZ2, XZ or 7Z archive InkDark can read.")
             }
         }
@@ -89,13 +105,21 @@ object ArchiveReader {
         bytes.size >= 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte() &&
             (bytes[2] == 0x03.toByte() || bytes[2] == 0x05.toByte() || bytes[2] == 0x07.toByte())
 
-    private fun listZip(bytes: ByteArray): ArchiveListing {
+    private fun listZip(bytes: ByteArray, password: String?): ArchiveListing {
         val eocd = findEocd(bytes)
         if (eocd >= 0) {
             val parsed = parseCentralDirectory(bytes, eocd)
-            if (parsed != null) return parsed
+            if (parsed != null) {
+                if (parsed.entries.any { it.encrypted } && password.isNullOrBlank()) {
+                    throw ArchivePasswordRequiredException(
+                        "This ZIP archive is password-protected. Enter its password to list and preview files.",
+                        "ZIP",
+                    )
+                }
+                return parsed
+            }
         }
-        return fallbackZipStream(bytes)
+        return fallbackZipStream(bytes, password)
     }
 
     private fun findEocd(bytes: ByteArray): Int {
@@ -122,7 +146,25 @@ object ArchiveReader {
         return v
     }
 
+    private class ZipEntryInfo(
+        val entry: ArchiveEntry,
+        val method: Int,
+        val crc: Long,
+        val compressedSize: Long,
+        val localOffset: Int,
+        val aes: Boolean = false,
+    )
+
     private fun parseCentralDirectory(bytes: ByteArray, eocd: Int): ArchiveListing? {
+        val infos = parseZipCentrals(bytes, eocd) ?: return null
+        val files = infos.filter { !it.entry.name.endsWith("/") }
+        val entries = files.take(MAX_ENTRIES).map { it.entry }
+        val totalFiles = files.size
+        val note = if (totalFiles > entries.size) "Showing the first ${entries.size} of $totalFiles files" else null
+        return ArchiveListing(entries, note, totalFiles)
+    }
+
+    private fun parseZipCentrals(bytes: ByteArray, eocd: Int): List<ZipEntryInfo>? {
         var reportedTotal: Long = ByteHelpers.u16le(bytes, eocd + 10).toLong()
         var cdSize: Long = ByteHelpers.u32le(bytes, eocd + 12).toLong() and 0xFFFFFFFFL
         var cdOffset: Long = ByteHelpers.u32le(bytes, eocd + 16).toLong() and 0xFFFFFFFFL
@@ -139,22 +181,25 @@ object ArchiveReader {
             }
         }
         if (cdOffset < 0 || cdSize < 0 || cdOffset + cdSize > bytes.size || cdOffset > Int.MAX_VALUE) return null
-        val entries = ArrayList<ArchiveEntry>()
+        val infos = ArrayList<ZipEntryInfo>()
         var p = cdOffset.toInt()
         val end = (cdOffset + cdSize).toInt()
-        var totalFiles = 0
         var parsedAny = false
-        while (p + 46 <= end && entries.size < MAX_ENTRIES) {
+        while (p + 46 <= end && infos.size < MAX_ENTRIES) {
             if (ByteHelpers.u32le(bytes, p) != 0x02014B50) break
+            val flags = ByteHelpers.u16le(bytes, p + 8)
             val method = ByteHelpers.u16le(bytes, p + 10)
+            val crc = ByteHelpers.u32le(bytes, p + 16).toLong() and 0xFFFFFFFFL
             var compSize = ByteHelpers.u32le(bytes, p + 20).toLong() and 0xFFFFFFFFL
             var uncompSize = ByteHelpers.u32le(bytes, p + 24).toLong() and 0xFFFFFFFFL
             val nameLen = ByteHelpers.u16le(bytes, p + 28)
             val extraLen = ByteHelpers.u16le(bytes, p + 30)
             val commentLen = ByteHelpers.u16le(bytes, p + 32)
+            val localOffset = ByteHelpers.u32le(bytes, p + 42)
             val nameStart = p + 46
             if (nameStart + nameLen + extraLen + commentLen > end) break
             val name = String(bytes, nameStart, nameLen, Charsets.UTF_8).replace('\\', '/')
+            var aes = false
             if (uncompSize == 0xFFFFFFFFL || compSize == 0xFFFFFFFFL || method == 0xFFFF) {
                 var ep = nameStart + nameLen
                 val extraEnd = ep + extraLen
@@ -173,29 +218,34 @@ object ArchiveReader {
                             compSize = readU64(bytes, q)
                             q += 8
                         }
+                    } else if (id == 0x9901) {
+                        aes = true
                     }
                     ep += 4 + sz
                 }
             }
             parsedAny = true
             if (!name.endsWith("/")) {
-                totalFiles++
-                if (entries.size < MAX_ENTRIES) {
-                    entries += ArchiveEntry(name, uncompSize.coerceAtLeast(0L))
-                }
+                infos += ZipEntryInfo(
+                    entry = ArchiveEntry(
+                        name = name,
+                        size = uncompSize.coerceAtLeast(0L),
+                        encrypted = flags and 0x1 != 0 || aes,
+                    ),
+                    method = method,
+                    crc = crc,
+                    compressedSize = compSize,
+                    localOffset = localOffset,
+                    aes = aes,
+                )
             }
             p = nameStart + nameLen + extraLen + commentLen
         }
         if (!parsedAny && reportedTotal > 0) return null
-        val notes = ArrayList<String>()
-        if (totalFiles > entries.size) {
-            notes += "Showing the first ${entries.size} of $totalFiles files"
-        }
-        val note = notes.joinToString(" · ").takeIf { it.isNotEmpty() }
-        return ArchiveListing(entries, note, totalFiles)
+        return infos
     }
 
-    private fun fallbackZipStream(bytes: ByteArray): ArchiveListing {
+    private fun fallbackZipStream(bytes: ByteArray, password: String?): ArchiveListing {
         val entries = ArrayList<ArchiveEntry>()
         var failed = false
         try {
@@ -209,7 +259,13 @@ object ArchiveReader {
                     zis.closeEntry()
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (password.isNullOrBlank() && e.message?.contains("encrypt", ignoreCase = true) == true) {
+                throw ArchivePasswordRequiredException(
+                    "This ZIP archive is password-protected. Enter its password to list and preview files.",
+                    "ZIP",
+                )
+            }
             failed = true
         }
         if (entries.isEmpty() && failed) {
@@ -219,8 +275,25 @@ object ArchiveReader {
         return ArchiveListing(entries, note, entries.size)
     }
 
-    private fun readZipEntry(bytes: ByteArray, entryName: String, cap: Int): ByteArray {
+    private fun readZipEntry(bytes: ByteArray, entryName: String, cap: Int, password: String?): ByteArray {
         val wanted = entryName.replace('\\', '/')
+        val eocd = findEocd(bytes)
+        if (eocd >= 0) {
+            val infos = parseZipCentrals(bytes, eocd)
+            if (infos != null) {
+                val info = infos.firstOrNull { it.entry.name == wanted }
+                if (info != null) {
+                    if (info.entry.encrypted && password.isNullOrBlank()) {
+                        throw ArchivePasswordRequiredException(
+                            "This ZIP entry is password-protected. Enter the archive password to preview it.",
+                            "ZIP",
+                        )
+                    }
+                    return readZipEntryInfo(bytes, info, cap, password)
+                }
+            }
+        }
+        // Stream fallback for archives without a usable central directory.
         try {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
                 while (true) {
@@ -246,10 +319,64 @@ object ArchiveReader {
             }
         } catch (e: ExtractionException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (password.isNullOrBlank() && e.message?.contains("encrypt", ignoreCase = true) == true) {
+                throw ArchivePasswordRequiredException(
+                    "This ZIP entry is password-protected. InkDark couldn't locate its central directory to decrypt it.",
+                    "ZIP",
+                )
+            }
             throw ExtractionException("This archive entry couldn't be read — the ZIP file may be damaged.")
         }
         throw ExtractionException("That entry couldn't be found inside this archive.")
+    }
+
+    private fun readZipEntryInfo(bytes: ByteArray, info: ZipEntryInfo, cap: Int, password: String?): ByteArray {
+        val offset = info.localOffset
+        if (offset < 0 || offset + 30 > bytes.size || ByteHelpers.u32le(bytes, offset) != 0x04034B50) {
+            throw ExtractionException("This ZIP entry's local header couldn't be read.")
+        }
+        val flags = ByteHelpers.u16le(bytes, offset + 6)
+        val method = ByteHelpers.u16le(bytes, offset + 8)
+        val nameLen = ByteHelpers.u16le(bytes, offset + 26)
+        val extraLen = ByteHelpers.u16le(bytes, offset + 28)
+        val dataStart = offset + 30 + nameLen + extraLen
+        val compSize = if (info.compressedSize in 1..Int.MAX_VALUE) info.compressedSize.toInt() else -1
+        if (compSize < 0 || dataStart + compSize > bytes.size) {
+            throw ExtractionException("This ZIP entry's compressed size couldn't be read.")
+        }
+        if (info.aes || method == 99) {
+            throw ExtractionException("This ZIP entry uses AES encryption, which InkDark can't decrypt yet. Traditional ZipCrypto-protected ZIP files are supported.")
+        }
+        val raw = bytes.copyOfRange(dataStart, dataStart + compSize)
+        val decrypted = if (info.entry.encrypted) {
+            if (password.isNullOrBlank()) {
+                throw ArchivePasswordRequiredException("This ZIP entry is password-protected.", "ZIP")
+            }
+            ZipCryptoInputStream(ByteArrayInputStream(raw), password, info.crc, info.entry.size.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                .use { it.readBytes() }
+        } else {
+            raw
+        }
+        if (decrypted.size > cap) throw ExtractionException(tooBigMessage(cap))
+        return if (method == 8) {
+            // ZIP DEFLATE is raw deflate without a zlib header, so use a raw Inflater.
+            InflaterInputStream(ByteArrayInputStream(decrypted), Inflater(true)).use { input ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(32 * 1024)
+                while (true) {
+                    val r = input.read(buf)
+                    if (r < 0) break
+                    if (out.size() + r > cap) throw ExtractionException(tooBigMessage(cap))
+                    out.write(buf, 0, r)
+                }
+                out.toByteArray()
+            }
+        } else if (method == 0) {
+            decrypted
+        } else {
+            throw ExtractionException("This ZIP entry uses compression method $method, which InkDark can't read.")
+        }
     }
 
     // ---------------------------------------------------------------------------------------
@@ -529,12 +656,12 @@ object ArchiveReader {
         return f
     }
 
-    private fun list7z(bytes: ByteArray, scratchDir: File?): ArchiveListing {
+    private fun list7z(bytes: ByteArray, scratchDir: File?, password: String?): ArchiveListing {
         val file = writeScratch(bytes, scratchDir)
         try {
             val entries = ArrayList<ArchiveEntry>()
             var total = 0
-            SevenZFile(file).use { sevenZ ->
+            open7z(file, password).use { sevenZ ->
                 var entry = sevenZ.nextEntry
                 while (entry != null) {
                     if (!entry.isDirectory) {
@@ -550,17 +677,22 @@ object ArchiveReader {
             return ArchiveListing(entries, note, total)
         } catch (e: ExtractionException) {
             throw e
+        } catch (_: PasswordRequiredException) {
+            throw ArchivePasswordRequiredException(
+                "This 7Z archive is password-protected. Enter its password to list and preview files.",
+                "7Z",
+            )
         } catch (_: Exception) {
-            throw ExtractionException("This 7Z archive is damaged or uses a compression method InkDark can't read.")
+            throw ExtractionException("This 7Z archive is damaged, uses a compression method InkDark can't read, or needs a different password.")
         } finally {
             file.delete()
         }
     }
 
-    private fun read7zEntry(bytes: ByteArray, entryName: String, cap: Int, scratchDir: File?): ByteArray {
+    private fun read7zEntry(bytes: ByteArray, entryName: String, cap: Int, scratchDir: File?, password: String?): ByteArray {
         val file = writeScratch(bytes, scratchDir)
         try {
-            SevenZFile(file).use { sevenZ ->
+            open7z(file, password).use { sevenZ ->
                 var entry = sevenZ.nextEntry
                 while (entry != null) {
                     if (!entry.isDirectory && entry.name.replace('\\', '/') == entryName) {
@@ -571,13 +703,21 @@ object ArchiveReader {
             }
         } catch (e: ExtractionException) {
             throw e
+        } catch (_: PasswordRequiredException) {
+            throw ArchivePasswordRequiredException(
+                "This 7Z entry is password-protected. Enter the archive password to preview it.",
+                "7Z",
+            )
         } catch (_: Exception) {
-            throw ExtractionException("This 7Z archive entry couldn't be read — the file may be damaged.")
+            throw ExtractionException("This 7Z archive entry couldn't be read — the file may be damaged or the password is wrong.")
         } finally {
             file.delete()
         }
         throw ExtractionException("That entry couldn't be found inside this archive.")
     }
+
+    private fun open7z(file: File, password: String?): SevenZFile =
+        if (password.isNullOrBlank()) SevenZFile(file) else SevenZFile(file, password.toCharArray())
 
     private fun tooBigMessage(cap: Int): String {
         val mb = (cap / (1024 * 1024)).coerceAtLeast(1)
