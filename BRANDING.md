@@ -16,7 +16,7 @@ night reading. Nothing shouts, nothing blinks, nothing sells.
 | Tagline | *Read anything. Stay in the dark.* |
 | Package / app ID | `app.inkdark.reader` |
 | Debug app ID | `app.inkdark.reader.debug` (label "InkDark debug") |
-| Version 1.3.1 label | v1.3.1 · local-first · signed updates |
+| Version 1.3.2 label | v1.3.2 · local-first · signed updates |
 
 **Tagline usage:** set in sentence case after an em dash or on its own line under the wordmark.
 Never paraphrase it as "read everything" — InkDark reads the document, e-book, image and
@@ -106,10 +106,10 @@ of `branding/generate_brand_assets.py`.
 | Theme | Background | Foreground | Accent | Light? |
 | --- | --- | --- | --- | --- |
 | **Paper** (default) | `#FFFFFF` | `#1B1F27` | `#3B5BDB` | Yes |
-| **Void** | `#06080D` | `#E6ECF7` | `#6C8CFF` | No |
-| **AMOLED** | `#000000` | `#E4E9F2` | `#8FA8FF` | No |
+| **Void** | `#06080D` | `#F2F6FC` | `#6C8CFF` | No |
+| **AMOLED** | `#000000` | `#F8FAFC` | `#8FA8FF` | No |
 | **Sepia** | `#F2E6CD` | `#3B2E1E` | `#9C5B1D` | Yes |
-| **Gray** | `#1B1E24` | `#D9DEE7` | `#88A2FF` | No |
+| **Gray** | `#1B1E24` | `#EAEFF6` | `#88A2FF` | No |
 | **Custom** | user `#RRGGBB` | user `#RRGGBB` | user `#RRGGBB` | derived from background luminance |
 
 Dark page themes use `DarkSyntaxPalette` (keywords `#A9BEFF`, strings `#8FD6A8`, numbers

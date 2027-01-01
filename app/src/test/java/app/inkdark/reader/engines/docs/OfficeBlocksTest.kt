@@ -3,7 +3,9 @@ package app.inkdark.reader.engines.docs
 import app.inkdark.reader.core.Formats
 import app.inkdark.reader.core.FormatGroup
 import app.inkdark.reader.engines.markdown.MdBlock
+import app.inkdark.reader.engines.markdown.blocksSearchTexts
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,6 +52,22 @@ class OfficeBlocksTest {
             append("</w:tr>")
         }
         append("</w:tbl>")
+    }
+
+    private fun run(text: String, bold: Boolean = false, italic: Boolean = false, strike: Boolean = false): String {
+        val rPr = buildString {
+            append("<w:rPr>")
+            if (bold) append("<w:b/>")
+            if (italic) append("<w:i/>")
+            if (strike) append("<w:strike/>")
+            append("</w:rPr>")
+        }
+        return "<w:r>$rPr<w:t>$text</w:t></w:r>"
+    }
+
+    private fun paraRuns(style: String? = null, vararg runs: String): String {
+        val pPr = if (style != null) "<w:pPr><w:pStyle w:val=\"$style\"/></w:pPr>" else ""
+        return "<w:p>$pPr${runs.joinToString("")}</w:p>"
     }
 
     @Test
@@ -127,5 +145,62 @@ class OfficeBlocksTest {
         val out = DocumentExtractor.extract(Formats.fromName("report.docx")!!, bytes)
         assertTrue(out.text.contains("Title Here"))
         assertTrue(out.text.contains("a | b"))
+    }
+
+    @Test
+    fun `docx bold italic and strike runs become markdown markers`() {
+        val bytes = docx(
+            paraRuns(
+                null,
+                run("Hello "),
+                run("bold", bold = true),
+                run(" and "),
+                run("italic", italic = true),
+                run(" and "),
+                run("struck", strike = true),
+            ),
+        )
+        val blocks = OfficeExtractor.extractDocxBlocks(bytes)
+        val p = blocks.first { it is MdBlock.Paragraph } as MdBlock.Paragraph
+        assertEquals("Hello **bold** and *italic* and ~~struck~~", p.text)
+    }
+
+    @Test
+    fun `docx heading keeps inline bold`() {
+        val bytes = docx(paraRuns(style = "Heading1", run("Chapter "), run("One", bold = true)))
+        val blocks = OfficeExtractor.extractDocxBlocks(bytes)
+        val heading = blocks.first { it is MdBlock.Heading } as MdBlock.Heading
+        assertEquals(1, heading.level)
+        assertEquals("Chapter **One**", heading.text)
+    }
+
+    @Test
+    fun `docx table cells keep inline bold`() {
+        val cellBold = "<w:tc><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Total</w:t></w:r></w:p></w:tc>"
+        val cellPlain = "<w:tc><w:p><w:r><w:t>42</w:t></w:r></w:p></w:tc>"
+        val tbl = "<w:tbl><w:tr>$cellBold$cellPlain</w:tr><w:tr><w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>y</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+        val bytes = docx(tbl)
+        val blocks = OfficeExtractor.extractDocxBlocks(bytes)
+        val table = blocks.first { it is MdBlock.Table } as MdBlock.Table
+        assertEquals(listOf("**Total**", "42"), table.headers)
+    }
+
+    @Test
+    fun `plain text projection strips the emphasis markers`() {
+        val bytes = docx(paraRuns(null, run("Hello "), run("bold", bold = true), run(" world")))
+        val blocks = OfficeExtractor.extractDocxBlocks(bytes)
+        val projected = blocksSearchTexts(blocks).joinToString(" ")
+        assertFalse(projected.contains("**"))
+        assertFalse(projected.contains("*"))
+        assertTrue(projected.contains("Hello bold world"))
+    }
+
+    @Test
+    fun `docx off-valued bold flag stays plain`() {
+        val offRun = "<w:r><w:rPr><w:b w:val=\"0\"/></w:rPr><w:t>plain</w:t></w:r>"
+        val bytes = docx("<w:p>$offRun</w:p>")
+        val blocks = OfficeExtractor.extractDocxBlocks(bytes)
+        val p = blocks.first { it is MdBlock.Paragraph } as MdBlock.Paragraph
+        assertEquals("plain", p.text)
     }
 }

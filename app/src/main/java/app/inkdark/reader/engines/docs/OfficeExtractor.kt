@@ -158,6 +158,123 @@ object OfficeExtractor {
     }
 
     // ---------------------------------------------------------------------------------------
+    // DOCX inline emphasis — bold / italic / strike preserved as Markdown markers
+    // ---------------------------------------------------------------------------------------
+
+    /** One styled run of a paragraph: its text plus the bold/italic/strike state. */
+    private data class DocxRun(val text: String, val bold: Boolean, val italic: Boolean, val strike: Boolean)
+
+    /** Reads a w:b / w:i / w:strike toggle from a run-properties element (present-and-not-off = on). */
+    private fun docxRunFlag(rPr: Element?, name: String): Boolean {
+        if (rPr == null) return false
+        val el = rPr.children().firstOrNull { localOf(it) == name } ?: return false
+        val v = el.attr("w:val").trim()
+        return v.isEmpty() || v == "1" || v == "true" || v == "on"
+    }
+
+    /**
+     * Paragraph text with inline emphasis preserved as Markdown markers (**bold**, *italic*,
+     * ~~strike~~) so the block renderer shows the same bold/italic the Word document has. The
+     * plain-text projection ([stripInlineMarkdown]) removes the markers again for search and
+     * read-aloud, so indexing and TTS still see clean text.
+     */
+    private fun docxParagraphMarkdown(p: Element): String {
+        val runs = ArrayList<DocxRun>()
+        collectDocxRuns(p, runs)
+        return joinDocxRunsMarkdown(runs)
+    }
+
+    private fun collectDocxRuns(el: Element, runs: MutableList<DocxRun>) {
+        walkDocx(el, false, false, false, runs)
+    }
+
+    private fun walkDocx(node: Element, bold: Boolean, italic: Boolean, strike: Boolean, runs: MutableList<DocxRun>) {
+        for (child in node.children()) {
+            when (localOf(child)) {
+                "r" -> {
+                    val rPr = child.children().firstOrNull { localOf(it) == "rPr" }
+                    walkDocxRun(
+                        child,
+                        bold || docxRunFlag(rPr, "b"),
+                        italic || docxRunFlag(rPr, "i"),
+                        strike || docxRunFlag(rPr, "strike") || docxRunFlag(rPr, "dstrike"),
+                        runs,
+                    )
+                }
+                "txbxContent" -> {
+                    runs += DocxRun("\n", false, false, false)
+                    walkDocx(child, false, false, false, runs)
+                }
+                "drawing", "pict", "object" -> {
+                    for (tb in descendantsByLocal(child, "txbxContent")) {
+                        runs += DocxRun("\n", false, false, false)
+                        walkDocx(tb, false, false, false, runs)
+                    }
+                }
+                "del", "delText", "instrText", "fldChar", "commentReference",
+                "footnoteReference", "endnoteReference", "rPr", "pPr", "sectPr",
+                "bookmarkStart", "bookmarkEnd",
+                -> Unit
+                else -> walkDocx(child, bold, italic, strike, runs)
+            }
+        }
+    }
+
+    private fun walkDocxRun(r: Element, bold: Boolean, italic: Boolean, strike: Boolean, runs: MutableList<DocxRun>) {
+        for (rc in r.children()) {
+            when (localOf(rc)) {
+                "t" -> runs += DocxRun(rc.allText(), bold, italic, strike)
+                "tab" -> runs += DocxRun("\t", bold, italic, strike)
+                "br", "cr" -> runs += DocxRun("\n", bold, italic, strike)
+                "noBreakHyphen" -> runs += DocxRun("-", bold, italic, strike)
+                "txbxContent" -> {
+                    runs += DocxRun("\n", false, false, false)
+                    walkDocx(rc, false, false, false, runs)
+                }
+                "drawing", "pict", "object" -> {
+                    for (tb in descendantsByLocal(rc, "txbxContent")) {
+                        runs += DocxRun("\n", false, false, false)
+                        walkDocx(tb, false, false, false, runs)
+                    }
+                }
+                "rPr", "del", "delText", "instrText", "fldChar", "commentReference",
+                "footnoteReference", "endnoteReference",
+                -> Unit
+                else -> walkDocx(rc, bold, italic, strike, runs)
+            }
+        }
+    }
+
+    /** Merges adjacent same-style runs, then wraps each in Markdown emphasis markers. */
+    private fun joinDocxRunsMarkdown(runs: List<DocxRun>): String {
+        val merged = ArrayList<DocxRun>()
+        for (r in runs) {
+            if (r.text.isEmpty()) continue
+            val last = merged.lastOrNull()
+            if (last != null && last.bold == r.bold && last.italic == r.italic && last.strike == r.strike) {
+                merged[merged.lastIndex] = DocxRun(last.text + r.text, r.bold, r.italic, r.strike)
+            } else {
+                merged += r
+            }
+        }
+        val sb = StringBuilder()
+        for (r in merged) {
+            val t = r.text
+            if (t.isEmpty()) continue
+            if (t.isBlank()) {
+                sb.append(t)
+                continue
+            }
+            var body = t
+            if (r.strike) body = "~~$body~~"
+            if (r.italic) body = "*$body*"
+            if (r.bold) body = "**$body**"
+            sb.append(body)
+        }
+        return sb.toString()
+    }
+
+    // ---------------------------------------------------------------------------------------
     // DOCX — structured blocks (headings, paragraphs, lists and real tables)
     // ---------------------------------------------------------------------------------------
 
@@ -188,7 +305,7 @@ object OfficeExtractor {
             for (child in container.children()) {
                 when (localOf(child)) {
                     "p" -> {
-                        val text = docxParagraphText(child).trim()
+                        val text = docxParagraphMarkdown(child).trim()
                         val heading = docxHeadingLevel(child)
                         when {
                             heading != null -> {
@@ -253,7 +370,7 @@ object OfficeExtractor {
         return when (val lower = style.lowercase()) {
             "title" -> 1
             "subtitle" -> 2
-            else -> if (lower.startsWith("heading")) 1 else null
+            else -> if (lower.contains("heading") || lower.contains("head1") || lower.contains("chapter")) 1 else null
         }
     }
 
@@ -270,7 +387,7 @@ object OfficeExtractor {
                 val cellText = StringBuilder()
                 for (p in tc.children().filter { localOf(it) == "p" }) {
                     if (cellText.isNotEmpty()) cellText.append(' ')
-                    cellText.append(docxParagraphText(p).replace('\n', ' ').trim())
+                    cellText.append(docxParagraphMarkdown(p).replace('\n', ' ').trim())
                 }
                 cellText.toString().trim()
             }

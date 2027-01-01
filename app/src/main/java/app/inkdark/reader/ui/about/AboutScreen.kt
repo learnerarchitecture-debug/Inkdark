@@ -174,7 +174,7 @@ fun AboutScreen(
                         badges = listOf("PDF", "EPUB", "DOCX", "XLS"),
                         color = Color(0xFFFF8B7A),
                         title = "Books & documents",
-                        detail = "PDFs render real white pages on-device (text, images and layout) with pinch-to-zoom right on the page list, pan, a page overview and a text-layer view. Word DOCX/ODT documents render as structured pages — headings, lists and real tables — with a plain-text fallback. Text, code, Markdown, HTML reader, JSON/XML trees, CSV/TSV, EPUB and unencrypted MOBI books, Word (DOC/RTF), Excel (XLSX/XLS) and PowerPoint (PPTX/PPT) are read on-device, with direct pinch-to-zoom (1×–3×) that reflows text and keeps everything crisp; HTML Original keeps its built-in pinch zoom.",
+                        detail = "PDFs render real white pages on-device (text, images and layout) with pinch-to-zoom right on the page list, pan, a page overview and a text-layer view. Word DOCX/ODT documents render as structured pages — headings, lists, real tables and inline bold/italic — with a plain-text fallback. Printing a rendered document keeps headings, emphasis and table grids. Text, code, Markdown, HTML reader, JSON/XML trees, CSV/TSV, EPUB and unencrypted MOBI books, Word (DOC/RTF), Excel (XLSX/XLS) and PowerPoint (PPTX/PPT) are read on-device, with direct pinch-to-zoom (1×–3×) that reflows text and keeps everything crisp; HTML Original keeps its built-in pinch zoom.",
                     )
                     FormatLine(
                         badges = listOf("PNG", "JPG", "WEBP"),

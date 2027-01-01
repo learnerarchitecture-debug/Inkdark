@@ -95,6 +95,7 @@ import app.inkdark.reader.InkDarkApp
 import app.inkdark.reader.automation.AutoProfiles
 import app.inkdark.reader.core.DocFormat
 import app.inkdark.reader.core.DocumentLoader
+import app.inkdark.reader.core.BlockPrintAdapter
 import app.inkdark.reader.core.DocumentSaver
 import app.inkdark.reader.core.FontImport
 import app.inkdark.reader.core.FormatGroup
@@ -1032,20 +1033,32 @@ fun ReaderScreen(
 
     fun printText() {
         val text = ready?.text
-        if (text.isNullOrBlank()) {
+        val structured = blocks
+        if (text.isNullOrBlank() && structured.isNullOrEmpty()) {
             onMessage("There is no extracted text to print for this file")
             return
         }
-        runCatching { TextPrintAdapter.requirePrintable(text) }
-            .onFailure { onMessage(it.message ?: "This document can't be printed."); return }
         val manager = context.getSystemService(PrintManager::class.java)
         if (manager == null) {
             onMessage("No system print service is available on this device")
             return
         }
         app.lockManager.beginExternalFlow()
+        // Prefer the structured renderer (headings, bold, real tables) when blocks are available;
+        // otherwise fall back to the flattened text printer (which enforces the print size cap).
+        val adapter = if (!structured.isNullOrEmpty()) {
+            BlockPrintAdapter(target.name, structured, text.orEmpty())
+        } else {
+            try {
+                TextPrintAdapter.requirePrintable(text.orEmpty())
+            } catch (e: Exception) {
+                onMessage(e.message ?: "This document can't be printed.")
+                return
+            }
+            TextPrintAdapter(target.name, text.orEmpty(), format.group == FormatGroup.LOG || format.group == FormatGroup.CODE)
+        }
         val opened = runCatching {
-            manager.print("InkDark · ${target.name}", TextPrintAdapter(target.name, text, format.group == FormatGroup.LOG || format.group == FormatGroup.CODE), null)
+            manager.print("InkDark · ${target.name}", adapter, null)
         }.isSuccess
         if (!opened) onMessage("The system print service couldn't be opened")
     }

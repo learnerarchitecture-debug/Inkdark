@@ -53,14 +53,14 @@ data class PagePalette(
 object PageThemes {
     val Void = PagePalette(
         id = "void", label = "Void",
-        bg = Color(0xFF06080D), fg = Color(0xFFE6ECF7), muted = Color(0xFF8D99AF),
-        surface = Color(0xFF0F1522), divider = Color(0xFF1E2839), accent = Color(0xFF6C8CFF),
+        bg = Color(0xFF06080D), fg = Color(0xFFF2F6FC), muted = Color(0xFF9AA6BC),
+        surface = Color(0xFF0F1522), divider = Color(0xFF232F45), accent = Color(0xFF6C8CFF),
         isLight = false,
     )
     val Amoled = PagePalette(
         id = "amoled", label = "AMOLED",
-        bg = Color(0xFF000000), fg = Color(0xFFE4E9F2), muted = Color(0xFF7F8AA0),
-        surface = Color(0xFF0A0C11), divider = Color(0xFF191D26), accent = Color(0xFF8FA8FF),
+        bg = Color(0xFF000000), fg = Color(0xFFF8FAFC), muted = Color(0xFF939EB4),
+        surface = Color(0xFF0A0C11), divider = Color(0xFF1E242F), accent = Color(0xFF8FA8FF),
         isLight = false,
     )
     val Sepia = PagePalette(
@@ -77,8 +77,8 @@ object PageThemes {
     )
     val Gray = PagePalette(
         id = "gray", label = "Gray",
-        bg = Color(0xFF1B1E24), fg = Color(0xFFD9DEE7), muted = Color(0xFF8C96A8),
-        surface = Color(0xFF242933), divider = Color(0xFF343B48), accent = Color(0xFF88A2FF),
+        bg = Color(0xFF1B1E24), fg = Color(0xFFEAEFF6), muted = Color(0xFF9BA4B6),
+        surface = Color(0xFF242933), divider = Color(0xFF3A4250), accent = Color(0xFF88A2FF),
         isLight = false,
     )
 
