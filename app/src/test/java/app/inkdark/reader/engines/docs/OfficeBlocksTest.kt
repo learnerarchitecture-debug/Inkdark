@@ -203,4 +203,50 @@ class OfficeBlocksTest {
         val p = blocks.first { it is MdBlock.Paragraph } as MdBlock.Paragraph
         assertEquals("plain", p.text)
     }
+
+    private fun styledPara(style: String, text: String): String =
+        "<w:p><w:pPr><w:pStyle w:val=\"$style\"/></w:pPr><w:r><w:t>$text</w:t></w:r></w:p>"
+
+    @Test
+    fun `list bullet paragraph style becomes an unordered list`() {
+        val bytes = docx(styledPara("ListBullet", "Alpha") + styledPara("ListBullet", "Beta"))
+        val blocks = OfficeExtractor.extractDocxBlocks(bytes)
+        val list = blocks.first { it is MdBlock.ListBlock } as MdBlock.ListBlock
+        assertFalse(list.ordered)
+        assertEquals(listOf("Alpha", "Beta"), list.items)
+    }
+
+    @Test
+    fun `list number paragraph style becomes an ordered list and strips literal numbers`() {
+        val bytes = docx(
+            styledPara("ListNumber", "1. First") + styledPara("ListNumber", "2. Second"),
+        )
+        val blocks = OfficeExtractor.extractDocxBlocks(bytes)
+        val list = blocks.first { it is MdBlock.ListBlock } as MdBlock.ListBlock
+        assertTrue(list.ordered)
+        assertEquals(listOf("First", "Second"), list.items)
+    }
+
+    @Test
+    fun `a literal number without list styling is not stripped`() {
+        val bytes = docx(para("3.5 metres of clearance"))
+        val blocks = OfficeExtractor.extractDocxBlocks(bytes)
+        val p = blocks.first { it is MdBlock.Paragraph } as MdBlock.Paragraph
+        assertEquals("3.5 metres of clearance", p.text)
+    }
+
+    @Test
+    fun `switching between bullet and numbered lists splits them`() {
+        val bytes = docx(
+            styledPara("ListNumber", "One") + styledPara("ListBullet", "Dot") + styledPara("ListNumber", "Two"),
+        )
+        val lists = OfficeExtractor.extractDocxBlocks(bytes).filterIsInstance<MdBlock.ListBlock>()
+        assertEquals(3, lists.size)
+        assertTrue(lists[0].ordered)
+        assertEquals(listOf("One"), lists[0].items)
+        assertFalse(lists[1].ordered)
+        assertEquals(listOf("Dot"), lists[1].items)
+        assertTrue(lists[2].ordered)
+        assertEquals(listOf("Two"), lists[2].items)
+    }
 }

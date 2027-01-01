@@ -69,6 +69,8 @@ import app.inkdark.reader.ui.reader.readerTargetToJson
 import app.inkdark.reader.ui.security.SecurityScreen
 import app.inkdark.reader.ui.settings.SettingsScreen
 import app.inkdark.reader.ui.theme.InkColors
+import app.inkdark.reader.ui.update.WhatsNewDialog
+import app.inkdark.reader.update.InstallOutcome
 import app.inkdark.reader.update.UpdatePhase
 import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
@@ -77,6 +79,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val MAX_TABS = 8
+private const val KEY_WHATS_NEW_SEEN = "whatsnew_seen_version"
 
 @Composable
 fun InkDarkRoot(activity: MainActivity) {
@@ -189,6 +192,19 @@ fun InkDarkRoot(activity: MainActivity) {
             persistTargets(current)
         }
         showMessage("File re-linked — opening it now")
+    }
+
+    // ---------- "What's New" pop-up for a newer signed release ----------
+    var whatsNewDismissed by remember { mutableStateOf(uiPrefs.getString(KEY_WHATS_NEW_SEEN, null)) }
+    val updateRelease = updateState.release
+    val showWhatsNew = !showIntro && !locked && target == null && route == "home" &&
+        (updateState.phase == UpdatePhase.AVAILABLE || updateState.phase == UpdatePhase.READY) &&
+        updateRelease != null && updateRelease.version != whatsNewDismissed
+
+    fun dismissWhatsNew() {
+        val version = updateRelease?.version ?: return
+        whatsNewDismissed = version
+        uiPrefs.edit().putString(KEY_WHATS_NEW_SEEN, version).apply()
     }
 
     // ---------- System file picker (the only "Open a file" path) ----------
@@ -405,6 +421,28 @@ fun InkDarkRoot(activity: MainActivity) {
                 containerColor = InkColors.CardHigh,
                 contentColor = InkColors.Text,
                 actionColor = InkColors.InkBlueSoft,
+            )
+        }
+
+        // "What's New" pop-up for a newer signed release (Home only, once per version).
+        if (showWhatsNew && updateRelease != null) {
+            WhatsNewDialog(
+                version = updateRelease.version,
+                notes = updateRelease.notes,
+                phase = updateState.phase,
+                onDownload = {
+                    app.updateManager.download()
+                    dismissWhatsNew()
+                },
+                onInstall = {
+                    when (app.updateManager.install()) {
+                        InstallOutcome.STARTED -> dismissWhatsNew()
+                        InstallOutcome.NEEDS_PERMISSION ->
+                            showMessage("Allow “Install unknown apps” for InkDark in system settings, then tap Install")
+                        InstallOutcome.FAILED -> showMessage("Couldn't open the system installer")
+                    }
+                },
+                onDismiss = { dismissWhatsNew() },
             )
         }
 

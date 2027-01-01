@@ -216,7 +216,7 @@ fun AboutScreen(
                         icon = Icons.Rounded.CloudOff,
                         accent = InkColors.Teal,
                         title = "Automation & read-aloud",
-                        detail = "Per-format smart profiles · auto-resume to the exact position · optional auto-night schedule (off by default) · auto-scroll at five speed levels · read-aloud with the offline system TTS engine, including speed, pitch, voice, sleep timer and resume position · optional local reading goals and streaks · no accounts, no sync and no notifications.",
+                        detail = "Per-format smart profiles · auto-resume to the exact position · optional auto-night schedule (off by default) · auto-scroll at five speed levels · read-aloud with the offline system TTS engine, including speed, pitch, voice, sleep timer and resume position · optional local reading goals and streaks · a What's New pop-up with a Download button when a newer signed release is published · no accounts, no sync and no notifications.",
                     )
                     SpecRow(
                         icon = Icons.Rounded.GppGood,

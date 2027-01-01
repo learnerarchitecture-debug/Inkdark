@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.2-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.2" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.3-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.3" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.2">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.3.2-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.2" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.3">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.3.3-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.3" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.3.2-7C5CFF?style=flat-square" alt="Version 1.3.2" />
+  <img src="https://img.shields.io/badge/Version-1.3.3-7C5CFF?style=flat-square" alt="Version 1.3.3" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-217_passing-2EA043?style=flat-square" alt="217 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-221_passing-2EA043?style=flat-square" alt="221 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,7 +47,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.2-Word_bold_%C2%B7_structured_print_%C2%B7_dark_mode-2EA043?style=for-the-badge" alt="New in 1.3.2: Word bold, structured print, dark mode" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.3-DOCX_lists_%C2%B7_What%27s_New_update_pop--up-2EA043?style=for-the-badge" alt="New in 1.3.3: DOCX lists and a What's New update pop-up" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -59,6 +59,20 @@
 </p>
 
 ---
+
+## 🚀 What's new in 1.3.3
+
+- **"What's New" update pop-up**: when a newer signed release is published, Home shows a pop-up
+  with the release notes — main features plus a security-patches section — and a single **Download**
+  (or **Install** once the verified package is ready). It appears once per version; **Later**
+  dismisses it, and a newer release shows it again. No new permissions and no extra network calls —
+  it uses the same verified update channel.
+- **Word lists render correctly**: bullet and numbered lists marked with Word's `ListBullet` /
+  `ListNumber` paragraph styles (the common real-world markup, not just explicit numbering) are now
+  detected and grouped into proper lists. Numbered items that already carry a literal "1." prefix are
+  de-duplicated so they aren't double-numbered. Verified against real DDA/MPD-2047 norm documents
+  (headings, numbered/bulleted lists and 8–9 data tables extract cleanly).
+- 4 new unit tests (221 total) for style-based list detection and number de-duplication.
 
 ## 🚀 What's fixed in 1.3.2
 
@@ -410,11 +424,18 @@ SHA-256 (InkDark-1.3.1.apk):
 7352acb01150129cc9d6f7761822c883b095c9e648784fcd9ae3af464972129f
 ```
 
-**🔐 Release 1.3.2 checksum**
+**🔐 Release 1.3.2 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.3.2.apk):
 36f51ad311f0bd4aa9d23529c2c44d223bbd73ba37b87aff7eda3d2dfe5a1180
+```
+
+**🔐 Release 1.3.3 checksum**
+
+```text
+SHA-256 (InkDark-1.3.3.apk):
+4cac72f4b5a06e963a135aea33d8b67b522f0aa6630ec8387c6ce179d0a54195
 ```
 
 ### 🧰 Requirements
@@ -427,7 +448,7 @@ SHA-256 (InkDark-1.3.2.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 217 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks and inline emphasis), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 221 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis and style-based lists), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 

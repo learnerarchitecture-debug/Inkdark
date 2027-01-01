@@ -293,10 +293,11 @@ object OfficeExtractor {
         val body = firstByLocal(doc, "body") ?: doc.children().firstOrNull() ?: doc
         val blocks = ArrayList<MdBlock>()
         val listBuffer = ArrayList<String>()
+        var listOrdered = false
 
         fun flushList() {
             if (listBuffer.isNotEmpty()) {
-                blocks += MdBlock.ListBlock(listBuffer.toList(), ordered = false)
+                blocks += MdBlock.ListBlock(listBuffer.toList(), ordered = listOrdered)
                 listBuffer.clear()
             }
         }
@@ -307,12 +308,21 @@ object OfficeExtractor {
                     "p" -> {
                         val text = docxParagraphMarkdown(child).trim()
                         val heading = docxHeadingLevel(child)
+                        val listOrderedFlag = docxListOrdered(child)
                         when {
                             heading != null -> {
                                 flushList()
                                 if (text.isNotEmpty()) blocks += MdBlock.Heading(heading, text)
                             }
-                            docxIsListItem(child) -> if (text.isNotEmpty()) listBuffer += text
+                            listOrderedFlag != null -> {
+                                // Start a new list when the bullet/number kind changes.
+                                if (listBuffer.isNotEmpty() && listOrderedFlag != listOrdered) flushList()
+                                listOrdered = listOrderedFlag
+                                // Numbered lists re-number themselves; drop a literal "1." / "2)"
+                                // prefix the document may already carry so items aren't double-numbered.
+                                val item = if (listOrderedFlag) text.replaceFirst(LeadingListNumber, "") else text
+                                if (item.isNotEmpty()) listBuffer += item
+                            }
                             text.isNotEmpty() -> {
                                 flushList()
                                 blocks += MdBlock.Paragraph(text)
@@ -358,6 +368,9 @@ object OfficeExtractor {
         return blocks
     }
 
+    /** A literal list number such as "1.", "2)" or "3]" followed by whitespace, at the start of an item. */
+    private val LeadingListNumber = Regex("^\\s*\\d{1,4}[.)\\]]\\s+")
+
     private fun docxHeadingLevel(p: Element): Int? {
         val pPr = p.children().firstOrNull { localOf(it) == "pPr" } ?: return null
         val outline = pPr.children().firstOrNull { localOf(it) == "outlineLvl" }?.attr("w:val")?.toIntOrNull()
@@ -374,9 +387,22 @@ object OfficeExtractor {
         }
     }
 
-    private fun docxIsListItem(p: Element): Boolean {
-        val pPr = p.children().firstOrNull { localOf(it) == "pPr" } ?: return false
-        return pPr.children().any { localOf(it) == "numPr" }
+    /**
+     * Classifies a paragraph as a list item. Returns null for ordinary paragraphs, false for a
+     * bulleted item and true for a numbered item. Handles both explicit numbering ([w:numPr]) and
+     * the common Word list paragraph styles (ListBullet / ListNumber and their numbered variants),
+     * which is how most real-world documents mark up lists.
+     */
+    private fun docxListOrdered(p: Element): Boolean? {
+        val pPr = p.children().firstOrNull { localOf(it) == "pPr" } ?: return null
+        if (pPr.children().any { localOf(it) == "numPr" }) return false
+        val style = pPr.children().firstOrNull { localOf(it) == "pStyle" }?.attr("w:val").orEmpty().lowercase()
+        if (style.isBlank()) return null
+        return when {
+            style.contains("listnumber") || style.contains("numbered") || style.contains("listnum") -> true
+            style.contains("listbullet") || style.contains("bullet") || style.contains("listbullet") -> false
+            else -> null
+        }
     }
 
     /** Builds a table block; the first row becomes the header. Merged cells are read as-is. */
