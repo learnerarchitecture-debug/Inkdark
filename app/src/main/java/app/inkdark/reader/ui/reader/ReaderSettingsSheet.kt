@@ -343,7 +343,7 @@ fun ReaderSettingsContent(
                 Text(
                     text = when (format.group) {
                         FormatGroup.MARKDOWN -> "Rendered builds headings, lists, tables and code blocks. Source shows the raw Markdown."
-                        FormatGroup.WORD -> "Rendered shows headings, lists and real tables from the Word document. Text shows the flattened extracted text when a block view isn't available."
+                        FormatGroup.WORD -> "Rendered shows the Word document as a formatted page — headings, lists, real tables and bold — in your reader theme (light or dark). Text shows the flattened extracted text, which keeps in-document search and read-aloud."
                         FormatGroup.HTML -> "Reader extracts the article into native blocks. Original renders offline in a locked-down viewer. Source highlights the raw HTML."
                         FormatGroup.JSON -> "Tree validates and lets you fold objects and arrays. Raw shows the original text."
                         FormatGroup.XML -> "Tree validates and folds elements. Raw shows the original text."

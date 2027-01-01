@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.3-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.3" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.4-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.4" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.3">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.3.3-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.3" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.4">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.3.4-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.4" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.3.3-7C5CFF?style=flat-square" alt="Version 1.3.3" />
+  <img src="https://img.shields.io/badge/Version-1.3.4-7C5CFF?style=flat-square" alt="Version 1.3.4" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-221_passing-2EA043?style=flat-square" alt="221 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-228_passing-2EA043?style=flat-square" alt="228 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,7 +47,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.3-DOCX_lists_%C2%B7_What%27s_New_update_pop--up-2EA043?style=for-the-badge" alt="New in 1.3.3: DOCX lists and a What's New update pop-up" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.4-Faithful_DOCX_document_render-2EA043?style=for-the-badge" alt="New in 1.3.4: faithful DOCX document rendering" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -59,6 +59,21 @@
 </p>
 
 ---
+
+## 🚀 What's new in 1.3.4
+
+- **Word documents now render faithfully**: DOCX opens as a real formatted document — headings,
+  paragraphs, bullet/numbered lists and **bordered tables** with inline **bold/italic/underline** —
+  drawn in your reader theme (including dark mode), instead of a flattened text dump. The converted
+  HTML is rendered in the same locked-down WebView used for HTML (JavaScript off, network blocked,
+  images hidden, strict CSP), so nothing leaves the device.
+- **Search, read-aloud, notes and bookmarks remain available** in the Word **Text** view (reading
+  settings → Word → Text); the formatted **Rendered** view is for faithful reading. ODT keeps the
+  structured block view.
+- Verified against real DDA / MPD-2047 norm documents: Title/Heading1 headings, a numbered table of
+  contents and 9 data tables convert cleanly to headed, list- and table-rich HTML.
+- 7 new unit tests (228 total) for the DOCX → HTML converter (headings, lists, tables, inline
+  emphasis, escaping and package reading).
 
 ## 🚀 What's new in 1.3.3
 
@@ -277,7 +292,7 @@
 | 💻 Code & config | 34 languages incl. Kotlin, Java, Python, JS/TS, C/C++/C#, Go, Rust, Swift, Ruby, PHP, Dart, Lua, R, Shell, PowerShell, SQL, CSS, YAML, TOML, Dockerfile, Makefile | Highlighted line reader with line numbers |
 | 📚 PDF | `pdf` | Real white pages rendered on-device via Android's `PdfRenderer` (text, images and layout) with direct pinch-to-zoom and pan on the page list, a full-screen zoom viewer, a page overview and a text-layer view for search, copy and read-aloud. Text extraction covers Flate/ASCIIHex/ASCII85/RunLength streams, object streams, ToUnicode CMaps and the page tree. No OCR for scanned pages |
 | 📖 EPUB / MOBI | `epub`, `mobi`, `prc`, `azw` | Chapters extracted in spine order (EPUB) or PalmDOC/record order (unencrypted MOBI), with metadata label |
-| 📝 Word | `docx`, `doc`, `odt`, `rtf` | DOCX/ODT render as structured pages — headings, lists, real tables (first row = header) and inline **bold**/*italic* — with a plain-text fallback; DOC/RTF extract paragraphs and tables to text (legacy DOC via piece table, RTF via control-word parser) |
+| 📝 Word | `docx`, `doc`, `odt`, `rtf` | DOCX renders as a faithful formatted document (headings, lists, bordered tables, inline **bold**/*italic*) in the locked-down WebView with your theme; ODT/DOC/RTF render structured blocks or extracted text with a plain-text fallback |
 | 📊 Spreadsheets | `xlsx`, `xls` | Cell text per sheet with `## Sheet:` headers, tab-separated rows (shared strings, numbers, booleans, formulas) |
 | 📽️ Slides | `pptx`, `ppt` | Slide text in presentation order with `## Slide N` headers; legacy PPT is best-effort |
 | 🖼️ Images | `png`, `jpg`, `jpeg`, `gif`, `webp`, `bmp`, `heic`, `heif` | Full-screen on-device viewer with pinch zoom, pan and double-tap zoom (sub-sampled for large images) |
@@ -431,11 +446,18 @@ SHA-256 (InkDark-1.3.2.apk):
 36f51ad311f0bd4aa9d23529c2c44d223bbd73ba37b87aff7eda3d2dfe5a1180
 ```
 
-**🔐 Release 1.3.3 checksum**
+**🔐 Release 1.3.3 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.3.3.apk):
 4cac72f4b5a06e963a135aea33d8b67b522f0aa6630ec8387c6ce179d0a54195
+```
+
+**🔐 Release 1.3.4 checksum**
+
+```text
+SHA-256 (InkDark-1.3.4.apk):
+fc049e0234033f961cffe53ed55c8abb72f4baf136e5315f89a8c173ffb01ae0
 ```
 
 ### 🧰 Requirements
@@ -448,7 +470,7 @@ SHA-256 (InkDark-1.3.3.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 221 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis and style-based lists), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 228 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists and the DOCX→HTML converter), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 

@@ -16,7 +16,7 @@ night reading. Nothing shouts, nothing blinks, nothing sells.
 | Tagline | *Read anything. Stay in the dark.* |
 | Package / app ID | `app.inkdark.reader` |
 | Debug app ID | `app.inkdark.reader.debug` (label "InkDark debug") |
-| Version 1.3.3 label | v1.3.3 · local-first · signed updates |
+| Version 1.3.4 label | v1.3.4 · local-first · signed updates |
 
 **Tagline usage:** set in sentence case after an em dash or on its own line under the wordmark.
 Never paraphrase it as "read everything" — InkDark reads the document, e-book, image and

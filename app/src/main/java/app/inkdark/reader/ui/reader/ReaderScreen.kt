@@ -115,6 +115,7 @@ import app.inkdark.reader.engines.csv.CsvData
 import app.inkdark.reader.engines.csv.CsvParser
 import app.inkdark.reader.engines.docs.DocumentExtractor
 import app.inkdark.reader.engines.docs.DocumentInspector
+import app.inkdark.reader.engines.docs.DocxHtmlConverter
 import app.inkdark.reader.engines.docs.ExtractionException
 import app.inkdark.reader.engines.docs.FormatSniffer
 import app.inkdark.reader.engines.docs.PdfTextExtractor
@@ -169,6 +170,8 @@ private sealed interface LoadState {
         val csv: CsvData?,
         val pdf: PdfRenderSession? = null,
         val pdfPageTexts: List<String> = emptyList(),
+        /** Converted HTML for Word DOCX rendered in the locked-down document WebView. */
+        val documentHtml: String? = null,
     ) : LoadState
     data class Image(
         val bitmap: Bitmap,
@@ -403,11 +406,16 @@ fun ReaderScreen(
                     }
                     val extracted = DocumentExtractor.extract(fmt, bytes.data)
                     val text = extracted.text.replace("\r\n", "\n").replace('\r', '\n')
-                    // Word documents also get a structured block view (headings, lists, tables);
-                    // a block failure never blocks the plain-text fallback.
+                    // Word documents also get a structured block view (headings, lists, tables) and,
+                    // for DOCX, a faithful HTML render for the document WebView. Either failing just
+                    // falls back to the plain-text view.
                     val wordBlocks = if (fmt.group == FormatGroup.WORD) {
                         runCatching { DocumentExtractor.extractBlocks(fmt, bytes.data) }
                             .getOrNull()?.takeIf { it.isNotEmpty() }
+                    } else null
+                    val wordHtml = if (fmt.group == FormatGroup.WORD && fmt.badge.uppercase() == "DOCX") {
+                        runCatching { DocxHtmlConverter.fromBytes(bytes.data) }
+                            .getOrNull()?.takeIf { it.isNotBlank() }
                     } else null
                     return LoadState.Ready(
                         text = text,
@@ -420,6 +428,7 @@ fun ReaderScreen(
                         jsonDoc = null,
                         xmlResult = null,
                         csv = null,
+                        documentHtml = wordHtml,
                     )
                 }
 
@@ -614,7 +623,12 @@ fun ReaderScreen(
             FormatGroup.TEXT, FormatGroup.LOG, FormatGroup.CODE,
             FormatGroup.EPUB, FormatGroup.MOBI,
             FormatGroup.SPREADSHEET, FormatGroup.PRESENTATION -> ViewMode.LINES
-            FormatGroup.WORD -> if (prefs.officeRendered && ready.mdBlocks?.isNotEmpty() == true) ViewMode.BLOCKS else ViewMode.LINES
+            FormatGroup.WORD -> when {
+                !prefs.officeRendered -> ViewMode.LINES
+                !ready.documentHtml.isNullOrBlank() -> ViewMode.HTML_ORIGINAL
+                ready.mdBlocks?.isNotEmpty() == true -> ViewMode.BLOCKS
+                else -> ViewMode.LINES
+            }
             FormatGroup.MARKDOWN -> if (prefs.mdRendered) ViewMode.BLOCKS else ViewMode.LINES
             FormatGroup.HTML -> when (prefs.htmlMode) {
                 "original" -> ViewMode.HTML_ORIGINAL
@@ -1343,7 +1357,7 @@ fun ReaderScreen(
                         when {
                             loadState is LoadState.Image -> onMessage("Search isn't available for images")
                             loadState is LoadState.Archive -> onMessage("Search isn't available in archive view")
-                            mode == ViewMode.HTML_ORIGINAL -> onMessage("Search isn't available in Original HTML view")
+                            mode == ViewMode.HTML_ORIGINAL -> onMessage("Search isn't available in the formatted document view — switch to Text mode to search and read aloud")
                             ready == null -> onMessage("Wait for the file to finish opening")
                             mode == ViewMode.PDF_PAGES && ready.lines.isEmpty() -> onMessage("This PDF has no text layer to search — its pages are rendered as images")
                             else -> {
@@ -1707,8 +1721,11 @@ fun ReaderScreen(
                                 }
                             }
                             ViewMode.HTML_ORIGINAL -> {
+                                // HTML files render their own source; Word DOCX renders the
+                                // converted document HTML (documentHtml). Both use the locked-down
+                                // WebView with the reader theme (light or dark) injected.
                                 HtmlOriginalView(
-                                    html = state.text,
+                                    html = state.documentHtml ?: state.text,
                                     prefs = prefs,
                                     page = page,
                                     modifier = Modifier.fillMaxSize(),
