@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.5-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.5" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.6-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.6" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.5">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.3.5-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.5" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.6">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.3.6-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.6" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.3.5-7C5CFF?style=flat-square" alt="Version 1.3.5" />
+  <img src="https://img.shields.io/badge/Version-1.3.6-7C5CFF?style=flat-square" alt="Version 1.3.6" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-232_passing-2EA043?style=flat-square" alt="232 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-235_passing-2EA043?style=flat-square" alt="235 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,7 +47,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.5-Full_code_audit_hardening-2EA043?style=for-the-badge" alt="New in 1.3.5: full code audit hardening" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.6-File_picker_fallback_%26_clear_errors-2EA043?style=for-the-badge" alt="New in 1.3.6: file picker fallback and clear errors" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -59,6 +59,18 @@
 </p>
 
 ---
+
+## 🚀 What's new in 1.3.6
+
+- **File-picker fallback everywhere it's safe**: "Choose file again" (relink), custom-font import
+  and "Compare with…" now fall back to the read-only `ACTION_GET_CONTENT` picker when
+  `ACTION_OPEN_DOCUMENT` can't launch on a device — previously a single failed launch left you
+  stuck on an error screen with "No system file picker is available on this device".
+- **Honest picker errors**: that generic message no longer hides the real cause. A genuine
+  missing-picker (`ActivityNotFoundException`) gets setup guidance (check for a disabled Files
+  app, or share files to InkDark from another app); any other failure now reports the actual
+  exception so it can be diagnosed instead of guessed at.
+- 3 new unit tests (235 total) for the picker error messages.
 
 ## 🚀 What's new in 1.3.5
 
@@ -494,11 +506,18 @@ SHA-256 (InkDark-1.3.4.apk):
 fc049e0234033f961cffe53ed55c8abb72f4baf136e5315f89a8c173ffb01ae0
 ```
 
-**🔐 Release 1.3.5 checksum**
+**🔐 Release 1.3.5 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.3.5.apk):
 57ced5efa97e95cd2341f80708c58f70b2db8b52c64e61c27861e5dc5f1955df
+```
+
+**🔐 Release 1.3.6 checksum**
+
+```text
+SHA-256 (InkDark-1.3.6.apk):
+a224040fe55d07960b25635245fda6a1b2ab6b8bb7f1abeba806f2d0ae42e847
 ```
 
 ### 🧰 Requirements
@@ -511,7 +530,7 @@ SHA-256 (InkDark-1.3.5.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 232 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 235 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers, picker error messages
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -620,7 +639,7 @@ InkDark/
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 232 JVM unit tests
+├─ app/src/test/                 235 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)

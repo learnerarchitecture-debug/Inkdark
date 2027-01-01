@@ -104,6 +104,7 @@ import app.inkdark.reader.core.DocumentSaver
 import app.inkdark.reader.core.FontImport
 import app.inkdark.reader.core.FormatGroup
 import app.inkdark.reader.core.Formats
+import app.inkdark.reader.core.PickerErrors
 import app.inkdark.reader.core.ReaderKeys
 import app.inkdark.reader.core.ReaderPrefs
 import app.inkdark.reader.core.TextDecode
@@ -953,9 +954,9 @@ fun ReaderScreen(
             putExtra(Intent.EXTRA_TITLE, DocumentSaver.suggestName(name))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
-        if (!runCatching { createDocumentLauncher.launch(intent) }.isSuccess) {
+        runCatching { createDocumentLauncher.launch(intent) }.onFailure {
             pendingSave = null
-            onMessage("No system file picker is available on this device")
+            onMessage(PickerErrors.describe(it))
         }
     }
 
@@ -978,10 +979,7 @@ fun ReaderScreen(
         }
     }
 
-    val openCompareLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun loadCompareFrom(uri: Uri) {
         scope.launch {
             saveStatus = "Reading the comparison file…"
             val outcome = runCatching {
@@ -996,6 +994,19 @@ fun ReaderScreen(
                 },
             )
         }
+    }
+
+    val openCompareLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) loadCompareFrom(uri)
+    }
+
+    // Read-only fallback picker for devices where ACTION_OPEN_DOCUMENT won't launch.
+    val compareFallbackLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) loadCompareFrom(uri)
     }
 
     val writeInPlaceLauncher = rememberLauncherForActivityResult(
@@ -1041,8 +1052,10 @@ fun ReaderScreen(
             type = DocumentSaver.mimeFor(format)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
-        if (!runCatching { writeInPlaceLauncher.launch(intent) }.isSuccess) {
-            onMessage("No system file picker is available on this device")
+        // Write access needs ACTION_OPEN_DOCUMENT with write flags; a read-only GetContent
+        // fallback can't grant it, so only the diagnostic message applies here.
+        runCatching { writeInPlaceLauncher.launch(intent) }.onFailure {
+            onMessage(PickerErrors.describe(it))
         }
     }
 
@@ -1054,14 +1067,26 @@ fun ReaderScreen(
         onRelink?.invoke(target.uri, uri.toString())
     }
 
+    // Read-only fallback picker, mirroring Home's "Open a file": a relink only needs a read
+    // grant, so if ACTION_OPEN_DOCUMENT can't launch on this device, ACTION_GET_CONTENT still
+    // can. Without this, one failed launch left the user stuck on an error screen.
+    val relinkFallbackLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        onRelink?.invoke(target.uri, uri.toString())
+    }
+
     fun launchRelink() {
         if (onRelink == null) {
             onMessage("Open this file again with “Open a file”")
             return
         }
         app.lockManager.beginExternalFlow()
-        if (!runCatching { relinkLauncher.launch(arrayOf("*/*")) }.isSuccess) {
-            onMessage("No system file picker is available on this device")
+        val primary = runCatching { relinkLauncher.launch(arrayOf("*/*")) }.isSuccess
+        if (!primary) {
+            runCatching { relinkFallbackLauncher.launch("*/*") }
+                .onFailure { onMessage(PickerErrors.describe(it)) }
         }
     }
 
@@ -1180,10 +1205,8 @@ fun ReaderScreen(
 
     // ---------- Custom font import (system picker -> private files dir) ----------
     var fontsNonce by remember { mutableIntStateOf(0) }
-    val fontPickerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+
+    fun importFontFrom(uri: Uri) {
         scope.launch {
             val outcome = runCatching {
                 withContext(Dispatchers.IO) { FontImport.import(context, uri, null) }
@@ -1202,10 +1225,26 @@ fun ReaderScreen(
         }
     }
 
+    val fontPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) importFontFrom(uri)
+    }
+
+    // Read-only fallback picker for devices where ACTION_OPEN_DOCUMENT won't launch.
+    val fontFallbackLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) importFontFrom(uri)
+    }
+
     fun importFont() {
         app.lockManager.beginExternalFlow()
-        runCatching { fontPickerLauncher.launch(arrayOf("*/*")) }
-            .onFailure { onMessage("No system file picker is available on this device") }
+        val primary = runCatching { fontPickerLauncher.launch(arrayOf("*/*")) }.isSuccess
+        if (!primary) {
+            runCatching { fontFallbackLauncher.launch("*/*") }
+                .onFailure { onMessage(PickerErrors.describe(it)) }
+        }
     }
 
     fun removeFont() {
@@ -1478,8 +1517,11 @@ fun ReaderScreen(
                             onClick = {
                                 menuOpen = false
                                 app.lockManager.beginExternalFlow()
-                                runCatching { openCompareLauncher.launch(arrayOf("*/*")) }
-                                    .onFailure { onMessage("No system file picker is available on this device") }
+                                val primary = runCatching { openCompareLauncher.launch(arrayOf("*/*")) }.isSuccess
+                                if (!primary) {
+                                    runCatching { compareFallbackLauncher.launch("*/*") }
+                                        .onFailure { onMessage(PickerErrors.describe(it)) }
+                                }
                             },
                         )
                         MenuRow(

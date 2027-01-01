@@ -56,6 +56,7 @@ import app.inkdark.reader.MainActivity
 import app.inkdark.reader.core.DocMeta
 import app.inkdark.reader.core.DocumentLoader
 import app.inkdark.reader.core.Formats
+import app.inkdark.reader.core.PickerErrors
 import app.inkdark.reader.security.ApplySecureFlag
 import app.inkdark.reader.ui.about.AboutScreen
 import app.inkdark.reader.ui.automation.AutomationScreen
@@ -227,7 +228,7 @@ fun InkDarkRoot(activity: MainActivity) {
         val opened = runCatching { pickFile.launch(arrayOf("*/*")) }.isSuccess
         if (!opened) {
             runCatching { fallbackPickFile.launch("*/*") }.onFailure {
-                showMessage("No system file picker is available on this device")
+                showMessage(PickerErrors.describe(it))
             }
         }
     }
