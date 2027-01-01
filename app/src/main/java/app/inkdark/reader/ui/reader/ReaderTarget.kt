@@ -13,6 +13,12 @@ data class ReaderTarget(
     val mime: String? = null,
     val incognito: Boolean = false,
     val ephemeral: Boolean = false,
+    /**
+     * True when this document was opened from another app (an incoming VIEW/SEND intent, e.g. a
+     * file shared from WhatsApp). Closing the last externally-opened tab finishes the activity so
+     * Android returns to the app InkDark was launched from, instead of landing on InkDark's home.
+     */
+    val fromExternal: Boolean = false,
 )
 
 fun readerTargetToJson(t: ReaderTarget): String = JSONObject().apply {
@@ -22,6 +28,7 @@ fun readerTargetToJson(t: ReaderTarget): String = JSONObject().apply {
     put("mime", t.mime ?: JSONObject.NULL)
     put("incognito", t.incognito)
     put("ephemeral", t.ephemeral)
+    put("fromExternal", t.fromExternal)
 }.toString()
 
 fun readerTargetFromJson(raw: String?): ReaderTarget? {
@@ -37,6 +44,7 @@ fun readerTargetFromJson(raw: String?): ReaderTarget? {
             mime = o.opt("mime") as? String,
             incognito = o.optBoolean("incognito", false),
             ephemeral = o.optBoolean("ephemeral", false),
+            fromExternal = o.optBoolean("fromExternal", false),
         )
     }.getOrNull()
 }

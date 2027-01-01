@@ -256,6 +256,28 @@ class LibraryStore(context: Context) {
         mutate { list -> list.filterNot { it.uri == uri } }
     }
 
+    /**
+     * Re-points a library entry at a new content URI after the user re-picked the file (the old
+     * grant expired or the file moved). Bookmarks, notes, progress and per-file settings are kept;
+     * only the URI (and optionally the display name/size) change. Returns true when an entry moved.
+     */
+    fun relink(oldUri: String, newUri: String, newName: String? = null, newSize: Long? = null): Boolean {
+        if (oldUri.isBlank() || newUri.isBlank() || oldUri == newUri) return false
+        var moved = false
+        mutate { list ->
+            list.map { entry ->
+                if (entry.uri != oldUri) return@map entry
+                moved = true
+                entry.copy(
+                    uri = newUri,
+                    name = newName?.takeIf { it.isNotBlank() } ?: entry.name,
+                    sizeBytes = newSize ?: entry.sizeBytes,
+                )
+            }
+        }
+        return moved
+    }
+
     fun clearRecents() {
         mutate { emptyList() }
     }

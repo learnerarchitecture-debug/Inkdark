@@ -39,6 +39,8 @@ data class ReaderPrefs(
     val csvTable: Boolean = true,
     val pdfRendered: Boolean = true,
     val keepScreenOn: Boolean = false,
+    /** Word DOCX/ODT render as structured blocks (headings, lists, tables) instead of flat text. */
+    val officeRendered: Boolean = true,
     // v1.3 reader power tools. Every field has a backward-compatible default so old JSON loads.
     val ttsPitch: Float = 1f,
     val ttsVoice: String = "",
@@ -83,6 +85,7 @@ fun readerPrefsToJson(p: ReaderPrefs): JSONObject = JSONObject().apply {
     put("csvTable", p.csvTable)
     put("pdfRendered", p.pdfRendered)
     put("keepScreenOn", p.keepScreenOn)
+    put("officeRendered", p.officeRendered)
     put("ttsPitch", p.ttsPitch.toDouble())
     put("ttsVoice", p.ttsVoice)
     put("ttsSleepMinutes", p.ttsSleepMinutes)
@@ -128,6 +131,7 @@ fun readerPrefsFromJson(o: JSONObject, base: ReaderPrefs = ReaderPrefs()): Reade
         csvTable = o.optBoolean("csvTable", base.csvTable),
         pdfRendered = o.optBoolean("pdfRendered", base.pdfRendered),
         keepScreenOn = o.optBoolean("keepScreenOn", base.keepScreenOn),
+        officeRendered = o.optBoolean("officeRendered", base.officeRendered),
         ttsPitch = o.optDouble("ttsPitch", base.ttsPitch.toDouble()).toFloat().coerceIn(0.5f, 2f),
         ttsVoice = o.optString("ttsVoice", base.ttsVoice).take(160),
         ttsSleepMinutes = o.optInt("ttsSleepMinutes", base.ttsSleepMinutes).coerceIn(0, 180),

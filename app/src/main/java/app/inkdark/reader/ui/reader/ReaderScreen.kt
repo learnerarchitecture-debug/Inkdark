@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.GridView
@@ -132,6 +133,7 @@ import app.inkdark.reader.engines.xml.XmlParser
 import app.inkdark.reader.engines.xml.XmlResult
 import app.inkdark.reader.security.ClipboardGuard
 import app.inkdark.reader.security.findActivity
+import app.inkdark.reader.ui.components.OutlineButton
 import app.inkdark.reader.tts.ReaderTts
 import app.inkdark.reader.ui.theme.InkColors
 import app.inkdark.reader.ui.theme.PageThemes
@@ -230,6 +232,8 @@ fun ReaderScreen(
     onToggleSplit: (() -> Unit)? = null,
     splitActive: Boolean = false,
     tabCount: Int = 1,
+    /** Re-points a stale library entry at a freshly picked file (oldUri, newUri). */
+    onRelink: ((oldUri: String, newUri: String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as InkDarkApp
@@ -398,13 +402,19 @@ fun ReaderScreen(
                     }
                     val extracted = DocumentExtractor.extract(fmt, bytes.data)
                     val text = extracted.text.replace("\r\n", "\n").replace('\r', '\n')
+                    // Word documents also get a structured block view (headings, lists, tables);
+                    // a block failure never blocks the plain-text fallback.
+                    val wordBlocks = if (fmt.group == FormatGroup.WORD) {
+                        runCatching { DocumentExtractor.extractBlocks(fmt, bytes.data) }
+                            .getOrNull()?.takeIf { it.isNotEmpty() }
+                    } else null
                     return LoadState.Ready(
                         text = text,
                         lines = text.split('\n'),
                         encoding = extracted.metaLabel,
                         truncated = extracted.truncated,
                         format = fmt,
-                        mdBlocks = null,
+                        mdBlocks = wordBlocks,
                         article = null,
                         jsonDoc = null,
                         xmlResult = null,
@@ -601,8 +611,9 @@ fun ReaderScreen(
                 else -> ViewMode.LINES
             }
             FormatGroup.TEXT, FormatGroup.LOG, FormatGroup.CODE,
-            FormatGroup.EPUB, FormatGroup.MOBI, FormatGroup.WORD,
+            FormatGroup.EPUB, FormatGroup.MOBI,
             FormatGroup.SPREADSHEET, FormatGroup.PRESENTATION -> ViewMode.LINES
+            FormatGroup.WORD -> if (prefs.officeRendered && ready.mdBlocks?.isNotEmpty() == true) ViewMode.BLOCKS else ViewMode.LINES
             FormatGroup.MARKDOWN -> if (prefs.mdRendered) ViewMode.BLOCKS else ViewMode.LINES
             FormatGroup.HTML -> when (prefs.htmlMode) {
                 "original" -> ViewMode.HTML_ORIGINAL
@@ -622,6 +633,7 @@ fun ReaderScreen(
     val blocks: List<MdBlock>? = if (ready == null) null else when (ready.format.group) {
         FormatGroup.MARKDOWN -> ready.mdBlocks
         FormatGroup.HTML -> ready.article?.blocks
+        FormatGroup.WORD -> ready.mdBlocks
         else -> null
     }
 
@@ -982,6 +994,25 @@ fun ReaderScreen(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
         if (!runCatching { writeInPlaceLauncher.launch(intent) }.isSuccess) {
+            onMessage("No system file picker is available on this device")
+        }
+    }
+
+    // Re-pick a file when a saved recent can no longer be opened (expired grant / moved file).
+    val relinkLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        onRelink?.invoke(target.uri, uri.toString())
+    }
+
+    fun launchRelink() {
+        if (onRelink == null) {
+            onMessage("Open this file again with “Open a file”")
+            return
+        }
+        app.lockManager.beginExternalFlow()
+        if (!runCatching { relinkLauncher.launch(arrayOf("*/*")) }.isSuccess) {
             onMessage("No system file picker is available on this device")
         }
     }
@@ -1455,11 +1486,26 @@ fun ReaderScreen(
                     }
                     is LoadState.Error -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            ReaderError(
-                                message = state.message,
-                                page = page,
-                                onRetry = { retryNonce++ },
-                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                ReaderError(
+                                    message = state.message,
+                                    page = page,
+                                    onRetry = { retryNonce++ },
+                                )
+                                // A saved recent that can no longer be opened (expired grant or a
+                                // moved file) can be re-pointed at a freshly picked copy.
+                                if (persist && onRelink != null) {
+                                    OutlineButton(
+                                        text = "Choose file again",
+                                        icon = Icons.Rounded.FolderOpen,
+                                        onClick = { launchRelink() },
+                                        accent = page.accent,
+                                    )
+                                }
+                            }
                         }
                     }
                     LoadState.Binary -> {

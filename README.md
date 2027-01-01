@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.0" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.1-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.1" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.0">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.3.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.0" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.1">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.3.1-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.1" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.3.0-7C5CFF?style=flat-square" alt="Version 1.3.0" />
+  <img src="https://img.shields.io/badge/Version-1.3.1-7C5CFF?style=flat-square" alt="Version 1.3.1" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-200_passing-2EA043?style=flat-square" alt="200 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-206_passing-2EA043?style=flat-square" alt="206 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,7 +47,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.0-Reader_power_tools_%C2%B7_notes_%C2%B7_queries_%C2%B7_tabs-2EA043?style=for-the-badge" alt="New in 1.3.0: reader power tools, notes, queries and tabs" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.1-Word_tables_%C2%B7_return_to_source_%C2%B7_recent_fix-2EA043?style=for-the-badge" alt="New in 1.3.1: Word tables, return to source app, recent fix" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -59,6 +59,23 @@
 </p>
 
 ---
+
+## 🚀 What's fixed in 1.3.1
+
+- **Word documents render with real structure**: DOCX and ODT now open as rendered pages with
+  headings, lists and **genuine tables** instead of a flat text dump — the first table row is
+  used as the header. A “Rendered / Text” toggle in the reading settings falls back to the
+  flattened extracted text whenever a block view isn't available. Spreadsheets and slides keep
+  their on-device text extraction.
+- **Return to the app you came from**: opening a file shared from another app (e.g. WhatsApp) and
+  then closing it now returns to that app instead of landing on InkDark's home screen. Files opened
+  from InkDark's own library or picker still close to the library, as before.
+- **Stale recents can be re-linked**: if a saved recent can no longer be opened (its access grant
+  expired or the file moved), the error screen offers **“Choose file again”** — pick the file via
+  the system picker and InkDark re-points the recents entry at it (bookmarks, notes, progress and
+  per-file settings are kept). No new permissions are involved.
+- 6 new unit tests (206 total) covering DOCX/ODT block extraction (headings, lists, tables) and
+  the extract-blocks dispatch.
 
 ## 🚀 What's new in 1.3.0
 
@@ -230,7 +247,7 @@
 | 💻 Code & config | 34 languages incl. Kotlin, Java, Python, JS/TS, C/C++/C#, Go, Rust, Swift, Ruby, PHP, Dart, Lua, R, Shell, PowerShell, SQL, CSS, YAML, TOML, Dockerfile, Makefile | Highlighted line reader with line numbers |
 | 📚 PDF | `pdf` | Real white pages rendered on-device via Android's `PdfRenderer` (text, images and layout) with direct pinch-to-zoom and pan on the page list, a full-screen zoom viewer, a page overview and a text-layer view for search, copy and read-aloud. Text extraction covers Flate/ASCIIHex/ASCII85/RunLength streams, object streams, ToUnicode CMaps and the page tree. No OCR for scanned pages |
 | 📖 EPUB / MOBI | `epub`, `mobi`, `prc`, `azw` | Chapters extracted in spine order (EPUB) or PalmDOC/record order (unencrypted MOBI), with metadata label |
-| 📝 Word | `docx`, `doc`, `odt`, `rtf` | Paragraphs and tables extracted to text; legacy DOC via piece table, RTF via control-word parser |
+| 📝 Word | `docx`, `doc`, `odt`, `rtf` | DOCX/ODT render as structured pages — headings, lists and real tables (first row = header) — with a plain-text fallback; DOC/RTF extract paragraphs and tables to text (legacy DOC via piece table, RTF via control-word parser) |
 | 📊 Spreadsheets | `xlsx`, `xls` | Cell text per sheet with `## Sheet:` headers, tab-separated rows (shared strings, numbers, booleans, formulas) |
 | 📽️ Slides | `pptx`, `ppt` | Slide text in presentation order with `## Slide N` headers; legacy PPT is best-effort |
 | 🖼️ Images | `png`, `jpg`, `jpeg`, `gif`, `webp`, `bmp`, `heic`, `heif` | Full-screen on-device viewer with pinch zoom, pan and double-tap zoom (sub-sampled for large images) |
@@ -363,11 +380,18 @@ SHA-256 (InkDark-1.2.7.apk):
 393e8fb01e312e5b316b15c9b846ce2d7e60a5be1e280360d3a935fd0aadbcbe
 ```
 
-**🔐 Release 1.3.0 checksum**
+**🔐 Release 1.3.0 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.3.0.apk):
 37e113e94eb96f1633081801504f6149686d7dd291b70aedd1c5e7227ead9d00
+```
+
+**🔐 Release 1.3.1 checksum**
+
+```text
+SHA-256 (InkDark-1.3.1.apk):
+7352acb01150129cc9d6f7761822c883b095c9e648784fcd9ae3af464972129f
 ```
 
 ### 🧰 Requirements
@@ -380,7 +404,7 @@ SHA-256 (InkDark-1.3.0.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 200 unit tests: parsers, extractors (incl. per-page PDF text), archives and encrypted ZIP, queries, diff, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 206 unit tests: parsers, extractors (incl. per-page PDF text and Word/ODT blocks), archives and encrypted ZIP, queries, diff, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 

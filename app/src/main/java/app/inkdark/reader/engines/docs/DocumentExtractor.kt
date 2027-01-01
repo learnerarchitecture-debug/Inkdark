@@ -2,6 +2,7 @@ package app.inkdark.reader.engines.docs
 
 import app.inkdark.reader.core.DocFormat
 import app.inkdark.reader.core.FormatGroup
+import app.inkdark.reader.engines.markdown.MdBlock
 
 /**
  * Dispatches binary document bytes to the matching on-device extractor. Every failure is
@@ -37,6 +38,20 @@ object DocumentExtractor {
             else -> throw ExtractionException("This format can't be extracted as text.")
         }
         return if (inputTruncated && !result.truncated) result.copy(truncated = true) else result
+    }
+
+    /**
+     * Structured block extraction for formats that benefit from real layout — currently Word
+     * documents (DOCX/ODT), so headings, lists and tables render instead of a flat text dump.
+     * Returns null for formats without a block view; callers fall back to [extract].
+     */
+    fun extractBlocks(format: DocFormat, bytes: ByteArray): List<MdBlock>? = when (format.group) {
+        FormatGroup.WORD -> when (format.badge.uppercase()) {
+            "DOCX" -> OfficeExtractor.extractDocxBlocks(bytes)
+            "ODT" -> OfficeExtractor.extractOdtBlocks(bytes)
+            else -> null
+        }
+        else -> null
     }
 
     private fun extractWordByContent(bytes: ByteArray): ExtractedText {

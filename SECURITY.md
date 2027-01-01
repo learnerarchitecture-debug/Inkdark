@@ -348,6 +348,14 @@ per-file settings, resets the library store and clears the local content index. 
 a dedicated **Clear local content index** action. Files and the PIN/lock configuration are
 untouched (the confirmation dialogs say so).
 
+### Re-linking a stale recent
+
+When a saved recent can no longer be opened (its content-URI grant expired or the file moved), the
+reader's error screen offers **Choose file again**. That launches the same system file picker used
+everywhere else — no new permission — and InkDark re-points the recents entry at the freshly picked
+URI, keeping its bookmarks, notes, progress and per-file settings. A persistable read grant is
+taken on the new URI so the entry works across restarts.
+
 ### Application audit screen
 
 Security & privacy shows a live audit computed from the real store state: app lock, PIN,

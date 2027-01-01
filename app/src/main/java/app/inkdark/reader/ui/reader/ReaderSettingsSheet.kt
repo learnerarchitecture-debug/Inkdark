@@ -281,7 +281,7 @@ fun ReaderSettingsContent(
 
         // ---------- Format-specific view mode ----------
         val hasModeOptions = when (format.group) {
-            FormatGroup.MARKDOWN, FormatGroup.HTML, FormatGroup.JSON, FormatGroup.XML, FormatGroup.CSV, FormatGroup.PDF -> true
+            FormatGroup.MARKDOWN, FormatGroup.HTML, FormatGroup.JSON, FormatGroup.XML, FormatGroup.CSV, FormatGroup.PDF, FormatGroup.WORD -> true
             else -> false
         }
         if (hasModeOptions) {
@@ -292,6 +292,10 @@ fun ReaderSettingsContent(
                         FormatGroup.MARKDOWN -> {
                             PillChip("Rendered", prefs.mdRendered, { onUpdate(prefs.copy(mdRendered = true)) })
                             PillChip("Source", !prefs.mdRendered, { onUpdate(prefs.copy(mdRendered = false)) })
+                        }
+                        FormatGroup.WORD -> {
+                            PillChip("Rendered", prefs.officeRendered, { onUpdate(prefs.copy(officeRendered = true)) })
+                            PillChip("Text", !prefs.officeRendered, { onUpdate(prefs.copy(officeRendered = false)) })
                         }
                         FormatGroup.HTML -> {
                             PillChip("Reader", prefs.htmlMode == "reader", { onUpdate(prefs.copy(htmlMode = "reader")) })
@@ -339,6 +343,7 @@ fun ReaderSettingsContent(
                 Text(
                     text = when (format.group) {
                         FormatGroup.MARKDOWN -> "Rendered builds headings, lists, tables and code blocks. Source shows the raw Markdown."
+                        FormatGroup.WORD -> "Rendered shows headings, lists and real tables from the Word document. Text shows the flattened extracted text when a block view isn't available."
                         FormatGroup.HTML -> "Reader extracts the article into native blocks. Original renders offline in a locked-down viewer. Source highlights the raw HTML."
                         FormatGroup.JSON -> "Tree validates and lets you fold objects and arrays. Raw shows the original text."
                         FormatGroup.XML -> "Tree validates and folds elements. Raw shows the original text."

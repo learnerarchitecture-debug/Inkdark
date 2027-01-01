@@ -156,6 +156,39 @@ fun InkDarkRoot(activity: MainActivity) {
         persistTargets(current)
         activeTabIndex = if (current.isEmpty()) 0 else index.coerceIn(0, current.lastIndex)
         if (current.size < 2) splitActive = false
+        // Closing the last document that another app handed us returns to that app (e.g. WhatsApp)
+        // instead of dropping the user on InkDark's home screen.
+        if (current.isEmpty() && removed.fromExternal) {
+            activity.finish()
+        }
+    }
+
+    // Re-point a stale library recent at a freshly picked file and reload the tab.
+    val relinkTarget: (String, String) -> Unit = { oldUri, newUri ->
+        val parsed = Uri.parse(newUri)
+        if (parsed.scheme == "content") {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    parsed,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+        }
+        val meta = runCatching { DocumentLoader.queryMeta(context, parsed) }.getOrNull()
+        app.library.relink(oldUri, newUri, newName = meta?.name, newSize = meta?.size)
+        app.contentIndex.remove(oldUri)
+        val current = targets.toMutableList()
+        val idx = current.indexOfFirst { it.uri == oldUri }
+        if (idx >= 0) {
+            current[idx] = current[idx].copy(
+                uri = newUri,
+                name = meta?.name?.takeIf { it.isNotBlank() } ?: current[idx].name,
+                size = meta?.size ?: current[idx].size,
+                mime = meta?.mime ?: current[idx].mime,
+            )
+            persistTargets(current)
+        }
+        showMessage("File re-linked — opening it now")
     }
 
     // ---------- System file picker (the only "Open a file" path) ----------
@@ -249,6 +282,7 @@ fun InkDarkRoot(activity: MainActivity) {
                                         onToggleSplit = { splitActive = false },
                                         splitActive = true,
                                         tabCount = targets.size,
+                                        onRelink = relinkTarget,
                                     )
                                 }
                                 Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(InkColors.Stroke))
@@ -264,6 +298,7 @@ fun InkDarkRoot(activity: MainActivity) {
                                         onToggleSplit = { splitActive = false },
                                         splitActive = true,
                                         tabCount = targets.size,
+                                        onRelink = relinkTarget,
                                     )
                                 }
                             }
@@ -281,6 +316,7 @@ fun InkDarkRoot(activity: MainActivity) {
                                     },
                                     splitActive = splitActive,
                                     tabCount = targets.size,
+                                    onRelink = relinkTarget,
                                 )
                             }
                         }
@@ -407,18 +443,18 @@ private suspend fun resolveIncomingIntent(
         Intent.ACTION_VIEW -> {
             val uri = intent.data ?: return
             tryTakePersistable(context, intent, uri)
-            openUri(context, app, uri, onMessage, openTarget)
+            openUri(context, app, uri, onMessage, openTarget, fromExternal = true)
         }
         Intent.ACTION_SEND -> {
             val stream = streamFrom(intent)
             if (stream != null) {
                 tryTakePersistable(context, intent, stream)
-                openUri(context, app, stream, onMessage, openTarget)
+                openUri(context, app, stream, onMessage, openTarget, fromExternal = true)
             } else {
                 val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
                 if (text.isNullOrEmpty()) return
                 val target = withContext(Dispatchers.IO) { writeSharedText(context, text) }
-                if (target != null) openTarget(target) else onMessage("Couldn't open the shared text")
+                if (target != null) openTarget(target.copy(fromExternal = true)) else onMessage("Couldn't open the shared text")
             }
         }
         else -> Unit
@@ -431,6 +467,7 @@ private fun openUri(
     uri: Uri,
     onMessage: (String) -> Unit,
     openTarget: (ReaderTarget) -> Unit,
+    fromExternal: Boolean = false,
 ) {
     // Files chosen through the system picker stay readable across restarts thanks to a
     // persistable read grant. Intents that do not offer one simply throw and are ignored.
@@ -472,6 +509,7 @@ private fun openUri(
             mime = meta.mime,
             incognito = app.prefs.settings.value.incognito,
             ephemeral = false,
+            fromExternal = fromExternal,
         ),
     )
 }

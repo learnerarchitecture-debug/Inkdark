@@ -1,5 +1,6 @@
 package app.inkdark.reader.engines.docs
 
+import app.inkdark.reader.engines.markdown.MdBlock
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -154,6 +155,131 @@ object OfficeExtractor {
         for (tb in descendantsByLocal(el, "txbxContent")) {
             appendTextBox(tb, sb)
         }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // DOCX — structured blocks (headings, paragraphs, lists and real tables)
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * Walks word/document.xml into the shared [MdBlock] model so the reader can render headings,
+     * lists and genuine tables instead of a flat text dump. Tables keep their rows and columns;
+     * the first row is treated as the header. Footnotes/endnotes are appended as sections.
+     */
+    fun extractDocxBlocks(bytes: ByteArray): List<MdBlock> {
+        val entries = ZipBytes.readEntries(bytes, { name ->
+            name == "word/document.xml" || name == "word/footnotes.xml" || name == "word/endnotes.xml"
+        })
+        val docData = entries["word/document.xml"]
+            ?: throw ExtractionException("This DOCX file is missing word/document.xml — it may be damaged or not a Word document.")
+        val doc = parseXml(decodeXml(docData))
+        val body = firstByLocal(doc, "body") ?: doc.children().firstOrNull() ?: doc
+        val blocks = ArrayList<MdBlock>()
+        val listBuffer = ArrayList<String>()
+
+        fun flushList() {
+            if (listBuffer.isNotEmpty()) {
+                blocks += MdBlock.ListBlock(listBuffer.toList(), ordered = false)
+                listBuffer.clear()
+            }
+        }
+
+        fun walkContainer(container: Element) {
+            for (child in container.children()) {
+                when (localOf(child)) {
+                    "p" -> {
+                        val text = docxParagraphText(child).trim()
+                        val heading = docxHeadingLevel(child)
+                        when {
+                            heading != null -> {
+                                flushList()
+                                if (text.isNotEmpty()) blocks += MdBlock.Heading(heading, text)
+                            }
+                            docxIsListItem(child) -> if (text.isNotEmpty()) listBuffer += text
+                            text.isNotEmpty() -> {
+                                flushList()
+                                blocks += MdBlock.Paragraph(text)
+                            }
+                            else -> flushList()
+                        }
+                    }
+                    "tbl" -> {
+                        flushList()
+                        docxTable(child)?.let { blocks += it }
+                    }
+                    "sdt" -> {
+                        val content = child.children().firstOrNull { localOf(it) == "sdtContent" }
+                        if (content != null) walkContainer(content)
+                    }
+                    "customXml", "ins" -> walkContainer(child)
+                    "sectPr", "bookmarkStart", "bookmarkEnd" -> Unit
+                    else -> Unit
+                }
+            }
+        }
+
+        walkContainer(body)
+        flushList()
+
+        for ((key, heading) in listOf("word/footnotes.xml" to "Footnotes", "word/endnotes.xml" to "Endnotes")) {
+            val data = entries[key] ?: continue
+            val part = parseXml(decodeXml(data))
+            val notes = ArrayList<Pair<String, String>>()
+            for (note in descendantsByLocal(part, "footnote") + descendantsByLocal(part, "endnote")) {
+                val type = note.attr("w:type")
+                if (type == "separator" || type == "continuationSeparator" || type == "continuationNotice") continue
+                val text = StringBuilder()
+                appendDocxBlocks(note, text)
+                val clean = text.toString().trim()
+                if (clean.isNotEmpty()) notes += note.attr("w:id").ifBlank { "?" } to clean
+            }
+            if (notes.isNotEmpty()) {
+                blocks += MdBlock.Heading(2, heading)
+                for ((id, text) in notes) blocks += MdBlock.Paragraph("[$id] $text")
+            }
+        }
+        return blocks
+    }
+
+    private fun docxHeadingLevel(p: Element): Int? {
+        val pPr = p.children().firstOrNull { localOf(it) == "pPr" } ?: return null
+        val outline = pPr.children().firstOrNull { localOf(it) == "outlineLvl" }?.attr("w:val")?.toIntOrNull()
+        if (outline != null && outline in 0..8) return outline + 1
+        val style = pPr.children().firstOrNull { localOf(it) == "pStyle" }?.attr("w:val").orEmpty()
+        if (style.isBlank()) return null
+        Regex("(?i)heading\\s*(\\d)").find(style)?.let { m ->
+            return (m.groupValues[1].toIntOrNull() ?: 1).coerceIn(1, 6)
+        }
+        return when (val lower = style.lowercase()) {
+            "title" -> 1
+            "subtitle" -> 2
+            else -> if (lower.startsWith("heading")) 1 else null
+        }
+    }
+
+    private fun docxIsListItem(p: Element): Boolean {
+        val pPr = p.children().firstOrNull { localOf(it) == "pPr" } ?: return false
+        return pPr.children().any { localOf(it) == "numPr" }
+    }
+
+    /** Builds a table block; the first row becomes the header. Merged cells are read as-is. */
+    private fun docxTable(tbl: Element): MdBlock? {
+        val rows = ArrayList<List<String>>()
+        for (tr in tbl.children().filter { localOf(it) == "tr" }) {
+            val cells = tr.children().filter { localOf(it) == "tc" }.map { tc ->
+                val cellText = StringBuilder()
+                for (p in tc.children().filter { localOf(it) == "p" }) {
+                    if (cellText.isNotEmpty()) cellText.append(' ')
+                    cellText.append(docxParagraphText(p).replace('\n', ' ').trim())
+                }
+                cellText.toString().trim()
+            }
+            if (cells.isNotEmpty()) rows += cells
+        }
+        if (rows.isEmpty()) return null
+        val colCount = rows.maxOf { it.size }
+        val normalized = rows.map { row -> row + List(colCount - row.size) { "" } }
+        return MdBlock.Table(normalized.first(), normalized.drop(1))
     }
 
     // ---------------------------------------------------------------------------------------
@@ -456,6 +582,108 @@ object OfficeExtractor {
         }
         walk(el)
         return sb.toString()
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // ODT — structured blocks (headings, paragraphs, lists and real tables)
+    // ---------------------------------------------------------------------------------------
+
+    /** Walks ODT content.xml into [MdBlock]s so headings, lists and tables render properly. */
+    fun extractOdtBlocks(bytes: ByteArray): List<MdBlock> {
+        val entries = ZipBytes.readEntries(bytes, { name -> name == "content.xml" })
+        val content = entries["content.xml"]
+            ?: throw ExtractionException("This ODT file is missing content.xml — it may be damaged or not an OpenDocument text file.")
+        val doc = parseXml(decodeXml(content))
+        val root = doc.children().firstOrNull() ?: doc
+        val textRoot = descendantsByLocal(root, "text").firstOrNull() ?: root
+        val blocks = ArrayList<MdBlock>()
+        walkOdtBlocks(textRoot, blocks)
+        return blocks
+    }
+
+    private fun walkOdtBlocks(el: Element, out: MutableList<MdBlock>) {
+        for (child in el.children()) {
+            when (localOf(child)) {
+                "h" -> {
+                    val text = odtInlineText(child).trim()
+                    if (text.isNotEmpty()) {
+                        val level = (child.attr("text:outline-level").ifBlank { child.attr("outline-level") })
+                            .toIntOrNull()?.coerceIn(1, 6) ?: 1
+                        out += MdBlock.Heading(level, text)
+                    }
+                }
+                "p" -> {
+                    val text = odtInlineText(child).trim()
+                    if (text.isNotEmpty()) out += MdBlock.Paragraph(text)
+                }
+                "list" -> {
+                    val items = ArrayList<String>()
+                    collectOdtListItems(child, items)
+                    if (items.isNotEmpty()) out += MdBlock.ListBlock(items, ordered = false)
+                }
+                "table" -> odtTable(child)?.let { out += it }
+                "sequence", "binary-data" -> walkOdtBlocks(child, out)
+                else -> if (child.children().isNotEmpty()) walkOdtBlocks(child, out)
+            }
+        }
+    }
+
+    private fun collectOdtListItems(listEl: Element, out: MutableList<String>) {
+        for (item in listEl.children().filter { localOf(it) == "list-item" }) {
+            val sb = StringBuilder()
+            for (p in item.children().filter { localOf(it) == "p" }) {
+                val t = odtInlineText(p).trim()
+                if (t.isNotEmpty()) {
+                    if (sb.isNotEmpty()) sb.append(' ')
+                    sb.append(t)
+                }
+            }
+            val text = sb.toString().trim()
+            if (text.isNotEmpty()) out += text
+        }
+    }
+
+    private fun odtTable(tableEl: Element): MdBlock? {
+        val rows = ArrayList<List<String>>()
+        fun collectRows(el: Element) {
+            for (c in el.children()) {
+                when (localOf(c)) {
+                    "table-row" -> {
+                        val cells = c.children()
+                            .filter { localOf(it) == "table-cell" || localOf(it) == "covered-table-cell" }
+                            .map { cell ->
+                                val cellOut = StringBuilder()
+                                walkOdtCellText(cell, cellOut)
+                                cellOut.toString().trim().replace('\n', ' ')
+                            }
+                        if (cells.isNotEmpty()) rows += cells
+                    }
+                    "table-row-group", "table-body", "table-header" -> collectRows(c)
+                    else -> Unit
+                }
+            }
+        }
+        collectRows(tableEl)
+        if (rows.isEmpty()) return null
+        val colCount = rows.maxOf { it.size }
+        val normalized = rows.map { row -> row + List(colCount - row.size) { "" } }
+        return MdBlock.Table(normalized.first(), normalized.drop(1))
+    }
+
+    private fun walkOdtCellText(el: Element, out: StringBuilder) {
+        when (localOf(el)) {
+            "p", "h" -> {
+                out.append(odtInlineText(el))
+                out.append(' ')
+            }
+            "list" -> {
+                val items = ArrayList<String>()
+                collectOdtListItems(el, items)
+                out.append(items.joinToString(" "))
+            }
+            "table" -> out.append("(nested table) ")
+            else -> for (c in el.children()) walkOdtCellText(c, out)
+        }
     }
 
     // ---------------------------------------------------------------------------------------

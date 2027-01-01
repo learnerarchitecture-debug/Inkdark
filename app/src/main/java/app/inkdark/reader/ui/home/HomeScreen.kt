@@ -939,7 +939,7 @@ private fun FormatShowcaseCard() {
             badges = listOf("PDF", "EPUB", "DOCX", "XLSX"),
             color = Color(0xFFFF8B7A),
             title = "Documents",
-            detail = "PDF pages rendered white on-device with pinch-to-zoom and page overview; EPUB/MOBI books, Word/DOC/ODT/RTF, Excel/PPT slides, text, Markdown, HTML, JSON/XML and CSV read on-device with direct pinch-to-zoom. No OCR for scans.",
+            detail = "PDF pages rendered white on-device with pinch-to-zoom and page overview; Word DOCX/ODT render headings, lists and real tables; EPUB/MOBI books, DOC/RTF, Excel/PPT slides, text, Markdown, HTML, JSON/XML and CSV read on-device with direct pinch-to-zoom. No OCR for scans.",
         )
         ShowcaseRow(
             badges = listOf("PNG", "JPG", "WEBP"),
