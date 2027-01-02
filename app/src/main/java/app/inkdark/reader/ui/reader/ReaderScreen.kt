@@ -114,17 +114,22 @@ import app.inkdark.reader.core.PAGE_THEME_MATCH_APP
 import app.inkdark.reader.core.PickerErrors
 import app.inkdark.reader.core.ReaderKeys
 import app.inkdark.reader.core.ReaderPrefs
+import app.inkdark.reader.core.ReadingGoalLogic
+import app.inkdark.reader.core.ReadingSession
 import app.inkdark.reader.core.TextDecode
 import app.inkdark.reader.core.TextPrintAdapter
+import app.inkdark.reader.core.TextSharing
 import app.inkdark.reader.core.relativeTime
 import app.inkdark.reader.data.Annotation
 import app.inkdark.reader.data.Bookmark
+import app.inkdark.reader.data.NotesExport
 import app.inkdark.reader.engines.archive.ArchiveEntry
 import app.inkdark.reader.engines.archive.ArchiveListing
 import app.inkdark.reader.engines.archive.ArchivePasswordRequiredException
 import app.inkdark.reader.engines.archive.ArchiveReader
 import app.inkdark.reader.engines.csv.CsvData
 import app.inkdark.reader.engines.csv.CsvParser
+import app.inkdark.reader.engines.csv.CsvTools
 import app.inkdark.reader.engines.docs.DocumentExtractor
 import app.inkdark.reader.engines.docs.DocumentInspector
 import app.inkdark.reader.engines.docs.DocxHtmlConverter
@@ -143,6 +148,7 @@ import app.inkdark.reader.engines.json.loadJsonDocument
 import app.inkdark.reader.engines.markdown.MdBlock
 import app.inkdark.reader.engines.markdown.MdParser
 import app.inkdark.reader.engines.markdown.blocksSearchTexts
+import app.inkdark.reader.engines.markdown.blocksToMarkdown
 import app.inkdark.reader.engines.xml.XmlParser
 import app.inkdark.reader.engines.xml.XmlResult
 import app.inkdark.reader.security.ClipboardGuard
@@ -303,6 +309,13 @@ fun ReaderScreen(
     val rawResolution = remember(appSettings, automationContext) {
         AutomationEngine.resolve(appSettings, automationContext)
     }
+    // Feed the runtime "recently applied" inspector whenever a rule changes this file's setup.
+    LaunchedEffect(rawResolution, target.uri, target.name) {
+        for (ruleId in rawResolution.matchedRuleIds) {
+            val rule = appSettings.rules.firstOrNull { it.id == ruleId } ?: continue
+            app.automation.recordApplied(ruleId, rule.displayName, target.name)
+        }
+    }
     val persist = !rawResolution.forcedIncognito && !target.incognito && !target.ephemeral
     val liveEntry = if (persist) entries.firstOrNull { it.uri == target.uri } else null
 
@@ -374,11 +387,15 @@ fun ReaderScreen(
     var retryNonce by rememberSaveable { mutableIntStateOf(0) }
     var loadState by remember { mutableStateOf<LoadState>(LoadState.Loading) }
     var zoomPage by remember { mutableStateOf<Int?>(null) }
+    var pdfTextPage by remember { mutableStateOf<Int?>(null) }
     var showPages by remember { mutableStateOf(false) }
     var recorded by rememberSaveable(target.uri) { mutableStateOf(false) }
     var archivePreview by remember { mutableStateOf<ArchivePreview?>(null) }
     var archivePreviewName by remember { mutableStateOf<String?>(null) }
     var archivePreviewLoading by remember { mutableStateOf(false) }
+    /** (name, mime, bytes) of the opened archive entry, kept for the "Save entry" action. */
+    var archiveEntrySave by remember { mutableStateOf<Triple<String, String, ByteArray>?>(null) }
+    var pendingBinarySave by remember { mutableStateOf<Triple<String, String, ByteArray>?>(null) }
     var archivePassword by remember { mutableStateOf<String?>(null) }
     var archivePasswordPrompt by remember { mutableStateOf(false) }
     var archivePasswordError by remember { mutableStateOf<String?>(null) }
@@ -415,6 +432,7 @@ fun ReaderScreen(
         runCatching { strayPdfSession[0]?.close() }
         strayPdfSession[0] = null
         zoomPage = null
+        pdfTextPage = null
         showPages = false
         archivePreview = null
         archivePreviewName = null
@@ -661,6 +679,7 @@ fun ReaderScreen(
         archivePreviewName = entry.name
         archivePreview = null
         archivePreviewLoading = true
+        archiveEntrySave = null
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
@@ -674,11 +693,11 @@ fun ReaderScreen(
                     )
                     val entryFormat = Formats.fromName(entry.name) ?: FormatSniffer.sniff(data)
                         ?: DocFormat(FormatGroup.TEXT, "Plain text")
-                    when {
+                    val preview = when {
                         entryFormat.group == FormatGroup.IMAGE -> {
                             val bmp = decodeBitmapSafe(data)
                                 ?: throw ExtractionException("This image entry couldn't be decoded on this device.")
-                            ArchivePreview.ImagePreview(entry.name, bmp, bmp.width, bmp.height)
+                            ArchivePreview.ImagePreview(entry.name, bmp, bmp.width, bmp.height) to data
                         }
                         entryFormat.isTextOutput -> {
                             var body: String
@@ -701,23 +720,35 @@ fun ReaderScreen(
                                 body = body.substring(0, ARCHIVE_PREVIEW_CHAR_CAP)
                                 meta += " · preview cut to 600k characters"
                             }
-                            ArchivePreview.TextPreview(entry.name, body, meta)
+                            ArchivePreview.TextPreview(entry.name, body, meta) to data
                         }
                         entryFormat.group == FormatGroup.ARCHIVE -> throw ExtractionException(
                             "Nested archives aren't previewed here. Extract this entry on its own to open it.",
                         )
                         else -> throw ExtractionException("InkDark can't preview this kind of entry.")
                     }
+                    preview
                 }
             }
-            val resolved = result.getOrElse { e ->
+            val resolvedPair = result.getOrElse { e ->
                 if (e is CancellationException) throw e
-                ArchivePreview.Failure(
-                    entry.name,
-                    e.message?.takeIf { it.isNotBlank() } ?: "This entry couldn't be previewed.",
+                Pair(
+                    ArchivePreview.Failure(
+                        entry.name,
+                        e.message?.takeIf { it.isNotBlank() } ?: "This entry couldn't be previewed.",
+                    ),
+                    null,
                 )
             }
-            archivePreview = resolved
+            archivePreview = resolvedPair.first
+            // Keep the raw entry bytes (within the reader's size cap) so "Save entry" can hand
+            // them to the SAF destination the user picks — no storage permission involved.
+            val bytes = resolvedPair.second
+            archiveEntrySave = if (bytes != null && bytes.size <= BINARY_MAX_BYTES) {
+                Triple(entry.name, Formats.fromName(entry.name)?.let { DocumentSaver.mimeFor(it) } ?: "application/octet-stream", bytes)
+            } else {
+                null
+            }
             archivePreviewLoading = false
         }
     }
@@ -865,7 +896,15 @@ fun ReaderScreen(
     LaunchedEffect(loadState) {
         val state = loadState as? LoadState.Ready
         if (state != null) {
-            if (appSettings.autoResume && persist) {
+            if (target.anchor >= 0) {
+                // Opened from the notes/bookmarks hubs: jump straight to the saved anchor.
+                val anchor = target.anchor
+                val pdfPageCount = state.pdf?.pageCount ?: 0
+                val targetPage = if (pdfPageCount > 0 && anchor < pdfPageCount) anchor else anchor
+                val targetIndex = if (state.pdf != null && prefs.pdfMode == "two") targetPage / 2 else targetPage
+                withFrameNanos { }
+                runCatching { listState.scrollToItem(targetIndex.coerceAtLeast(0)) }
+            } else if (appSettings.autoResume && persist) {
                 val entry = library.get(target.uri)
                 val anchor = entry?.anchor ?: 0
                 val pct = entry?.progressPercent ?: 0f
@@ -1110,6 +1149,50 @@ fun ReaderScreen(
         }
     }
 
+    // Binary "save as" for archive entries: same SAF CreateDocument flow, raw bytes out.
+    val binarySaveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val uri = result.data?.data
+        val pending = pendingBinarySave
+        pendingBinarySave = null
+        if (uri == null || pending == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            saveBusy = true
+            saveStatus = "Saving…"
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) { DocumentSaver.writeBytes(context, uri, pending.third) }
+            }
+            saveBusy = false
+            outcome.fold(
+                onSuccess = {
+                    saveStatus = null
+                    onMessage("Saved ${pending.first}")
+                },
+                onFailure = { e ->
+                    if (e is CancellationException) throw e
+                    saveStatus = null
+                    onMessage(e.message?.takeIf { it.isNotBlank() } ?: "The file couldn't be saved.")
+                },
+            )
+        }
+    }
+
+    fun launchBinarySave(name: String, mime: String, bytes: ByteArray) {
+        pendingBinarySave = Triple(name, mime, bytes)
+        app.lockManager.beginExternalFlow()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = mime
+            putExtra(Intent.EXTRA_TITLE, name)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        runCatching { binarySaveLauncher.launch(intent) }.onFailure {
+            pendingBinarySave = null
+            onMessage(PickerErrors.describe(it))
+        }
+    }
+
     suspend fun loadCompareText(uri: Uri): Pair<String, String> {
         val meta = runCatching { DocumentLoader.queryMeta(context, uri) }.getOrNull()
         val name = meta?.name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Comparison"
@@ -1250,6 +1333,25 @@ fun ReaderScreen(
             DocumentSaver.mimeFor(format),
             target.name,
             PendingSave(text, openAfter = false, successMessage = "Text exported"),
+        )
+    }
+
+    /** Exports the reader-mode HTML article as portable Markdown via SAF. */
+    fun exportArticle() {
+        val article = ready?.article
+        if (article == null) {
+            onMessage("There is no reader article to export for this file")
+            return
+        }
+        val markdown = buildString {
+            if (!article.title.isNullOrBlank()) appendLine("# ${article.title}")
+            appendLine()
+            append(blocksToMarkdown(article.blocks))
+        }
+        launchCreateDocument(
+            "text/markdown",
+            "${target.name.substringBeforeLast('.', target.name)}.md",
+            PendingSave(markdown, openAfter = false, successMessage = "Article exported as Markdown"),
         )
     }
 
@@ -1439,6 +1541,19 @@ fun ReaderScreen(
             val minutes = (goalAccumulatedMs / 60_000L).toInt()
             if (minutes > 0 && countsReadingGoal && !target.incognito && !target.ephemeral) {
                 runCatching { app.goals.recordReading(minutes) }
+                // Local stats dashboard: same foreground-time gate, stored app-private.
+                runCatching {
+                    app.stats.recordSession(
+                        ReadingSession(
+                            dayKey = ReadingGoalLogic.dayKey(System.currentTimeMillis()),
+                            uri = target.uri,
+                            name = target.name,
+                            formatGroup = format.group.name,
+                            minutes = minutes,
+                            at = System.currentTimeMillis(),
+                        ),
+                    )
+                }
             }
         }
     }
@@ -1720,6 +1835,13 @@ fun ReaderScreen(
                             onClick = { menuOpen = false; printText() },
                         )
                     }
+                    if (ready?.article != null) {
+                        MenuRow(
+                            icon = Icons.Rounded.UploadFile,
+                            label = "Export article…",
+                            onClick = { menuOpen = false; exportArticle() },
+                        )
+                    }
                     if (format.group == FormatGroup.LOG) {
                         MenuRow(
                             icon = Icons.Rounded.Tune,
@@ -1855,6 +1977,10 @@ fun ReaderScreen(
                                 onBack = {
                                     archivePreviewName = null
                                     archivePreview = null
+                                    archiveEntrySave = null
+                                },
+                                onSave = archiveEntrySave?.let { save ->
+                                    { launchBinarySave(save.first, save.second, save.third) }
                                 },
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -1888,6 +2014,13 @@ fun ReaderScreen(
                                         marginPercent = prefs.pdfMargin,
                                         onCopy = copyText,
                                         pageTextsForSelection = state.pdfPageTexts,
+                                        onSelectText = { pageIndex ->
+                                            if (state.pdfPageTexts.getOrNull(pageIndex).isNullOrBlank()) {
+                                                onMessage("This page has no text layer to select (it may be a scanned image)")
+                                            } else {
+                                                pdfTextPage = pageIndex
+                                            }
+                                        },
                                     )
                                 }
                             }
@@ -2015,6 +2148,16 @@ fun ReaderScreen(
                                         highlightAnchors = highlightAnchors,
                                         searchRegex = searchRegex,
                                         onToggleSearchRegex = { searchRegex = !searchRegex },
+                                        onExportVisible = { visible ->
+                                            val text = visible.rows.joinToString("\n") { row ->
+                                                CsvTools.rowToText(row, visible.delimiter)
+                                            }
+                                            launchCreateDocument(
+                                                "text/csv",
+                                                target.name,
+                                                PendingSave(text, openAfter = false, successMessage = "Exported the visible CSV rows"),
+                                            )
+                                        },
                                     )
                                 }
                             }
@@ -2175,6 +2318,7 @@ fun ReaderScreen(
         val zoomSession = ready?.pdf
         val zoomIndex = zoomPage
         if (zoomIndex != null && zoomSession != null && zoomIndex in 0 until zoomSession.pageCount) {
+            val zoomText = ready?.pdfPageTexts?.getOrNull(zoomIndex).orEmpty().trim()
             PdfZoomOverlay(
                 session = zoomSession,
                 index = zoomIndex,
@@ -2182,6 +2326,12 @@ fun ReaderScreen(
                 extraDim = prefs.extraDim,
                 onClose = { zoomPage = null },
                 modifier = Modifier.fillMaxSize(),
+                hasText = zoomText.isNotEmpty(),
+                onSelectText = {
+                    if (zoomText.isNotEmpty()) pdfTextPage = zoomIndex
+                    else onMessage("This page has no text layer to select (it may be a scanned image)")
+                },
+                onCopyText = { if (zoomText.isNotEmpty()) copyText(zoomText) },
             )
         }
 
@@ -2305,6 +2455,37 @@ fun ReaderScreen(
         )
     }
 
+    // ---------- PDF text layer sheet (select / copy text from rendered pages) ----------
+    val textSheetPage = pdfTextPage
+    if (textSheetPage != null && ready != null && ready.pdfPageTexts.any { it.isNotBlank() }) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { pdfTextPage = null },
+            sheetState = sheetState,
+            containerColor = InkColors.Surface,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = InkColors.Stroke) },
+        ) {
+            PdfTextSheetContent(
+                pageTexts = ready.pdfPageTexts,
+                initialPage = textSheetPage,
+                pageCount = ready.pdf?.pageCount ?: ready.pdfPageTexts.size,
+                onCopy = { text -> copyText(text) },
+                onShare = { text ->
+                    val shared = TextSharing.shareText(
+                        context = context,
+                        text = text,
+                        subject = target.name,
+                    )
+                    if (!shared) onMessage("No app is available to share text")
+                },
+                onOpenTextMode = {
+                    pdfTextPage = null
+                    if (mode == ViewMode.PDF_PAGES) updatePrefs(prefs.copy(pdfMode = "text"))
+                },
+            )
+        }
+    }
+
     // ---------- Bookmarks sheet ----------
     if (showBookmarks) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -2397,6 +2578,22 @@ fun ReaderScreen(
                     }
                 },
                 onDelete = { id -> removeNote(id) },
+                onShare = { text ->
+                    val shared = TextSharing.shareText(context, text, subject = target.name)
+                    if (!shared) onMessage("No app is available to share text")
+                },
+                onExport = {
+                    val markdown = NotesExport.markdownFor(
+                        target.name,
+                        annotations,
+                        liveEntry?.bookmarks.orEmpty(),
+                    )
+                    launchCreateDocument(
+                        "text/markdown",
+                        "${target.name.substringBeforeLast('.', target.name)}-notes.md",
+                        PendingSave(markdown, openAfter = false, successMessage = "Notes exported"),
+                    )
+                },
             )
         }
     }

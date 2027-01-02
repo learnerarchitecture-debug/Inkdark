@@ -372,7 +372,7 @@ fun ReaderSettingsContent(
                         FormatGroup.PDF -> when {
                             !pdfTextLayer -> "Rendered draws the real PDF pages — text, images and layout — on-device, with pinch-to-zoom, pan and a page overview. This PDF has no text layer (scanned images), so the Text view isn't available."
                             !pdfRenderAvailable -> "Page rendering isn't available for this PDF on this device, so InkDark is showing its extracted text layer."
-                            else -> "Rendered draws the real PDF pages — text, images and layout — on-device, with pinch-to-zoom, pan and a page overview. Text shows the extracted text layer for search, copy and read-aloud."
+                            else -> "Rendered draws the real PDF pages — text, images and layout — on-device, with pinch-to-zoom, pan and a page overview. Press and hold a page, or tap Select text, to select, copy or share its text layer. Text shows the whole extracted text for search, selection and read-aloud."
                         }
                         else -> "Table auto-detects the delimiter and pins the header row. Raw shows the original text."
                     },

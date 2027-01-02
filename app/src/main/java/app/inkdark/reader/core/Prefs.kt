@@ -299,6 +299,38 @@ data class AppSettings(
     )
 }
 
+fun conditionToJson(c: app.inkdark.reader.automation.RuleCondition): JSONObject = JSONObject().apply {
+    put("trigger", c.trigger.name)
+    put("formatGroup", c.formatGroup)
+    put("extension", c.extension)
+    put("pattern", c.pattern)
+    put("minSizeMb", c.minSizeMb)
+    put("maxSizeMb", c.maxSizeMb)
+    put("startHour", c.startHour)
+    put("endHour", c.endHour)
+    put("dayScope", c.dayScope.name)
+    put("batteryMode", c.batteryMode.name)
+    put("batteryPercent", c.batteryPercent)
+}
+
+fun conditionFromJson(o: JSONObject): app.inkdark.reader.automation.RuleCondition =
+    app.inkdark.reader.automation.RuleCondition(
+        trigger = app.inkdark.reader.automation.RuleTrigger.entries.firstOrNull { it.name == o.optString("trigger", "") }
+            ?: app.inkdark.reader.automation.RuleTrigger.FORMAT,
+        formatGroup = o.optString("formatGroup", FormatGroup.TEXT.name).take(40),
+        extension = o.optString("extension", "").take(120),
+        pattern = o.optString("pattern", "").take(160),
+        minSizeMb = o.optInt("minSizeMb", 0).coerceIn(0, 100_000),
+        maxSizeMb = o.optInt("maxSizeMb", 0).coerceIn(0, 100_000),
+        startHour = o.optInt("startHour", 22).coerceIn(0, 23),
+        endHour = o.optInt("endHour", 6).coerceIn(0, 23),
+        dayScope = app.inkdark.reader.automation.DayScope.entries.firstOrNull { it.name == o.optString("dayScope", "") }
+            ?: app.inkdark.reader.automation.DayScope.ANY,
+        batteryMode = app.inkdark.reader.automation.BatteryMode.entries.firstOrNull { it.name == o.optString("batteryMode", "") }
+            ?: app.inkdark.reader.automation.BatteryMode.LOW,
+        batteryPercent = o.optInt("batteryPercent", 20).coerceIn(0, 100),
+    )
+
 fun ruleToJson(r: AutomationRule): JSONObject = JSONObject().apply {
     put("id", r.id)
     put("name", r.name)
@@ -318,6 +350,11 @@ fun ruleToJson(r: AutomationRule): JSONObject = JSONObject().apply {
     put("numberValue", r.numberValue)
     put("textValue", r.textValue)
     put("boolValue", r.boolValue)
+    put("conditionMatch", r.conditionMatch.name)
+    put(
+        "conditions",
+        JSONArray().apply { r.conditions.forEach { put(conditionToJson(it)) } },
+    )
 }
 
 fun ruleFromJson(o: JSONObject): AutomationRule = AutomationRule(
@@ -339,6 +376,12 @@ fun ruleFromJson(o: JSONObject): AutomationRule = AutomationRule(
     numberValue = o.optInt("numberValue", 30).coerceIn(-10_000, 10_000),
     textValue = o.optString("textValue", "").take(120),
     boolValue = o.optBoolean("boolValue", true),
+    conditionMatch = app.inkdark.reader.automation.ConditionMatch.entries
+        .firstOrNull { it.name == o.optString("conditionMatch", "") }
+        ?: app.inkdark.reader.automation.ConditionMatch.ALL,
+    conditions = o.optJSONArray("conditions")?.let { arr ->
+        (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { conditionFromJson(it) } }.take(12)
+    } ?: emptyList(),
 )
 
 private fun stringListToJson(values: List<String>): JSONArray =

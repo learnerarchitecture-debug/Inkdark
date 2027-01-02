@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,11 +64,16 @@ import app.inkdark.reader.core.FormatGroup
 import app.inkdark.reader.core.DocumentLoader
 import app.inkdark.reader.core.Formats
 import app.inkdark.reader.core.PickerErrors
+import app.inkdark.reader.core.TextSharing
 import app.inkdark.reader.security.ApplySecureFlag
+import app.inkdark.reader.security.ClipboardGuard
 import app.inkdark.reader.ui.about.AboutScreen
 import app.inkdark.reader.ui.automation.AutomationPreviewDialog
 import app.inkdark.reader.ui.automation.AutomationScreen
 import app.inkdark.reader.ui.home.HomeScreen
+import app.inkdark.reader.ui.library.BookmarksHubScreen
+import app.inkdark.reader.ui.library.NotesHubScreen
+import app.inkdark.reader.ui.library.StatsScreen
 import app.inkdark.reader.ui.intro.IntroScreen
 import app.inkdark.reader.ui.lock.LockScreen
 import app.inkdark.reader.ui.reader.ReaderScreen
@@ -102,6 +109,7 @@ fun InkDarkRoot(activity: MainActivity) {
     val updateNotice by app.updateManager.notice.collectAsState()
     val updateState by app.updateManager.state.collectAsState()
     val battery by app.automation.battery.collectAsState()
+    val statsSessions by app.stats.sessions.collectAsState()
     var automationNow by remember { mutableStateOf(System.currentTimeMillis()) }
     var previewEntry by remember { mutableStateOf<app.inkdark.reader.data.DocEntry?>(null) }
 
@@ -200,12 +208,21 @@ fun InkDarkRoot(activity: MainActivity) {
             activeTabIndex = existing
         } else {
             current.add(t)
+            // Evict the oldest unpinned tab first; pinned tabs are never auto-closed.
             while (current.size > MAX_TABS) {
-                val removed = current.removeAt(0)
+                val evictIndex = current.indexOfFirst { !it.pinned }.takeIf { it >= 0 } ?: 0
+                val removed = current.removeAt(evictIndex)
                 if (removed.ephemeral) cleanupSharedCache(context)
             }
             activeTabIndex = current.lastIndex
         }
+        persistTargets(current)
+    }
+
+    fun togglePin(index: Int) {
+        val current = targets.toMutableList()
+        if (index !in current.indices) return
+        current[index] = current[index].copy(pinned = !current[index].pinned)
         persistTargets(current)
     }
 
@@ -345,13 +362,14 @@ fun InkDarkRoot(activity: MainActivity) {
             when {
                 currentTarget != null -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (targets.size > 1 || splitActive) {
+                        if (targets.size > 1 || splitActive || targets.any { it.pinned }) {
                             ReaderTabStrip(
                                 targets = targets,
                                 activeIndex = activeTabIndex,
                                 splitActive = splitActive,
                                 onSelect = { index -> activeTabIndex = index },
                                 onClose = { index -> closeTabIndex(index) },
+                                onTogglePin = { index -> togglePin(index) },
                                 onAdd = openFilePicker,
                                 onToggleSplit = {
                                     if (targets.size < 2) openFilePicker() else splitActive = !splitActive
@@ -442,12 +460,68 @@ fun InkDarkRoot(activity: MainActivity) {
                     lockManager = app.lockManager,
                     lockEnabled = lockConfig.enabled,
                     updateManager = app.updateManager,
+                    runtime = app.automation,
                     battery = battery,
                     onUpdateSettings = { transform -> app.prefs.update(transform) },
                     onMessage = showMessage,
                     onBack = { route = "home" },
                 )
                 route == "about" -> AboutScreen(onBack = { route = "home" })
+                route == "notes" -> NotesHubScreen(
+                    entries = entries,
+                    onOpenAt = { entry, anchor ->
+                        openTarget(
+                            ReaderTarget(
+                                uri = entry.uri,
+                                name = entry.name,
+                                size = entry.sizeBytes,
+                                incognito = settings.incognito,
+                                anchor = anchor,
+                            ),
+                        )
+                    },
+                    onCopy = { text ->
+                        ClipboardGuard.copy(context, "InkDark", text, settings.clipboardClearSeconds)
+                        showMessage(
+                            if (settings.clipboardClearSeconds > 0) {
+                                "Copied · clipboard clears in ${settings.clipboardClearSeconds}s"
+                            } else {
+                                "Copied to clipboard"
+                            },
+                        )
+                    },
+                    onShare = { text ->
+                        if (!TextSharing.shareText(context, text, subject = "InkDark note")) {
+                            showMessage("No app is available to share text")
+                        }
+                    },
+                    onMessage = showMessage,
+                    onBack = { route = "home" },
+                )
+                route == "bookmarks" -> BookmarksHubScreen(
+                    entries = entries,
+                    onOpenAt = { entry, anchor ->
+                        openTarget(
+                            ReaderTarget(
+                                uri = entry.uri,
+                                name = entry.name,
+                                size = entry.sizeBytes,
+                                incognito = settings.incognito,
+                                anchor = anchor,
+                            ),
+                        )
+                    },
+                    onRename = { uri, id, label -> app.library.renameBookmark(uri, id, label) },
+                    onDelete = { uri, id ->
+                        app.library.removeBookmark(uri, id)
+                        showMessage("Bookmark deleted")
+                    },
+                    onBack = { route = "home" },
+                )
+                route == "stats" -> StatsScreen(
+                    sessions = statsSessions,
+                    onBack = { route = "home" },
+                )
                 else -> HomeScreen(
                     entries = entries,
                     settings = settings,
@@ -483,6 +557,11 @@ fun InkDarkRoot(activity: MainActivity) {
                     onOpenSecurity = { route = "security" },
                     onOpenAutomation = { route = "automation" },
                     onOpenAbout = { route = "about" },
+                    onOpenNotes = { route = "notes" },
+                    onOpenBookmarks = { route = "bookmarks" },
+                    onOpenStats = { route = "stats" },
+                    onMessage = showMessage,
+                    library = app.library,
                     updateVersion = updateState.release?.version?.takeIf {
                         updateState.phase == UpdatePhase.AVAILABLE || updateState.phase == UpdatePhase.READY
                     },
@@ -699,6 +778,7 @@ private fun ReaderTabStrip(
     splitActive: Boolean,
     onSelect: (Int) -> Unit,
     onClose: (Int) -> Unit,
+    onTogglePin: (Int) -> Unit,
     onAdd: () -> Unit,
     onToggleSplit: () -> Unit,
 ) {
@@ -724,6 +804,16 @@ private fun ReaderTabStrip(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
+                    text = if (target.pinned) "📌" else "•",
+                    color = if (target.pinned) InkColors.Ember else InkColors.Faint,
+                    fontSize = if (target.pinned) 10.sp else 14.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .semantics { contentDescription = if (target.pinned) "Unpin ${target.name}" else "Pin ${target.name}" }
+                        .clickable { onTogglePin(index) }
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
+                )
+                Text(
                     text = target.name,
                     color = if (selected) InkColors.Text else InkColors.Muted,
                     fontSize = 12.sp,
@@ -738,6 +828,7 @@ private fun ReaderTabStrip(
                     fontSize = 14.sp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
+                        .semantics { contentDescription = "Close ${target.name}" }
                         .clickable { onClose(index) }
                         .padding(horizontal = 5.dp, vertical = 1.dp),
                 )

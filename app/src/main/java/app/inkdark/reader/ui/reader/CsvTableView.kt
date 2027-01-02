@@ -108,6 +108,8 @@ fun CsvTableView(
     onCopy: (String) -> Unit = {},
     highlightAnchors: Set<Int> = emptySet(),
     searchRegex: Boolean = false,
+    /** Hands the currently visible (filtered + sorted) rows back for CSV export. */
+    onExportVisible: ((CsvData) -> Unit)? = null,
     onToggleSearchRegex: () -> Unit = {},
 ) {
     val hasHeader = data.rows.size > 1
@@ -350,6 +352,14 @@ fun CsvTableView(
                         page = page,
                         onClick = { freezeFirst = !freezeFirst },
                     )
+                    if (onExportVisible != null) {
+                        CsvToolChip(
+                            label = "Export",
+                            selected = false,
+                            page = page,
+                            onClick = { onExportVisible.invoke(displayData) },
+                        )
+                    }
                 }
 
                 if (showStats && stats != null) {

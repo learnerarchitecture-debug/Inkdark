@@ -28,6 +28,22 @@ class AutomationRuntime(context: Context) {
     /** Invoked when the screen turns off; wired to the clipboard privacy schedule. */
     var onScreenOff: (() -> Unit)? = null
 
+    /**
+     * Process-lifetime "recently applied" record for the automation inspector: which rule last
+     * changed a file's reading setup, and when. Never persisted, capped and de-duplicated.
+     */
+    private val _recentlyApplied = MutableStateFlow<List<AppliedRuleRecord>>(emptyList())
+    val recentlyApplied: StateFlow<List<AppliedRuleRecord>> = _recentlyApplied
+
+    fun recordApplied(ruleId: String, ruleName: String, fileName: String) {
+        if (ruleId.isBlank()) return
+        val record = AppliedRuleRecord(ruleId, ruleName, fileName, System.currentTimeMillis())
+        _recentlyApplied.value = buildList {
+            add(record)
+            addAll(_recentlyApplied.value.filterNot { it.ruleId == ruleId && it.fileName == fileName })
+        }.take(MAX_RECENTLY_APPLIED)
+    }
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -90,4 +106,16 @@ class AutomationRuntime(context: Context) {
             status == BatteryManager.BATTERY_STATUS_FULL
         return BatteryState(percent = percent, charging = charging)
     }
+
+    companion object {
+        private const val MAX_RECENTLY_APPLIED = 12
+    }
 }
+
+/** One runtime "this rule changed this file" observation (never persisted). */
+data class AppliedRuleRecord(
+    val ruleId: String,
+    val ruleName: String,
+    val fileName: String,
+    val at: Long,
+)

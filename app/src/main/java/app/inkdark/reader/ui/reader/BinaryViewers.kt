@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -316,6 +317,7 @@ internal fun ArchivePreviewView(
     page: PagePalette,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onSave: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -330,6 +332,15 @@ internal fun ArchivePreviewView(
                     contentDescription = "Back to archive list",
                     tint = page.fg,
                 )
+            }
+            if (onSave != null) {
+                IconButton(onClick = onSave) {
+                    Icon(
+                        imageVector = Icons.Rounded.Save,
+                        contentDescription = "Save entry to a file",
+                        tint = page.accent,
+                    )
+                }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(

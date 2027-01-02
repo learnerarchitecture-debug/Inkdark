@@ -54,6 +54,10 @@ data class DocEntry(
     val settings: ReaderPrefs? = null,
     val bookmarks: List<Bookmark> = emptyList(),
     val annotations: List<Annotation> = emptyList(),
+    /** User-defined shelves (v1.7); free-form names, trimmed and capped at 24 per entry. */
+    val collections: List<String> = emptyList(),
+    /** Free-form tags (v1.7), same cap; both stay local and never sync. */
+    val tags: List<String> = emptyList(),
 )
 
 fun bookmarkToJson(b: Bookmark): JSONObject = JSONObject().apply {
@@ -92,7 +96,16 @@ fun entryToJson(e: DocEntry): JSONObject = JSONObject().apply {
     if (e.settings != null) put("settings", readerPrefsToJson(e.settings))
     put("bookmarks", JSONArray().apply { e.bookmarks.forEach { put(bookmarkToJson(it)) } })
     put("annotations", JSONArray().apply { e.annotations.forEach { put(annotationToJson(it)) } })
+    put("collections", JSONArray().apply { e.collections.forEach { put(it) } })
+    put("tags", JSONArray().apply { e.tags.forEach { put(it) } })
 }
+
+private fun stringArrayFromJson(arr: JSONArray?, limit: Int = 24): List<String> =
+    arr?.let { a ->
+        (0 until a.length()).mapNotNull { i -> a.optString(i).trim().takeIf { it.isNotEmpty() } }
+            .map { LibraryShelves.normalizeTag(it) }.filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }.take(limit)
+    } ?: emptyList()
 
 fun entryFromJson(o: JSONObject): DocEntry = DocEntry(
     uri = o.optString("uri"),
@@ -114,6 +127,8 @@ fun entryFromJson(o: JSONObject): DocEntry = DocEntry(
     annotations = o.optJSONArray("annotations")?.let { arr ->
         (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { annotationFromJson(it) } }
     } ?: emptyList(),
+    collections = stringArrayFromJson(o.optJSONArray("collections")),
+    tags = stringArrayFromJson(o.optJSONArray("tags")),
 )
 
 /**
@@ -226,6 +241,18 @@ class LibraryStore(context: Context) {
         mutate { list -> list.map { if (it.uri == uri) it.copy(bookmarks = it.bookmarks.filterNot { b -> b.id == id }) else it } }
     }
 
+    /** Renames a bookmark (hub manager); blank labels keep the old name. */
+    fun renameBookmark(uri: String, id: String, label: String) {
+        val clean = label.trim().take(80)
+        if (clean.isEmpty()) return
+        mutate { list ->
+            list.map { entry ->
+                if (entry.uri != uri) return@map entry
+                entry.copy(bookmarks = entry.bookmarks.map { if (it.id == id) it.copy(label = clean) else it })
+            }
+        }
+    }
+
     fun addAnnotation(uri: String, anchor: Int, percent: Float, quote: String, note: String, color: String = "blue") {
         val annotation = Annotation(
             id = UUID.randomUUID().toString(),
@@ -258,6 +285,30 @@ class LibraryStore(context: Context) {
 
     fun clearAnnotations(uri: String) {
         mutate { list -> list.map { if (it.uri == uri) it.copy(annotations = emptyList()) else it } }
+    }
+
+    /** Replaces an entry's collection shelves (normalized, deduped, capped). */
+    fun setCollections(uri: String, collections: List<String>) {
+        val clean = collections.map { LibraryShelves.normalizeTag(it) }.filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }.take(24)
+        mutate { list -> list.map { if (it.uri == uri) it.copy(collections = clean) else it } }
+    }
+
+    /** Replaces an entry's tags (normalized, deduped, capped). */
+    fun setTags(uri: String, tags: List<String>) {
+        val clean = tags.map { LibraryShelves.normalizeTag(it) }.filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }.take(24)
+        mutate { list -> list.map { if (it.uri == uri) it.copy(tags = clean) else it } }
+    }
+
+    fun toggleCollection(uri: String, collection: String) {
+        val entry = get(uri) ?: return
+        setCollections(uri, LibraryShelves.toggleCollection(entry, collection))
+    }
+
+    fun toggleTag(uri: String, tag: String) {
+        val entry = get(uri) ?: return
+        setTags(uri, LibraryShelves.toggleTag(entry, tag))
     }
 
     fun remove(uri: String) {
@@ -328,6 +379,8 @@ class LibraryStore(context: Context) {
                     settings = inc.settings ?: existing.settings,
                     bookmarks = (existing.bookmarks + inc.bookmarks).distinctBy { it.id },
                     annotations = (existing.annotations + inc.annotations).distinctBy { it.id },
+                    collections = (existing.collections + inc.collections).distinctBy { it.lowercase() }.take(24),
+                    tags = (existing.tags + inc.tags).distinctBy { it.lowercase() }.take(24),
                 )
             }
             map.values.sortedByDescending { it.lastOpenedAt }.take(MAX_ENTRIES)

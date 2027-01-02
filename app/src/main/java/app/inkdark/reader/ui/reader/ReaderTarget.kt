@@ -19,6 +19,13 @@ data class ReaderTarget(
      * Android returns to the app InkDark was launched from, instead of landing on InkDark's home.
      */
     val fromExternal: Boolean = false,
+    /**
+     * Reading position (line/block/page anchor) the tab should jump to on open, or -1 for the
+     * file's own saved position. Set when opening from the notes/bookmarks hubs.
+     */
+    val anchor: Int = -1,
+    /** Pinned tabs survive automatic tab eviction and show a pin marker in the tab strip. */
+    val pinned: Boolean = false,
 )
 
 fun readerTargetToJson(t: ReaderTarget): String = JSONObject().apply {
@@ -29,6 +36,8 @@ fun readerTargetToJson(t: ReaderTarget): String = JSONObject().apply {
     put("incognito", t.incognito)
     put("ephemeral", t.ephemeral)
     put("fromExternal", t.fromExternal)
+    put("anchor", t.anchor)
+    put("pinned", t.pinned)
 }.toString()
 
 fun readerTargetFromJson(raw: String?): ReaderTarget? {
@@ -45,6 +54,8 @@ fun readerTargetFromJson(raw: String?): ReaderTarget? {
             incognito = o.optBoolean("incognito", false),
             ephemeral = o.optBoolean("ephemeral", false),
             fromExternal = o.optBoolean("fromExternal", false),
+            anchor = o.optInt("anchor", -1),
+            pinned = o.optBoolean("pinned", false),
         )
     }.getOrNull()
 }

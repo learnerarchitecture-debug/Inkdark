@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -45,6 +46,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,10 +74,16 @@ import app.inkdark.reader.automation.AutomationContext
 import app.inkdark.reader.automation.AutomationEngine
 import app.inkdark.reader.automation.AutomationResolution
 import app.inkdark.reader.automation.AutomationRule
+import app.inkdark.reader.automation.AutomationRuntime
 import app.inkdark.reader.automation.BatteryMode
 import app.inkdark.reader.automation.BatteryState
+import app.inkdark.reader.automation.ConditionMatch
 import app.inkdark.reader.automation.DayScope
 import app.inkdark.reader.automation.RuleAction
+import app.inkdark.reader.automation.RuleCondition
+import app.inkdark.reader.automation.RuleDiagnostics
+import app.inkdark.reader.automation.RulePresets
+import app.inkdark.reader.automation.RuleTransfer
 import app.inkdark.reader.automation.RuleTrigger
 import app.inkdark.reader.core.AppSettings
 import app.inkdark.reader.core.AppTheme
@@ -153,6 +161,7 @@ fun AutomationScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onMessage: (String) -> Unit,
     onBack: () -> Unit,
+    runtime: AutomationRuntime,
     modifier: Modifier = Modifier,
     battery: BatteryState = BatteryState(),
     lockEnabled: Boolean = false,
@@ -165,6 +174,8 @@ fun AutomationScreen(
     var editingIsNew by remember { mutableStateOf(false) }
     var previewResult by remember { mutableStateOf<Pair<String, AutomationResolution>?>(null) }
     var newPattern by remember { mutableStateOf("") }
+    var showPresetPicker by remember { mutableStateOf(false) }
+    val recentlyApplied by runtime.recentlyApplied.collectAsState()
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -212,6 +223,48 @@ fun AutomationScreen(
                 result.fold(
                     onSuccess = { onMessage(it) },
                     onFailure = { e -> onMessage(e.message?.takeIf { m -> m.isNotBlank() } ?: "Couldn't restore that backup") },
+                )
+            }
+        }
+    }
+
+    // Rule-only export/import (small JSON with just the custom rules).
+    val rulesExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val json = RuleTransfer.export(prefs.settings.value.rules)
+                        val stream = context.contentResolver.openOutputStream(uri)
+                            ?: error("Couldn't open the destination")
+                        stream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                    }.isSuccess
+                }
+                onMessage(if (ok) "Rules exported" else "Couldn't write the rules file")
+            }
+        }
+    }
+    val rulesImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val text = context.contentResolver.openInputStream(uri)?.use { input ->
+                            String(input.readBytes().take(2 * 1024 * 1024).toByteArray(), Charsets.UTF_8)
+                        } ?: throw IllegalArgumentException("Couldn't read the rules file")
+                        RuleTransfer.import(text)
+                    }
+                }
+                result.fold(
+                    onSuccess = { imported ->
+                        onUpdateSettings { s -> s.copy(rules = RuleTransfer.merge(s.rules, imported)) }
+                        onMessage("Imported ${imported.size} ${if (imported.size == 1) "rule" else "rules"}")
+                    },
+                    onFailure = { e -> onMessage(e.message?.takeIf { m -> m.isNotBlank() } ?: "Couldn't import those rules") },
                 )
             }
         }
@@ -458,6 +511,119 @@ fun AutomationScreen(
                                     onMessage("Custom rules reset")
                                 },
                                 modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlineButton(
+                                text = "Templates",
+                                icon = Icons.Rounded.Category,
+                                onClick = { showPresetPicker = true },
+                                accent = InkColors.Teal,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlineButton(
+                                text = "Export rules",
+                                icon = Icons.Rounded.UploadFile,
+                                enabled = settings.rules.isNotEmpty(),
+                                onClick = {
+                                    lockManager.beginExternalFlow()
+                                    runCatching { rulesExportLauncher.launch("inkdark-rules.json") }
+                                        .onFailure { onMessage("No file picker available on this device") }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlineButton(
+                                text = "Import rules",
+                                icon = Icons.Rounded.Restore,
+                                onClick = {
+                                    lockManager.beginExternalFlow()
+                                    runCatching { rulesImportLauncher.launch(arrayOf("*/*")) }
+                                        .onFailure { onMessage("No file picker available on this device") }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                // ---------- Rule health, conflicts and recently applied ----------
+                SectionLabel("Rule health · conflicts · recently applied")
+                InkCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val cal = Calendar.getInstance()
+                    val analysis = RuleDiagnostics.analyze(
+                        settings.rules,
+                        AutomationContext(
+                            hour = cal.get(Calendar.HOUR_OF_DAY),
+                            dayOfWeek = cal.get(Calendar.DAY_OF_WEEK),
+                            battery = battery,
+                            incognito = settings.incognito,
+                        ),
+                    )
+                    if (settings.rules.isEmpty()) {
+                        Text(
+                            text = "Add a rule (or a template) and this panel shows conflicts and which rules match right now.",
+                            color = InkColors.Muted,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                        )
+                    } else {
+                        if (analysis.conflicts.isEmpty()) {
+                            Text(
+                                text = "No conflicts — every enabled rule sets a different field.",
+                                color = InkColors.Teal,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        } else {
+                            Text("Conflicts", color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            analysis.conflicts.forEach { conflict ->
+                                Text(
+                                    text = "“${conflict.field}” is set by ${conflict.ruleNames.joinToString(" and ")} — the later rule in the list wins.",
+                                    color = InkColors.Ember,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                )
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(InkColors.StrokeSoft))
+                        Text("Matches right now", color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        analysis.traces.forEach { trace ->
+                            val mark = when {
+                                !trace.enabled -> "off"
+                                trace.matched -> "yes"
+                                else -> "no"
+                            }
+                            val tint = when (mark) {
+                                "yes" -> InkColors.Teal
+                                "off" -> InkColors.Faint
+                                else -> InkColors.Muted
+                            }
+                            Text(
+                                text = "$mark · ${trace.ruleName}${if (trace.matched) " → ${trace.sets}" else ""}",
+                                color = tint,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                    }
+                    if (recentlyApplied.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(InkColors.StrokeSoft))
+                        Text("Recently applied (this session)", color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        recentlyApplied.forEach { record ->
+                            Text(
+                                text = "• ${record.ruleName} → ${record.fileName} · ${relativeTime(record.at)}",
+                                color = InkColors.Muted,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
                             )
                         }
                     }
@@ -1118,6 +1284,51 @@ fun AutomationScreen(
         )
     }
 
+    // ---------- Rule template picker ----------
+    if (showPresetPicker) {
+        Dialog(onDismissRequest = { showPresetPicker = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .heightIn(max = 620.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(InkColors.Card)
+                    .border(1.dp, InkColors.Stroke, RoundedCornerShape(24.dp))
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Rule templates", color = InkColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "One tap adds ready-made rules — edit them afterwards like any other rule.",
+                    color = InkColors.Muted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+                RulePresets.presets.forEach { preset ->
+                    InkCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            val added = preset.build()
+                            onUpdateSettings { s -> s.copy(rules = s.rules + added) }
+                            showPresetPicker = false
+                            onMessage("Added ${added.size} ${if (added.size == 1) "rule" else "rules"} from “${preset.title}”")
+                        },
+                    ) {
+                        Text(preset.title, color = InkColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(preset.detail, color = InkColors.Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+                OutlineButton(
+                    text = "Close",
+                    onClick = { showPresetPicker = false },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+
     // ---------- File preview dialog ----------
     previewResult?.let { (name, resolution) ->
         AutomationPreviewDialog(
@@ -1342,7 +1553,15 @@ private fun RuleRow(
                 lineHeight = 16.sp,
             )
             Text(
-                text = "Rule ${index + 1} · ${rule.trigger.label} → ${rule.action.label}",
+                text = buildString {
+                    append("Rule ${index + 1} · ")
+                    if (rule.conditions.isNotEmpty()) {
+                        append("${rule.conditions.size} ${if (rule.conditions.size == 1) "condition" else "conditions"} (${rule.conditionMatch.label.lowercase()})")
+                    } else {
+                        append(rule.trigger.label)
+                    }
+                    append(" → ${rule.action.label}")
+                },
                 color = InkColors.Faint,
                 fontSize = 10.5.sp,
             )
@@ -1387,6 +1606,7 @@ private fun RuleEditorDialog(
 ) {
     var rule by remember { mutableStateOf(initial) }
     var name by remember { mutableStateOf(initial.name) }
+    var useMulti by remember { mutableStateOf(initial.conditions.isNotEmpty()) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
@@ -1408,16 +1628,103 @@ private fun RuleEditorDialog(
             )
             Text("WHEN", color = InkColors.Faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             HorizontalChipRow {
-                for (trigger in RuleTrigger.entries) {
-                    PillChip(
-                        label = trigger.label,
-                        selected = rule.trigger == trigger,
-                        onClick = { rule = normalizeRuleForTrigger(rule.copy(trigger = trigger)) },
-                        accent = InkColors.InkBlue,
-                    )
-                }
+                PillChip(
+                    label = "Single trigger",
+                    selected = !useMulti,
+                    onClick = { useMulti = false },
+                    accent = InkColors.InkBlue,
+                )
+                PillChip(
+                    label = "Multiple conditions",
+                    selected = useMulti,
+                    onClick = {
+                        useMulti = true
+                        if (rule.conditions.isEmpty()) {
+                            rule = rule.copy(
+                                conditions = listOf(
+                                    RuleCondition(
+                                        trigger = rule.trigger,
+                                        formatGroup = rule.formatGroup,
+                                        extension = rule.extension,
+                                        pattern = rule.pattern,
+                                        minSizeMb = rule.minSizeMb,
+                                        maxSizeMb = rule.maxSizeMb,
+                                        startHour = rule.startHour,
+                                        endHour = rule.endHour,
+                                        dayScope = rule.dayScope,
+                                        batteryMode = rule.batteryMode,
+                                        batteryPercent = rule.batteryPercent,
+                                    ),
+                                ),
+                            )
+                        }
+                    },
+                    accent = InkColors.InkBlue,
+                )
             }
-            when (rule.trigger) {
+            if (useMulti) {
+                HorizontalChipRow {
+                    for (mode in ConditionMatch.entries) {
+                        PillChip(
+                            label = mode.label,
+                            selected = rule.conditionMatch == mode,
+                            onClick = { rule = rule.copy(conditionMatch = mode) },
+                            accent = InkColors.Ember,
+                        )
+                    }
+                }
+                rule.conditions.forEachIndexed { idx, condition ->
+                    InkCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Condition ${idx + 1} · ${condition.trigger.label}",
+                                color = InkColors.Text,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            MiniIconButton(
+                                icon = Icons.Rounded.Delete,
+                                description = "Remove condition",
+                                tint = InkColors.Danger,
+                                enabled = rule.conditions.size > 1,
+                                onClick = {
+                                    rule = rule.copy(conditions = rule.conditions.filterIndexed { i, _ -> i != idx })
+                                },
+                            )
+                        }
+                        HorizontalChipRow {
+                            for (trigger in RuleTrigger.entries) {
+                                PillChip(
+                                    label = trigger.label,
+                                    selected = condition.trigger == trigger,
+                                    onClick = {
+                                        val updated = condition.copy(trigger = trigger)
+                                        rule = rule.copy(
+                                            conditions = rule.conditions.toMutableList().also { it[idx] = updated },
+                                        )
+                                    },
+                                    accent = InkColors.InkBlue,
+                                )
+                            }
+                        }
+                        TriggerValueEditor(condition) { updated ->
+                            rule = rule.copy(conditions = rule.conditions.toMutableList().also { it[idx] = updated })
+                        }
+                    }
+                }
+                OutlineButton(
+                    text = "Add condition",
+                    icon = Icons.Rounded.Add,
+                    enabled = rule.conditions.size < 12,
+                    onClick = { rule = rule.copy(conditions = rule.conditions + RuleCondition()) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (!useMulti) when (rule.trigger) {
                 RuleTrigger.FORMAT -> {
                     Text("Format", color = InkColors.Muted, fontSize = 12.sp)
                     HorizontalChipRow {
@@ -1657,11 +1964,126 @@ private fun RuleEditorDialog(
                 Box(modifier = Modifier.weight(1f)) {
                     GradientButton(
                         text = if (isNew) "Add rule" else "Save rule",
-                        onClick = { onSave(rule.copy(name = name.trim().take(80))) },
+                        onClick = {
+                            onSave(
+                                rule.copy(
+                                    name = name.trim().take(80),
+                                    conditions = if (useMulti) rule.conditions else emptyList(),
+                                    conditionMatch = if (useMulti) rule.conditionMatch else ConditionMatch.ALL,
+                                ),
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
+        }
+    }
+}
+
+/** Value editors for one [RuleCondition] inside the multi-condition rule editor. */
+@Composable
+private fun TriggerValueEditor(condition: RuleCondition, onChange: (RuleCondition) -> Unit) {
+    when (condition.trigger) {
+        RuleTrigger.FORMAT -> {
+            Text("Format", color = InkColors.Muted, fontSize = 12.sp)
+            HorizontalChipRow {
+                for (group in FormatGroup.entries) {
+                    PillChip(
+                        label = group.label,
+                        selected = condition.formatGroup.equals(group.name, ignoreCase = true),
+                        onClick = { onChange(condition.copy(formatGroup = group.name)) },
+                        accent = InkColors.InkBlue,
+                    )
+                }
+            }
+        }
+        RuleTrigger.EXTENSION -> {
+            Text("Extensions (comma separated, e.g. pdf, epub, md)", color = InkColors.Muted, fontSize = 12.sp)
+            TextInput(
+                value = condition.extension,
+                onValueChange = { onChange(condition.copy(extension = it.take(120))) },
+                placeholder = "pdf, epub",
+            )
+        }
+        RuleTrigger.FILENAME -> {
+            Text("Filename pattern — substring, or glob with * and ?", color = InkColors.Muted, fontSize = 12.sp)
+            TextInput(
+                value = condition.pattern,
+                onValueChange = { onChange(condition.copy(pattern = it.take(160))) },
+                placeholder = "*report*.pdf",
+            )
+        }
+        RuleTrigger.FILE_SIZE -> {
+            Text("File size in MB (0 = no limit on that side)", color = InkColors.Muted, fontSize = 12.sp)
+            NumberStepperRow(
+                label = "At least",
+                value = condition.minSizeMb,
+                min = 0,
+                max = 100_000,
+                step = 1,
+                valueText = if (condition.minSizeMb == 0) "Any" else "${condition.minSizeMb} MB",
+                onChange = { v -> onChange(condition.copy(minSizeMb = v)) },
+                compact = true,
+            )
+            NumberStepperRow(
+                label = "At most",
+                value = condition.maxSizeMb,
+                min = 0,
+                max = 100_000,
+                step = 1,
+                valueText = if (condition.maxSizeMb == 0) "Any" else "${condition.maxSizeMb} MB",
+                onChange = { v -> onChange(condition.copy(maxSizeMb = v)) },
+            )
+        }
+        RuleTrigger.TIME_WINDOW -> {
+            HourStepperRow(label = "From", hour = condition.startHour, onChange = { h -> onChange(condition.copy(startHour = h)) })
+            HourStepperRow(label = "To", hour = condition.endHour, onChange = { h -> onChange(condition.copy(endHour = h)) })
+            HorizontalChipRow {
+                for (scope in DayScope.entries) {
+                    PillChip(
+                        label = scope.label,
+                        selected = condition.dayScope == scope,
+                        onClick = { onChange(condition.copy(dayScope = scope)) },
+                        accent = InkColors.Ember,
+                    )
+                }
+            }
+        }
+        RuleTrigger.BATTERY -> {
+            HorizontalChipRow {
+                for (mode in BatteryMode.entries) {
+                    PillChip(
+                        label = mode.label,
+                        selected = condition.batteryMode == mode,
+                        onClick = { onChange(condition.copy(batteryMode = mode)) },
+                        accent = InkColors.Ember,
+                    )
+                }
+            }
+            if (condition.batteryMode == BatteryMode.LOW) {
+                SliderRow(
+                    label = "Battery threshold",
+                    value = condition.batteryPercent.coerceIn(0, 100).toFloat(),
+                    range = 5f..50f,
+                    steps = 8,
+                    onValueChange = { v -> onChange(condition.copy(batteryPercent = (v / 5f).roundToInt().coerceIn(1, 10) * 5)) },
+                    valueText = "${condition.batteryPercent}% or lower",
+                    accent = InkColors.Ember,
+                )
+            }
+        }
+        RuleTrigger.INCOGNITO, RuleTrigger.FIRST_OPEN -> {
+            Text(
+                text = if (condition.trigger == RuleTrigger.INCOGNITO) {
+                    "Matches when incognito is on (globally, per file, or forced by a privacy schedule)."
+                } else {
+                    "Matches only the first time a file is opened (no library history for it yet)."
+                },
+                color = InkColors.Muted,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+            )
         }
     }
 }

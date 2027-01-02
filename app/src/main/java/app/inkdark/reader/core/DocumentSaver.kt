@@ -49,6 +49,25 @@ object DocumentSaver {
         }
     }
 
+    /** Writes raw bytes (archive entries, images, CSV exports) through the picked SAF destination. */
+    fun writeBytes(context: Context, uri: android.net.Uri, bytes: ByteArray): SaveResult {
+        try {
+            context.contentResolver.openOutputStream(uri, "rwt")?.use { output ->
+                output.write(bytes)
+                output.flush()
+            } ?: throw ExtractionException("The document provider did not open a write stream.")
+            return SaveResult(uri.toString(), bytes.size)
+        } catch (e: ExtractionException) {
+            throw e
+        } catch (e: SecurityException) {
+            throw ExtractionException("InkDark doesn't have write permission for this file. Use Save as to choose a new destination.")
+        } catch (e: IOException) {
+            throw ExtractionException("The file couldn't be written — it may be full, read-only or unavailable.")
+        } catch (e: IllegalArgumentException) {
+            throw ExtractionException("The document provider refused this write mode. Use Save as instead.")
+        }
+    }
+
     fun suggestName(original: String): String {
         val clean = original.substringAfterLast('/').substringAfterLast('\\').ifBlank { "Untitled" }
         return if (clean.contains('.')) clean else "$clean.txt"

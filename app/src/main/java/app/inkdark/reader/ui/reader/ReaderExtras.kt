@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -89,6 +91,8 @@ internal fun NotesSheetContent(
     onAdd: (String, String) -> Unit,
     onJump: (Int) -> Unit,
     onDelete: (String) -> Unit,
+    onShare: ((String) -> Unit)? = null,
+    onExport: (() -> Unit)? = null,
 ) {
     var adding by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
@@ -249,6 +253,17 @@ internal fun NotesSheetContent(
                                 modifier = Modifier.padding(top = 3.dp),
                             )
                         }
+                        if (onShare != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onShare.invoke(annotationAsText(annotation)) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = "Share note", tint = InkColors.Faint, modifier = Modifier.size(16.dp))
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
@@ -262,10 +277,27 @@ internal fun NotesSheetContent(
                 }
             }
         }
+        if (onExport != null && annotations.isNotEmpty()) {
+            OutlineButton(
+                text = "Export notes…",
+                icon = Icons.Rounded.UploadFile,
+                onClick = onExport,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+        }
         // [page] is intentionally part of the API so future palette-aware note styling can use it.
         if (page.id.isBlank()) Text("", color = Color.Transparent, fontSize = 1.sp)
     }
 }
+
+/** Plain-text projection of one note (quote + note) for sharing. */
+private fun annotationAsText(annotation: Annotation): String = buildString {
+    if (annotation.quote.isNotBlank()) appendLine(annotation.quote)
+    if (annotation.note.isNotBlank()) {
+        if (annotation.quote.isNotBlank()) appendLine()
+        append(annotation.note)
+    }
+}.ifBlank { "(empty note)" }
 
 @Composable
 internal fun OutlineSheetContent(

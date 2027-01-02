@@ -218,6 +218,38 @@ fun blocksWordCount(blocks: List<MdBlock>): Int =
     blocksToPlainText(blocks).split(Regex("\\s+")).count { it.isNotBlank() }
 
 /**
+ * Re-serializes rendered blocks back to Markdown source. Used by "Export article" so a reader-mode
+ * HTML/Word document can be saved as portable Markdown without losing structure.
+ */
+fun blocksToMarkdown(blocks: List<MdBlock>): String = buildString {
+    for (b in blocks) {
+        when (b) {
+            is MdBlock.Heading -> append("#".repeat(b.level.coerceIn(1, 6))).append(' ').appendLine(b.text)
+            is MdBlock.Paragraph -> appendLine(b.text)
+            is MdBlock.CodeBlock -> {
+                appendLine("```" + b.lang.orEmpty())
+                appendLine(b.code.trimEnd())
+                appendLine("```")
+            }
+            is MdBlock.ListBlock -> b.items.forEachIndexed { idx, item ->
+                appendLine((if (b.ordered) "${b.start + idx}. " else "- ") + item)
+            }
+            is MdBlock.TaskList -> b.items.forEach { (done, text) ->
+                appendLine("- [${if (done) "x" else " "}] $text")
+            }
+            is MdBlock.Quote -> appendLine(b.text.lines().joinToString("\n") { "> $it" })
+            is MdBlock.Table -> {
+                appendLine("| " + b.headers.joinToString(" | ") + " |")
+                appendLine("|" + b.headers.joinToString("|") { " --- " } + "|")
+                b.rows.forEach { row -> appendLine("| " + row.joinToString(" | ") + " |") }
+            }
+            MdBlock.Rule -> appendLine("---")
+        }
+        appendLine()
+    }
+}.trim() + "\n"
+
+/**
  * Renders inline Markdown (bold, italic, strikethrough, code spans, links, images, escapes)
  * into an [AnnotatedString]. Links are styled but not tappable: InkDark never opens document links.
  */

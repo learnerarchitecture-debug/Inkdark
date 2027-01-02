@@ -91,6 +91,13 @@ data class AutomationRule(
     val numberValue: Int = 30,
     val textValue: String = "",
     val boolValue: Boolean = true,
+    /**
+     * Multi-condition "When" list (v1.7). When non-empty, [conditionMatch] combines the
+     * conditions and the legacy [trigger] fields are ignored; an empty list keeps the exact
+     * v1.6 single-trigger behaviour so old JSON and rules stay valid.
+     */
+    val conditions: List<RuleCondition> = emptyList(),
+    val conditionMatch: ConditionMatch = ConditionMatch.ALL,
 ) {
     val displayName: String get() = name.ifBlank { AutomationEngine.ruleSummary(this) }
 }
@@ -350,6 +357,22 @@ object AutomationEngine {
         RuleTrigger.FIRST_OPEN -> ctx.firstOpen
     }
 
+    /** Evaluates one [RuleCondition] from a multi-condition rule against [ctx]. */
+    fun conditionMatches(condition: RuleCondition, ctx: AutomationContext): Boolean =
+        triggersMatch(conditionToRule(condition), ctx)
+
+    /**
+     * Full "When" test for a rule: multi-condition rules combine their [RuleCondition] list with
+     * [AutomationRule.conditionMatch]; legacy rules (empty conditions) use [triggersMatch].
+     */
+    fun ruleMatches(rule: AutomationRule, ctx: AutomationContext): Boolean {
+        if (rule.conditions.isEmpty()) return triggersMatch(rule, ctx)
+        return when (rule.conditionMatch) {
+            ConditionMatch.ALL -> rule.conditions.all { conditionMatches(it, ctx) }
+            ConditionMatch.ANY -> rule.conditions.any { conditionMatches(it, ctx) }
+        }
+    }
+
     /** True when the file is a "long book" for the reading-flow thresholds. */
     fun qualifiesAsLongFile(settings: AppSettings, sizeBytes: Long): Boolean {
         val minKb = settings.longBookMinKb.coerceAtLeast(0)
@@ -381,7 +404,7 @@ object AutomationEngine {
         // 2. Custom rules in listed order; later matching rules win.
         for (rule in settings.rules) {
             if (!rule.enabled) continue
-            if (!triggersMatch(rule, ctx)) continue
+            if (!ruleMatches(rule, ctx)) continue
             b.applyRule(rule, ctx)
             b.matchedRuleIds += rule.id
             b.reason("Rule “${rule.displayName}”")
@@ -509,7 +532,14 @@ object AutomationEngine {
 
     // ---------- Human summaries ----------
 
-    fun ruleSummary(rule: AutomationRule): String = "When ${triggerSummary(rule)} → ${actionSummary(rule)}"
+    fun ruleSummary(rule: AutomationRule): String = "When ${conditionsSummary(rule)} → ${actionSummary(rule)}"
+
+    /** Human "When" text: joined conditions for multi-condition rules, else the legacy trigger. */
+    fun conditionsSummary(rule: AutomationRule): String =
+        if (rule.conditions.isEmpty()) triggerSummary(rule)
+        else rule.conditions.joinToString(rule.conditionMatch.joiner) { conditionSummary(it) }
+
+    fun conditionSummary(condition: RuleCondition): String = triggerSummary(conditionToRule(condition))
 
     fun triggerSummary(rule: AutomationRule): String = when (rule.trigger) {
         RuleTrigger.FORMAT -> {

@@ -2,10 +2,12 @@ package app.inkdark.reader.ui.reader
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -103,8 +105,10 @@ private val PdfWhitespace = Regex("\\s+")
  * and pans while zoomed; tapping a page still opens the dedicated full-screen zoom viewer. The
  * same [listState] powers progress, bookmarks and auto-scroll, so PDF pages behave like every
  * other InkDark document. [twoPage] renders pages in side-by-side pairs, [marginPercent]
- * (0..14) insets the pages horizontally, and a top-end chip copies the current page's text
- * layer when [pageTextsForSelection] is provided.
+ * (0..14) insets the pages horizontally, and top-end chips copy the current page's text layer
+ * or open it for selection when [pageTextsForSelection] is provided. Long-pressing a page also
+ * opens its text layer for selection through [onSelectText] (rendered pages are bitmaps, so
+ * text selection works on the extracted layer rather than on pixels).
  */
 @Composable
 internal fun PdfPagesReader(
@@ -122,6 +126,7 @@ internal fun PdfPagesReader(
     marginPercent: Int = 0,
     onCopy: (String) -> Unit = {},
     pageTextsForSelection: List<String> = emptyList(),
+    onSelectText: ((Int) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val searchable = remember(pageTexts) {
@@ -173,12 +178,21 @@ internal fun PdfPagesReader(
         }
     }
 
-    // Copies the current page's text layer, falling back to the whole document's text when the
-    // current page has none.
+    fun pageHasText(index: Int): Boolean {
+        val primary = pageTexts.getOrNull(index)
+        val fallback = pageTextsForSelection.getOrNull(index)
+        return !primary.isNullOrBlank() || !fallback.isNullOrBlank()
+    }
+
+    // Copies the current page's text layer (both pages when two-page view is on), falling back
+    // to the whole document's text when the visible page(s) have none.
     fun copyTextLayer() {
         val source = if (pageTexts.isNotEmpty()) pageTexts else pageTextsForSelection
-        val currentText = source.getOrNull(visiblePage)?.trim()
-        val text = if (!currentText.isNullOrEmpty()) currentText else source.joinToString("\n\n") { it }
+        val visiblePages = if (twoPage) listOf(visiblePage, visiblePage + 1) else listOf(visiblePage)
+        val visibleText = visiblePages
+            .mapNotNull { source.getOrNull(it)?.trim()?.takeIf { text -> text.isNotEmpty() } }
+            .joinToString("\n\n")
+        val text = visibleText.ifBlank { source.joinToString("\n\n") { it }.trim() }
         if (text.isNotBlank()) onCopy(text)
     }
 
@@ -319,6 +333,8 @@ internal fun PdfPagesReader(
                                 onTap = { onPageTap(leftIndex) },
                                 modifier = Modifier.weight(1f),
                                 marginPercent = marginPercent,
+                                hasTextLayer = pageHasText(leftIndex),
+                                onLongPress = onSelectText?.let { select -> { select(leftIndex) } },
                             )
                             if (rightIndex < session.pageCount) {
                                 PdfPageItem(
@@ -330,6 +346,8 @@ internal fun PdfPagesReader(
                                     onTap = { onPageTap(rightIndex) },
                                     modifier = Modifier.weight(1f),
                                     marginPercent = marginPercent,
+                                    hasTextLayer = pageHasText(rightIndex),
+                                    onLongPress = onSelectText?.let { select -> { select(rightIndex) } },
                                 )
                             }
                         }
@@ -343,12 +361,15 @@ internal fun PdfPagesReader(
                             onTap = { onPageTap(itemIndex) },
                             modifier = Modifier.fillMaxWidth(),
                             marginPercent = marginPercent,
+                            hasTextLayer = pageHasText(itemIndex),
+                            onLongPress = onSelectText?.let { select -> { select(itemIndex) } },
                         )
                     }
                 }
             }
-            val showCopyChip = pageTextsForSelection.isNotEmpty()
-            if (showCopyChip || zoomed) {
+            val showTextActions = pageTextsForSelection.isNotEmpty() || pageTexts.isNotEmpty()
+            val selectText = onSelectText
+            if (showTextActions || zoomed) {
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -356,22 +377,42 @@ internal fun PdfPagesReader(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (showCopyChip) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(InkColors.Card.copy(alpha = 0.94f))
-                                .border(1.dp, InkColors.Stroke, RoundedCornerShape(50))
-                                .clickable { copyTextLayer() }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Copy text",
-                                color = InkColors.InkBlueSoft,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                    if (showTextActions) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (selectText != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(InkColors.InkBlue.copy(alpha = 0.16f))
+                                        .border(1.dp, InkColors.InkBlue.copy(alpha = 0.45f), RoundedCornerShape(50))
+                                        .clickable { selectText(visiblePage) }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Select text",
+                                        color = InkColors.InkBlueSoft,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(InkColors.Card.copy(alpha = 0.94f))
+                                    .border(1.dp, InkColors.Stroke, RoundedCornerShape(50))
+                                    .clickable { copyTextLayer() }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Copy text",
+                                    color = InkColors.InkBlueSoft,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                     if (zoomed) {
@@ -401,6 +442,7 @@ internal fun PdfPagesReader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PdfPageItem(
     session: PdfRenderSession,
@@ -411,6 +453,8 @@ private fun PdfPageItem(
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
     marginPercent: Int = 0,
+    hasTextLayer: Boolean = false,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     // Step the render resolution up while zoomed so enlarged text stays crisp; keep showing the
@@ -451,7 +495,11 @@ private fun PdfPageItem(
                     .clip(shape)
                     .background(Color.White)
                     .border(1.dp, InkColors.Stroke, shape)
-                    .clickable(enabled = tapEnabled, onClick = onTap),
+                    .combinedClickable(
+                        enabled = tapEnabled,
+                        onLongClick = onLongPress,
+                        onClick = onTap,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 when (val state = render) {
@@ -492,7 +540,11 @@ private fun PdfPageItem(
                 }
             }
             Text(
-                text = "${index + 1} / ${session.pageCount} · pinch to zoom",
+                text = if (hasTextLayer) {
+                    "${index + 1} / ${session.pageCount} · pinch to zoom · hold to select text"
+                } else {
+                    "${index + 1} / ${session.pageCount} · pinch to zoom"
+                },
                 color = page.muted,
                 fontSize = 10.5.sp,
                 fontFamily = FontFamily.Monospace,
@@ -511,6 +563,9 @@ internal fun PdfZoomOverlay(
     extraDim: Int,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    hasText: Boolean = false,
+    onSelectText: (() -> Unit)? = null,
+    onCopyText: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onClose)
     val density = LocalDensity.current
@@ -592,7 +647,41 @@ internal fun PdfZoomOverlay(
                 color = Color.White,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
             )
+            if (hasText) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (onCopyText != null) {
+                        Text(
+                            text = "Copy",
+                            color = Color(0xFF9DB5FF),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .clickable(onClick = onCopyText)
+                                .padding(horizontal = 11.dp, vertical = 7.dp),
+                        )
+                    }
+                    if (onSelectText != null) {
+                        Text(
+                            text = "Select text",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFF4C6FFF).copy(alpha = 0.8f))
+                                .clickable(onClick = onSelectText)
+                                .padding(horizontal = 11.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }

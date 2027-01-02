@@ -30,6 +30,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.LabelImportant
+import androidx.compose.material.icons.rounded.NoteAdd
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bolt
@@ -65,6 +71,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -83,10 +90,18 @@ import app.inkdark.reader.core.ReadingGoals
 import app.inkdark.reader.core.ReadingGoalLogic
 import app.inkdark.reader.core.humanSize
 import app.inkdark.reader.core.relativeTime
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import app.inkdark.reader.core.TextSharing
 import app.inkdark.reader.data.ContentIndexStore
 import app.inkdark.reader.data.ContentMatch
 import app.inkdark.reader.data.DocEntry
+import app.inkdark.reader.data.LibraryShelves
+import app.inkdark.reader.data.LibraryStore
+import app.inkdark.reader.data.NotesExport
 import app.inkdark.reader.data.ReadingGoalsStore
+import app.inkdark.reader.data.SmartShelf
 import app.inkdark.reader.engines.text.findRanges
 import app.inkdark.reader.ui.brand.BrandLockup
 import app.inkdark.reader.ui.brand.FormatBadge
@@ -98,8 +113,13 @@ import app.inkdark.reader.ui.components.OutlineButton
 import app.inkdark.reader.ui.components.PillChip
 import app.inkdark.reader.ui.theme.InkColors
 import app.inkdark.reader.ui.theme.badgeColor
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.BottomSheetDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -141,6 +161,7 @@ fun HomeScreen(
     settings: AppSettings,
     contentIndex: ContentIndexStore,
     goalsStore: ReadingGoalsStore,
+    library: LibraryStore,
     onOpenFile: () -> Unit,
     onOpenEntry: (DocEntry) -> Unit,
     onToggleIncognito: () -> Unit,
@@ -150,17 +171,29 @@ fun HomeScreen(
     onOpenSecurity: () -> Unit,
     onOpenAutomation: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenNotes: () -> Unit = {},
+    onOpenBookmarks: () -> Unit = {},
+    onOpenStats: () -> Unit = {},
+    onMessage: (String) -> Unit = {},
     updateVersion: String? = null,
     updateReady: Boolean = false,
     backupDue: Boolean = false,
     onPreviewEntry: (DocEntry) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(HomeCategory.ALL) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var sortMode by rememberSaveable { mutableStateOf("recent") }
+    var shelf by rememberSaveable { mutableStateOf(SmartShelf.ALL) }
+    var collection by rememberSaveable { mutableStateOf<String?>(null) }
+    var tag by rememberSaveable { mutableStateOf<String?>(null) }
+    var organizeEntry by remember { mutableStateOf<DocEntry?>(null) }
+    var newCollection by remember { mutableStateOf("") }
+    var newTag by remember { mutableStateOf("") }
+    var pendingNotesExport by remember { mutableStateOf<DocEntry?>(null) }
 
     val recent = remember(entries) { entries.maxByOrNull { it.lastOpenedAt } }
     val indexedSnippets by contentIndex.snippets.collectAsState()
@@ -178,10 +211,15 @@ fun HomeScreen(
         } else emptyList()
     }
     val contentByUri = remember(contentMatches) { contentMatches.associateBy { it.uri } }
-    val filtered = remember(entries, category, favoritesOnly, trimmedQuery, sortMode, contentMatches) {
+    val collections = remember(entries) { LibraryShelves.allCollections(entries) }
+    val tags = remember(entries) { LibraryShelves.allTags(entries) }
+    val filtered = remember(entries, category, favoritesOnly, trimmedQuery, sortMode, contentMatches, shelf, collection, tag) {
         val base = entries.filter { e ->
             (category == HomeCategory.ALL || entryCategory(e) == category) &&
                 (!favoritesOnly || e.favorite) &&
+                LibraryShelves.matches(e, shelf) &&
+                (collection == null || LibraryShelves.hasCollection(e, collection!!)) &&
+                (tag == null || LibraryShelves.hasTag(e, tag!!)) &&
                 (trimmedQuery.isEmpty() || e.name.contains(trimmedQuery, ignoreCase = true) ||
                     e.formatLabel.contains(trimmedQuery, ignoreCase = true) ||
                     e.formatBadge.contains(trimmedQuery, ignoreCase = true) ||
@@ -193,7 +231,35 @@ fun HomeScreen(
             else -> base.sortedByDescending { it.lastOpenedAt }
         }
     }
-    val hasFilters = category != HomeCategory.ALL || favoritesOnly || trimmedQuery.isNotEmpty()
+    val hasFilters = category != HomeCategory.ALL || favoritesOnly || trimmedQuery.isNotEmpty() ||
+        shelf != SmartShelf.ALL || collection != null || tag != null
+    val clearFilters = {
+        category = HomeCategory.ALL
+        favoritesOnly = false
+        query = ""
+        shelf = SmartShelf.ALL
+        collection = null
+        tag = null
+    }
+    val homeScope = rememberCoroutineScope()
+    val notesExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/markdown"),
+    ) { uri ->
+        val entry = pendingNotesExport
+        pendingNotesExport = null
+        if (uri != null && entry != null) {
+            homeScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                            stream.write(NotesExport.markdown(entry).toByteArray(Charsets.UTF_8))
+                        } != null
+                    }.getOrDefault(false)
+                }
+                onMessage(if (ok) "Notes exported for ${entry.name}" else "Couldn't write the notes file")
+            }
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize().background(InkColors.Void)) {
         InkAurora(modifier = Modifier.fillMaxSize(), intensity = 0.95f)
@@ -413,6 +479,39 @@ fun HomeScreen(
                 }
             }
 
+            // ---------- Library tools: notes hub, bookmarks hub, stats ----------
+            item(key = "library-tools") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ToolTile(
+                        icon = Icons.Rounded.NoteAdd,
+                        title = "Notes",
+                        subtitle = "All highlights & notes",
+                        accent = InkColors.InkBlue,
+                        onClick = onOpenNotes,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ToolTile(
+                        icon = Icons.Rounded.Bookmark,
+                        title = "Bookmarks",
+                        subtitle = "Rename · sort · jump",
+                        accent = InkColors.Ember,
+                        onClick = onOpenBookmarks,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ToolTile(
+                        icon = Icons.Rounded.Insights,
+                        title = "Stats",
+                        subtitle = "Reading time & streaks",
+                        accent = InkColors.Teal,
+                        onClick = onOpenStats,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
             if (entries.isEmpty()) {
                 // ---------- First-run showcase ----------
                 item(key = "showcase") {
@@ -474,6 +573,19 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        // Smart shelves computed from progress, stars, notes and bookmarks.
+                        HorizontalChipRow {
+                            for (option in SmartShelf.entries) {
+                                val count = LibraryShelves.count(entries, option)
+                                if (option == SmartShelf.ALL && count == entries.size) continue
+                                PillChip(
+                                    label = if (option == SmartShelf.ALL) "All" else "${option.label} · $count",
+                                    selected = shelf == option,
+                                    onClick = { shelf = if (shelf == option) SmartShelf.ALL else option },
+                                    accent = InkColors.Teal,
+                                )
+                            }
+                        }
                         HorizontalChipRow {
                             PillChip(
                                 label = "Starred",
@@ -486,13 +598,34 @@ fun HomeScreen(
                                 PillChip(
                                     label = "Clear filters",
                                     selected = false,
-                                    onClick = {
-                                        category = HomeCategory.ALL
-                                        favoritesOnly = false
-                                        query = ""
-                                    },
+                                    onClick = clearFilters,
                                     leadingIcon = Icons.Rounded.Close,
                                 )
+                            }
+                        }
+                        if (collections.isNotEmpty()) {
+                            HorizontalChipRow {
+                                for (name in collections) {
+                                    PillChip(
+                                        label = if (collection == name) "· $name" else name,
+                                        selected = collection == name,
+                                        onClick = { collection = if (collection == name) null else name },
+                                        accent = InkColors.InkBlue,
+                                        leadingIcon = Icons.Rounded.LabelImportant,
+                                    )
+                                }
+                            }
+                        }
+                        if (tags.isNotEmpty()) {
+                            HorizontalChipRow {
+                                for (name in tags) {
+                                    PillChip(
+                                        label = "#$name",
+                                        selected = tag == name,
+                                        onClick = { tag = if (tag == name) null else name },
+                                        accent = InkColors.EmberDeep,
+                                    )
+                                }
                             }
                         }
                     }
@@ -511,11 +644,7 @@ fun HomeScreen(
                             )
                             OutlineButton(
                                 text = "Clear filters",
-                                onClick = {
-                                    category = HomeCategory.ALL
-                                    favoritesOnly = false
-                                    query = ""
-                                },
+                                onClick = clearFilters,
                                 modifier = Modifier.padding(top = 2.dp),
                             )
                         }
@@ -532,6 +661,7 @@ fun HomeScreen(
                                 onToggleFavorite = { onToggleFavorite(entry.uri) },
                                 onRemove = { onRemoveEntry(entry.uri) },
                                 onPreview = { onPreviewEntry(entry) },
+                                onOrganize = { organizeEntry = entry },
                             )
                         }
                     }
@@ -578,7 +708,188 @@ fun HomeScreen(
                 fontWeight = FontWeight.Medium,
             )
         }
+
+        organizeEntry?.let { stale ->
+            // Re-read the live entry so chip selections update after each toggle.
+            val entry = entries.firstOrNull { it.uri == stale.uri } ?: stale
+            OrganizeSheet(
+                entry = entry,
+                collections = collections,
+                tags = tags,
+                newCollection = newCollection,
+                onNewCollectionChange = { newCollection = it },
+                newTag = newTag,
+                onNewTagChange = { newTag = it },
+                onToggleCollection = { name -> library.toggleCollection(entry.uri, name) },
+                onToggleTag = { name -> library.toggleTag(entry.uri, name) },
+                onAddCollection = { name ->
+                    val clean = LibraryShelves.normalizeTag(name)
+                    if (clean.isNotEmpty()) {
+                        library.setCollections(entry.uri, (library.get(entry.uri)?.collections.orEmpty()) + clean)
+                        newCollection = ""
+                    }
+                },
+                onAddTag = { name ->
+                    val clean = LibraryShelves.normalizeTag(name)
+                    if (clean.isNotEmpty()) {
+                        library.setTags(entry.uri, (library.get(entry.uri)?.tags.orEmpty()) + clean)
+                        newTag = ""
+                    }
+                },
+                onExportNotes = {
+                    pendingNotesExport = entry
+                    runCatching { notesExportLauncher.launch("${entry.name.substringBeforeLast('.', entry.name)}-notes.md") }
+                        .onFailure { onMessage("No file picker available on this device") }
+                },
+                onShareNotes = {
+                    val shared = TextSharing.shareText(
+                        context,
+                        NotesExport.markdown(entry),
+                        subject = "InkDark notes — ${entry.name}",
+                    )
+                    if (!shared) onMessage("No app is available to share text")
+                },
+                onDismiss = { organizeEntry = null },
+            )
+        }
     }
+}
+
+/** Per-file collections/tags editor with notes export/share, opened from a library card. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OrganizeSheet(
+    entry: DocEntry,
+    collections: List<String>,
+    tags: List<String>,
+    onToggleCollection: (String) -> Unit,
+    onToggleTag: (String) -> Unit,
+    onAddCollection: (String) -> Unit,
+    onAddTag: (String) -> Unit,
+    onExportNotes: () -> Unit,
+    onShareNotes: () -> Unit,
+    onDismiss: () -> Unit,
+    newCollection: String = "",
+    onNewCollectionChange: (String) -> Unit = {},
+    newTag: String = "",
+    onNewTagChange: (String) -> Unit = {},
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = InkColors.Surface,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = InkColors.Stroke) },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 18.dp, end = 18.dp, bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column {
+                Text("Organize", color = InkColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = entry.name,
+                    color = InkColors.Muted,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Text("Collections", color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            if (collections.isEmpty() && entry.collections.isEmpty()) {
+                Text("No collections yet — create one below to group files.", color = InkColors.Muted, fontSize = 12.sp)
+            } else {
+                HorizontalChipRow {
+                    for (name in (collections + entry.collections).distinctBy { it.lowercase() }) {
+                        PillChip(
+                            label = name,
+                            selected = LibraryShelves.hasCollection(entry, name),
+                            onClick = { onToggleCollection(name) },
+                            accent = InkColors.InkBlue,
+                        )
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SheetTextInput(value = newCollection, onValueChange = { onNewCollectionChange(it.take(24)) }, placeholder = "New collection")
+                }
+                OutlineButton(text = "Add", enabled = newCollection.isNotBlank(), onClick = { onAddCollection(newCollection) })
+            }
+            Text("Tags", color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            if (tags.isNotEmpty() || entry.tags.isNotEmpty()) {
+                HorizontalChipRow {
+                    for (name in (tags + entry.tags).distinctBy { it.lowercase() }) {
+                        PillChip(
+                            label = "#$name",
+                            selected = LibraryShelves.hasTag(entry, name),
+                            onClick = { onToggleTag(name) },
+                            accent = InkColors.EmberDeep,
+                        )
+                    }
+                }
+            } else {
+                Text("No tags yet — tags make smart shelves like “#urgent” possible.", color = InkColors.Muted, fontSize = 12.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SheetTextInput(value = newTag, onValueChange = { onNewTagChange(it.take(24)) }, placeholder = "New tag")
+                }
+                OutlineButton(text = "Add", enabled = newTag.isNotBlank(), onClick = { onAddTag(newTag) })
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(InkColors.Stroke))
+            Text("Notes & highlights", color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlineButton(
+                    text = "Export notes",
+                    icon = Icons.Rounded.UploadFile,
+                    enabled = entry.annotations.isNotEmpty() || entry.bookmarks.isNotEmpty(),
+                    onClick = onExportNotes,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlineButton(
+                    text = "Share notes",
+                    icon = Icons.Rounded.Share,
+                    accent = InkColors.Teal,
+                    enabled = entry.annotations.isNotEmpty(),
+                    onClick = onShareNotes,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            OutlineButton(text = "Done", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun SheetTextInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+) {
+    androidx.compose.foundation.text.BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = TextStyle(color = InkColors.Text, fontSize = 14.sp),
+        cursorBrush = SolidColor(InkColors.InkBlue),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(InkColors.Card)
+            .border(1.dp, InkColors.Stroke, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) Text(placeholder, color = InkColors.Faint, fontSize = 14.sp)
+                inner()
+            }
+        },
+    )
 }
 
 @Composable
@@ -1056,6 +1367,7 @@ private fun LibraryItemCard(
     onToggleFavorite: () -> Unit,
     onRemove: () -> Unit,
     onPreview: () -> Unit = {},
+    onOrganize: () -> Unit = {},
 ) {
     val accent = badgeColor(entry.formatGroup, entry.formatBadge)
     val shape = RoundedCornerShape(18.dp)
@@ -1141,6 +1453,20 @@ private fun LibraryItemCard(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOrganize),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.LabelImportant,
+                    contentDescription = "Organize collections and tags",
+                    tint = if (entry.collections.isNotEmpty() || entry.tags.isNotEmpty()) InkColors.InkBlueSoft else InkColors.Faint,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
             Box(
                 modifier = Modifier
                     .size(30.dp)

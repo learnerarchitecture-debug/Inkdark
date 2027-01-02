@@ -6,6 +6,7 @@ import app.inkdark.reader.core.Prefs
 import app.inkdark.reader.data.ContentIndexStore
 import app.inkdark.reader.data.LibraryStore
 import app.inkdark.reader.data.ReadingGoalsStore
+import app.inkdark.reader.data.ReadingStatsStore
 import app.inkdark.reader.security.AppLockStore
 import app.inkdark.reader.security.ClipboardGuard
 import app.inkdark.reader.security.LockManager
@@ -26,6 +27,8 @@ class InkDarkApp : Application() {
         private set
     lateinit var goals: ReadingGoalsStore
         private set
+    lateinit var stats: ReadingStatsStore
+        private set
     lateinit var lockStore: AppLockStore
         private set
     lateinit var lockManager: LockManager
@@ -41,6 +44,7 @@ class InkDarkApp : Application() {
         library = LibraryStore(this)
         contentIndex = ContentIndexStore(this)
         goals = ReadingGoalsStore(this)
+        stats = ReadingStatsStore(this)
         lockStore = AppLockStore(this)
         lockManager = LockManager(lockStore)
         lockManager.initOnLaunch()

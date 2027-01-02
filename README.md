@@ -14,10 +14,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.6.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.6.0" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.7.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.7.0" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.6.0">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.6.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.6.0" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.7.0">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.7.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.7.0" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -25,11 +25,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.6.0-7C5CFF?style=flat-square" alt="Version 1.6.0" />
+  <img src="https://img.shields.io/badge/Version-1.7.0-7C5CFF?style=flat-square" alt="Version 1.7.0" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-259_passing-2EA043?style=flat-square" alt="259 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-286_passing-2EA043?style=flat-square" alt="286 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -48,7 +48,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.6.0-Automation_rules_%26_schedules-2EA043?style=for-the-badge" alt="New in 1.6.0: automation rules and schedules" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.7.0-Libraries_%C2%B7_automation_2.0_%C2%B7_exports-2EA043?style=for-the-badge" alt="New in 1.7.0: library tools, automation 2.0 and exports" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -60,6 +60,33 @@
 </p>
 
 ---
+
+## 🚀 What's new in 1.7.0
+
+- **Select and copy text on rendered PDF pages**: long-press any rendered page (or tap the new
+  **Select text** chip, or the zoomed-page toolbar) to open its extracted text layer with real
+  selection handles, copy, share, page-by-page navigation and a one-tap jump to the full text
+  view. The one-tap **Copy text** chip now copies both pages in two-page view. Scanned pages
+  without a text layer say so clearly — InkDark still doesn't do OCR.
+- **Library organization**: collections and tags per file (organize sheet on every library card),
+  smart shelves (Starred, In progress, Finished, Unread, With notes, Bookmarked) with live counts,
+  plus tag and collection filter chips on Home.
+- **Notes & highlights hub and bookmark manager**: one screen to search, copy, share and export
+  every note in the library as Markdown or JSON, and to rename, sort, delete and jump to every
+  bookmark. Per-file notes export/share from the organize sheet and the reader's notes sheet.
+- **Automation 2.0**: multi-condition **AND/OR** rules on top of the v1.6 single-trigger model
+  (old rules and JSON keep working), six one-tap rule templates, rule-only import/export JSON, a
+  **rule health** panel showing field conflicts and which rules match right now, and a runtime
+  **recently applied** inspector in the reader and Automation screens.
+- **Export & sharing**: save any archive entry to a file you pick (SAF), export the currently
+  filtered+sorted CSV rows, export reader-mode HTML/Word articles as Markdown, and share notes,
+  highlights and PDF page text through the system share sheet — all without new permissions.
+- **Reading stats dashboard**: local foreground reading minutes per day (14-day chart), per format
+  and per file, streaks and averages; incognito sessions are never recorded.
+- **Tabs & polish**: pin tabs so they survive automatic eviction, accessibility labels on tab and
+  card controls, and stress caps on stats history, recently-applied records and archive saves.
+- 27 new unit tests (286 total) covering rule conditions and conflicts, presets, shelves, tags,
+  notes export, reading stats and the Markdown serializer.
 
 ## 🚀 What's new in 1.6.0
 
@@ -638,7 +665,14 @@ SHA-256 (InkDark-1.5.0.apk):
 f44ac8574c821f5855346a02212c8ae85af03c30976b7dc1adcff274b8ddbc67
 ```
 
-**🔐 Release 1.6.0 checksum**
+**🔐 Release 1.7.0 checksum**
+
+```text
+SHA-256 (InkDark-1.7.0.apk):
+346579531f1d5178cee16986492a3eb30a35bc4ff6e05924ffd71f0f3ced8157
+```
+
+**🔐 Release 1.6.0 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.6.0.apk):
@@ -655,7 +689,7 @@ SHA-256 (InkDark-1.6.0.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 259 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers, picker error messages, fragment host version guard, app-theme palettes, 12 page themes, Match app dark-reader resolution, appearance migration and the automation engine (rules, triggers, actions, night/battery/reading-flow/privacy layers, lock schedule windows, cleanup and backup cadence, automation reset)
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 286 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers, picker error messages, fragment host version guard, app-theme palettes, 12 page themes, Match app dark-reader resolution, appearance migration, the automation engine (rules, triggers, actions, night/battery/reading-flow/privacy layers, lock schedule windows, cleanup and backup cadence, automation reset), multi-condition rules/conflicts/presets, shelves/tags, notes export, reading stats and the Markdown serializer
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -741,10 +775,10 @@ InkDark/
 ├─ app/src/main/java/app/inkdark/reader/
 │  ├─ MainActivity.kt            FragmentActivity host, splash, edge-to-edge, incoming intents
 │  ├─ InkDarkApp.kt              Application graph (SharedPreferences-backed stores + updater)
-│  ├─ core/                      Formats, TextDecode, BinarySignatures, StorageAccess, Prefs, Util, DocumentLoader
-│  ├─ data/                      LibraryStore (recents/progress/bookmarks/settings) + BackupCodec
+│  ├─ core/                      Formats, TextDecode, BinarySignatures, StorageAccess, Prefs, Util, DocumentLoader, reading stats, text sharing
+│  ├─ data/                      LibraryStore (recents/progress/bookmarks/settings/collections/tags) + shelves, notes export, stats store, BackupCodec
 │  ├─ security/                  AppLockStore (PBKDF2 PIN), LockManager, Privacy (FLAG_SECURE, clipboard, biometric)
-│  ├─ automation/                Automation engine (rules, schedules, battery/flow/privacy layers), AutoProfiles, runtime, local backup
+│  ├─ automation/                Automation engine (rules incl. multi-condition AND/OR, schedules, battery/flow/privacy layers), templates, rule transfer, runtime, local backup
 │  ├─ update/                    UpdateModels, UpdateClient (only network code), UpdateManager (verify + install)
 │  ├─ engines/
 │  │  ├─ code/                   34 syntax definitions + highlighter
@@ -767,10 +801,11 @@ InkDark/
 │     ├─ lock/                   Lock screen (PIN keypad + biometrics)
 │     ├─ settings/               Settings
 │     ├─ security/               Security & privacy + audit + PIN dialogs
-│     ├─ automation/             Automation rules/schedules/preview + backup/restore + update card
+│     ├─ automation/             Automation rules/schedules/preview + templates + health + backup/restore + update card
+│     ├─ library/                Notes & highlights hub, bookmark manager, reading-stats dashboard
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 259 JVM unit tests
+├─ app/src/test/                 286 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)
