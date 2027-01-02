@@ -13,10 +13,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.6-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.6" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.3.7-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.3.7" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.6">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.3.6-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.6" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.3.7">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.3.7-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.3.7" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.3.6-7C5CFF?style=flat-square" alt="Version 1.3.6" />
+  <img src="https://img.shields.io/badge/Version-1.3.7-7C5CFF?style=flat-square" alt="Version 1.3.7" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-235_passing-2EA043?style=flat-square" alt="235 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-236_passing-2EA043?style=flat-square" alt="236 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -47,7 +47,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.6-File_picker_fallback_%26_clear_errors-2EA043?style=for-the-badge" alt="New in 1.3.6: file picker fallback and clear errors" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.3.7-File_pickers_fixed-2EA043?style=for-the-badge" alt="New in 1.3.7: file pickers fixed" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -59,6 +59,18 @@
 </p>
 
 ---
+
+## 🚀 What's new in 1.3.7
+
+- **File pickers work again — the real cause of "No system file picker is available"**:
+  `androidx.biometric:1.2.0-alpha05` transitively pulled in `androidx.fragment:1.2.5`, whose old
+  `FragmentActivity` rejected request codes above 16 bits. The modern activity-result library
+  generates request codes above `0xFFFF`, so every picker launch (Open a file, Save as, relink,
+  compare, font import) threw `IllegalArgumentException: Can only use lower 16 bits for
+  requestCode` — previously hidden behind the generic "no system picker" message. InkDark now
+  declares `androidx.fragment:fragment:1.8.5` explicitly so Gradle resolves past the legacy
+  1.2.5, and a unit test guards against the regression.
+- 1 new unit test (236 total) verifying the fragment host no longer enforces the 16-bit check.
 
 ## 🚀 What's new in 1.3.6
 
@@ -513,11 +525,18 @@ SHA-256 (InkDark-1.3.5.apk):
 57ced5efa97e95cd2341f80708c58f70b2db8b52c64e61c27861e5dc5f1955df
 ```
 
-**🔐 Release 1.3.6 checksum**
+**🔐 Release 1.3.6 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.3.6.apk):
 a224040fe55d07960b25635245fda6a1b2ab6b8bb7f1abeba806f2d0ae42e847
+```
+
+**🔐 Release 1.3.7 checksum**
+
+```text
+SHA-256 (InkDark-1.3.7.apk):
+ad2b039829544b8fd20b234c9b747fbf536c76fc53de66f966c6d850ad0157f1
 ```
 
 ### 🧰 Requirements
@@ -530,7 +549,7 @@ a224040fe55d07960b25635245fda6a1b2ab6b8bb7f1abeba806f2d0ae42e847
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 235 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers, picker error messages
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 236 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers, picker error messages, fragment host version guard
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -639,7 +658,7 @@ InkDark/
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 235 JVM unit tests
+├─ app/src/test/                 236 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)

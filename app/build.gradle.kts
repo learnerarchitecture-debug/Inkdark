@@ -25,8 +25,8 @@ android {
         applicationId = "app.inkdark.reader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.3.6"
+        versionCode = 20
+        versionName = "1.3.7"
         manifestPlaceholders["appLabel"] = "InkDark"
 
         vectorDrawables {
@@ -93,6 +93,12 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.activity:activity-compose:1.9.3")
+    // Keep this explicit: androidx.biometric:1.2.0-alpha05 transitively pulls in
+    // androidx.fragment:1.2.5, whose FragmentActivity rejects request codes above 0xFFFF.
+    // ActivityResultRegistry (activity 1.9.3) generates such codes for every
+    // rememberLauncherForActivityResult launch, which made every file picker throw
+    // "Can only use lower 16 bits for requestCode". Modern fragment (1.3+) removed the limit.
+    implementation("androidx.fragment:fragment:1.8.5")
     implementation("androidx.biometric:biometric:1.2.0-alpha05")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
