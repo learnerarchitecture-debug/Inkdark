@@ -14,10 +14,10 @@
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.5.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.5.0" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.6.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.6.0" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.5.0">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.5.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.5.0" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.6.0">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.6.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.6.0" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -25,11 +25,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.5.0-7C5CFF?style=flat-square" alt="Version 1.5.0" />
+  <img src="https://img.shields.io/badge/Version-1.6.0-7C5CFF?style=flat-square" alt="Version 1.6.0" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-243_passing-2EA043?style=flat-square" alt="243 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-259_passing-2EA043?style=flat-square" alt="259 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -48,7 +48,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.5.0-Reader_dark_mode-2EA043?style=for-the-badge" alt="New in 1.5.0: reader dark mode" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.6.0-Automation_rules_%26_schedules-2EA043?style=for-the-badge" alt="New in 1.6.0: automation rules and schedules" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
@@ -60,6 +60,38 @@
 </p>
 
 ---
+
+## 🚀 What's new in 1.6.0
+
+- **Custom When → Then automation rules**: build local rules from 8 triggers (format, extension,
+  filename pattern/glob, file size range, time window with day scope, battery level/charging,
+  incognito, first open) and 17 actions (page or app theme, night filter, extra dim, font, font
+  size, line height, word wrap, line numbers, PDF view, Markdown rendered/raw, CSV table, focus
+  mode, auto-scroll and speed, TTS sleep timer, keep screen on). Rules can be toggled, edited,
+  reordered and deleted; later matching rules win. Everything is evaluated on-device.
+- **Weekday + weekend auto-night schedules**: separate evening windows for weekdays and weekends,
+  with optional night page theme, night app theme, warm filter strength and extra dim. Night looks
+  are live runtime overlays, so morning restores each file's own saved appearance.
+- **Battery-aware reading**: at or below your low-battery threshold InkDark adds extra dim, switches
+  chrome to AMOLED and pauses auto-scroll; while charging it keeps the screen on; unplugging
+  restores normal behaviour.
+- **Reading-flow automation**: auto focus mode, keep screen on and auto-scroll for long files
+  (based on a size threshold), auto-bookmark on close (skipped when a bookmark already sits at
+  that position) and auto read-aloud for EPUBs with a sleep timer.
+- **Privacy schedules**: auto-lock during chosen hours (one unlock covers the whole window and it
+  re-locks on the next window), clear the clipboard when the screen turns off, and always-incognito
+  rules for formats plus filename/URI patterns.
+- **Automation preview**: tap the preview icon on any library card, or pick a file in Automation,
+  to see which rules, night schedule, reading-flow and battery layers match right now and what
+  changes they would apply. Nothing is opened or saved.
+- **Cleanup & backup hygiene**: auto-trim stale non-favorite recents and auto-prune the local
+  content index on launch, backup reminders on Home, and weekly automatic (or one-tap) local
+  backup into a user-picked SAF folder — no new permissions, nothing leaves the device.
+- **Reset automation** in Automation's Danger zone turns automation features back off while keeping
+  your appearance, reader defaults, app lock, update settings and library intact.
+- 16 new unit tests (259 total) covering triggers, actions, auto-night/weekend schedules, battery
+  and reading-flow layers, privacy forcing, lock windows, preview/edit reconciliation, cleanup,
+  backup cadence and automation reset.
 
 ## 🚀 What's new in 1.5.0
 
@@ -424,11 +456,26 @@ Android's built-in `PdfRenderer`. Nothing touches the network.
 - 🧠 **Smart per-format profiles** pick the right font, spacing, line numbers and view mode the
   first time a format is opened.
 - 📌 **Auto-resume** restores the exact line, block, tree item or table row.
-- 🌗 **Auto-night schedule** (off by default) warms new documents during your local night hours
-  when you turn it on (local clock only, no network time or location).
-- ▶️ **Auto-scroll**, **read-aloud speed**, and 💾 **JSON backup & restore** through the system
-  file picker (library metadata, progress, bookmarks and settings — never your PIN, biometric
-  flag or the documents themselves).
+- ⚙️ **Custom When → Then rules**: 8 local triggers (format, extension, filename glob, file size,
+  time window with weekday/weekend scope, battery, incognito, first open) drive 17 actions across
+  themes, night filter, extra dim, typography, view modes, focus mode, auto-scroll, sleep timer
+  and keep-screen-on. Reorder, toggle or delete rules; later matches win. Runtime overlays never
+  overwrite a file's saved look and user tweaks during a session are respected.
+- 🌗 **Auto-night schedule** (off by default) with weekday and separate weekend windows, optional
+  night page/app themes, warm filter strength and extra dim (local clock only, no location).
+- 🔋 **Battery-aware reading**: low battery adds extra dim, switches chrome to AMOLED and pauses
+  auto-scroll; charging keeps the screen on; normal power restores defaults.
+- 📖 **Reading-flow automation** for long files: auto focus mode, keep screen on, auto-scroll;
+  auto-bookmark on close and auto EPUB read-aloud with a sleep timer.
+- 🔒 **Privacy schedules**: hourly auto-lock schedule (one unlock per window), clear clipboard on
+  screen off, and always-incognito formats and filename/URI patterns.
+- 👁️ **Before-opening preview** on library cards and in Automation shows matching layers and
+  resulting changes without opening or saving anything.
+- 🧹 **Hygiene & backup**: auto-trim stale non-favorite recents, auto-prune the local content
+  index, backup reminders and weekly/one-tap local backup to a picked SAF folder, plus JSON
+  backup & restore through the system file picker (library metadata, progress, bookmarks, rules,
+  schedules and settings — never your PIN, biometric flag or the documents themselves).
+- ▶️ **Auto-scroll** at five speed levels and **read-aloud** with the offline system TTS engine.
 - 🔄 **Software updates**: automatic checks at launch and whenever InkDark returns to the
   foreground (on by default, at most once every 6 hours after a successful check; failed checks
   retry after 15 minutes; can be turned off), a persistent Home banner when a release is
@@ -584,11 +631,18 @@ SHA-256 (InkDark-1.4.0.apk):
 81dfcb97bcbb29fa291a2dba8e0da1799361924dc733aebe11cd4c196a303ab4
 ```
 
-**🔐 Release 1.5.0 checksum**
+**🔐 Release 1.5.0 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.5.0.apk):
 f44ac8574c821f5855346a02212c8ae85af03c30976b7dc1adcff274b8ddbc67
+```
+
+**🔐 Release 1.6.0 checksum**
+
+```text
+SHA-256 (InkDark-1.6.0.apk):
+943a8db87b9290a66880588b6027353130eff6e9237762c7023efb39401b65f6
 ```
 
 ### 🧰 Requirements
@@ -601,7 +655,7 @@ f44ac8574c821f5855346a02212c8ae85af03c30976b7dc1adcff274b8ddbc67
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 243 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers, picker error messages, fragment host version guard, app-theme palettes, 12 page themes, Match app dark-reader resolution and appearance migration
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 259 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers, picker error messages, fragment host version guard, app-theme palettes, 12 page themes, Match app dark-reader resolution, appearance migration and the automation engine (rules, triggers, actions, night/battery/reading-flow/privacy layers, lock schedule windows, cleanup and backup cadence, automation reset)
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -672,8 +726,10 @@ requests and manual dispatch.
    return to fit-width.
 4. **Security & privacy** → app lock, biometrics, auto-lock timer, incognito, lock timeout and
    the live security audit.
-5. **Automation** → format profiles, rules, auto-scroll/TTS defaults, backup/restore, software
-   updates, and the danger zone for clearing library history (files on disk are never touched).
+5. **Automation** → preview a file before opening, format profiles, custom When → Then rules,
+   auto-night schedules, battery-aware reading, reading-flow automation, privacy schedules,
+   cleanup and backup hygiene, reader motion defaults, backup/restore, software updates, and the
+   danger zone (reset automation or clear library history — files on disk are never touched).
 6. **About** → version, privacy model, supported formats and credits.
 
 ---
@@ -688,7 +744,7 @@ InkDark/
 │  ├─ core/                      Formats, TextDecode, BinarySignatures, StorageAccess, Prefs, Util, DocumentLoader
 │  ├─ data/                      LibraryStore (recents/progress/bookmarks/settings) + BackupCodec
 │  ├─ security/                  AppLockStore (PBKDF2 PIN), LockManager, Privacy (FLAG_SECURE, clipboard, biometric)
-│  ├─ automation/                AutoProfiles (per-format baselines, auto-night)
+│  ├─ automation/                Automation engine (rules, schedules, battery/flow/privacy layers), AutoProfiles, runtime, local backup
 │  ├─ update/                    UpdateModels, UpdateClient (only network code), UpdateManager (verify + install)
 │  ├─ engines/
 │  │  ├─ code/                   34 syntax definitions + highlighter
@@ -711,10 +767,10 @@ InkDark/
 │     ├─ lock/                   Lock screen (PIN keypad + biometrics)
 │     ├─ settings/               Settings
 │     ├─ security/               Security & privacy + audit + PIN dialogs
-│     ├─ automation/             Automation + backup/restore + update card
+│     ├─ automation/             Automation rules/schedules/preview + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 243 JVM unit tests
+├─ app/src/test/                 259 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)

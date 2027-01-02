@@ -1,6 +1,8 @@
 package app.inkdark.reader.data
 
 import android.content.Context
+import app.inkdark.reader.automation.CleanupLogic
+import app.inkdark.reader.automation.DatedItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -116,6 +118,30 @@ class ContentIndexStore(context: Context) {
     }
 
     fun has(uri: String): Boolean = _snippets.value.any { it.uri == uri }
+
+    /**
+     * Prunes snippets older than [maxAgeDays] and keeps at most [maxEntries] newest snippets.
+     * Non-positive/oversized limits disable that criterion. Returns the number removed.
+     */
+    fun prune(maxAgeDays: Int, maxEntries: Int, now: Long = System.currentTimeMillis()): Int {
+        val current = _snippets.value
+        if (current.isEmpty()) return 0
+        val cap = if (maxEntries in 1 until MAX_ENTRIES) maxEntries else Int.MAX_VALUE
+        if (maxAgeDays <= 0 && cap == Int.MAX_VALUE) return 0
+        val items = current.map { DatedItem(key = it.uri, timestamp = it.indexedAt) }
+        val stale = CleanupLogic.staleKeys(items, now, maxAgeDays = maxAgeDays, maxEntries = cap)
+        if (stale.isEmpty()) return 0
+        val next = current.filterNot { it.uri in stale }
+        _snippets.value = next
+        dirty.set(true)
+        persist(next)
+        return stale.size
+    }
+
+    /** Queues [prune] behind the startup load so auto-cleanup sees the loaded index. */
+    fun pruneQueued(maxAgeDays: Int, maxEntries: Int) {
+        io.execute { prune(maxAgeDays, maxEntries) }
+    }
 
     private fun countOccurrences(haystack: String, needle: String): Int {
         var count = 0

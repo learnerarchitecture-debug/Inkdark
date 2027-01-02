@@ -5,7 +5,6 @@ import app.inkdark.reader.core.DocFormat
 import app.inkdark.reader.core.FormatGroup
 import app.inkdark.reader.core.ReaderFont
 import app.inkdark.reader.core.ReaderPrefs
-import app.inkdark.reader.core.isNightNow
 
 /**
  * Smart per-format reading profiles. Applied automatically the first time a file is opened
@@ -69,14 +68,12 @@ object AutoProfiles {
     }
 
     /**
-     * Baseline settings for a document opened for the first time: global defaults, optionally
-     * auto night filter based on the local schedule, then the format's smart profile.
+     * Baseline settings for a document opened for the first time: global defaults, then the
+     * format's smart profile. Auto-night and custom rules are layered live at runtime by
+     * [AutomationEngine] so morning restores the underlying look without touching saved prefs.
      */
     fun baseline(format: DocFormat, settings: AppSettings): ReaderPrefs {
-        var base = settings.defaults
-        if (settings.autoNight && isNightNow(settings.nightStartHour, settings.nightEndHour)) {
-            base = base.copy(nightFilter = maxOf(base.nightFilter, 55))
-        }
+        val base = settings.defaults
         return if (settings.autoProfiles) apply(format, base) else base
     }
 }

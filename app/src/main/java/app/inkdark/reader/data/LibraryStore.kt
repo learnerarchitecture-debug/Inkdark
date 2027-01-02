@@ -1,6 +1,8 @@
 package app.inkdark.reader.data
 
 import android.content.Context
+import app.inkdark.reader.automation.CleanupLogic
+import app.inkdark.reader.automation.DatedItem
 import app.inkdark.reader.core.AppSettings
 import app.inkdark.reader.core.Prefs
 import app.inkdark.reader.core.ReaderPrefs
@@ -286,6 +288,26 @@ class LibraryStore(context: Context) {
 
     fun clearRecents() {
         mutate { emptyList() }
+    }
+
+    /**
+     * Auto-cleanup: forgets non-favorite entries not opened for more than [maxAgeDays] days.
+     * Favorites (with their bookmarks, notes and settings) are always kept. Returns the number
+     * of entries removed.
+     */
+    fun trimOlderThan(maxAgeDays: Int, now: Long = System.currentTimeMillis()): Int {
+        if (maxAgeDays <= 0) return 0
+        val items = _entries.value.map {
+            DatedItem(
+                key = it.uri,
+                timestamp = if (it.lastOpenedAt > 0L) it.lastOpenedAt else it.addedAt,
+                keep = it.favorite,
+            )
+        }
+        val stale = CleanupLogic.staleKeys(items, now, maxAgeDays = maxAgeDays)
+        if (stale.isEmpty()) return 0
+        mutate { list -> list.filterNot { it.uri in stale } }
+        return stale.size
     }
 
     fun mergeEntries(imported: List<DocEntry>) {

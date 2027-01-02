@@ -89,24 +89,15 @@ class ProfilesTest {
     }
 
     @Test
-    fun `auto night raises the night filter to at least 55 percent`() {
-        // 0 -> 24 covers every hour of the day, so the night branch always runs.
-        val allDay = AppSettings(
+    fun `baseline stays pure and leaves auto night to the live automation engine`() {
+        val settings = AppSettings(
             defaults = ReaderPrefs(nightFilter = 10),
             autoNight = true,
             nightStartHour = 0,
-            nightEndHour = 24,
+            nightEndHour = 23,
             autoProfiles = false,
         )
-        val night = AutoProfiles.baseline(DocFormat(FormatGroup.TEXT, "Plain text"), allDay)
-        assertEquals(55, night.nightFilter)
-
-        // A stronger user default (80%) is never lowered.
-        val stronger = allDay.copy(defaults = ReaderPrefs(nightFilter = 80))
-        assertEquals(80, AutoProfiles.baseline(DocFormat(FormatGroup.TEXT, "Plain text"), stronger).nightFilter)
-
-        // start == end means "disabled" in isNightNow.
-        val disabled = allDay.copy(nightStartHour = 5, nightEndHour = 5)
-        assertEquals(10, AutoProfiles.baseline(DocFormat(FormatGroup.TEXT, "Plain text"), disabled).nightFilter)
+        val baseline = AutoProfiles.baseline(DocFormat(FormatGroup.TEXT, "Plain text"), settings)
+        assertEquals(10, baseline.nightFilter)
     }
 }

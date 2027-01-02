@@ -7,9 +7,11 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -556,6 +558,9 @@ private val InkTypography = Typography(
     labelSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.4.sp),
 )
 
+/** Effective app theme (including night / battery / reader-rule overrides) for nested UIs. */
+val LocalEffectiveTheme = staticCompositionLocalOf { AppTheme.DARK }
+
 @Composable
 fun InkDarkTheme(
     appTheme: AppTheme = AppTheme.DARK,
@@ -564,9 +569,11 @@ fun InkDarkTheme(
     val systemDark = isSystemInDarkTheme()
     val palette = resolveChromePalette(appTheme, systemDark)
     if (InkColors.active != palette) InkColors.active = palette
-    MaterialTheme(
-        colorScheme = chromeColorScheme(palette),
-        typography = InkTypography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalEffectiveTheme provides appTheme) {
+        MaterialTheme(
+            colorScheme = chromeColorScheme(palette),
+            typography = InkTypography,
+            content = content,
+        )
+    }
 }

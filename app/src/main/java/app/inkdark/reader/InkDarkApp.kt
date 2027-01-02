@@ -1,11 +1,13 @@
 package app.inkdark.reader
 
 import android.app.Application
+import app.inkdark.reader.automation.AutomationRuntime
 import app.inkdark.reader.core.Prefs
 import app.inkdark.reader.data.ContentIndexStore
 import app.inkdark.reader.data.LibraryStore
 import app.inkdark.reader.data.ReadingGoalsStore
 import app.inkdark.reader.security.AppLockStore
+import app.inkdark.reader.security.ClipboardGuard
 import app.inkdark.reader.security.LockManager
 import app.inkdark.reader.update.UpdateManager
 
@@ -30,6 +32,8 @@ class InkDarkApp : Application() {
         private set
     lateinit var updateManager: UpdateManager
         private set
+    lateinit var automation: AutomationRuntime
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -41,5 +45,14 @@ class InkDarkApp : Application() {
         lockManager = LockManager(lockStore)
         lockManager.initOnLaunch()
         updateManager = UpdateManager(this)
+        automation = AutomationRuntime(this)
+        automation.onScreenOff = {
+            if (prefs.settings.value.clearClipboardOnScreenOff) ClipboardGuard.clearNow(this)
+        }
+        // Local hygiene on launch: optional auto-trim of stale recents (favorites kept) and
+        // content-index pruning. Both only touch app-private stores.
+        val initial = prefs.settings.value
+        if (initial.autoTrimRecents) runCatching { library.trimOlderThan(initial.recentsMaxAgeDays) }
+        if (initial.autoPruneIndex) runCatching { contentIndex.pruneQueued(initial.indexMaxAgeDays, initial.indexMaxEntries) }
     }
 }

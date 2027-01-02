@@ -53,12 +53,18 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.inkdark.reader.BuildConfig
 import app.inkdark.reader.InkDarkApp
 import app.inkdark.reader.MainActivity
+import app.inkdark.reader.automation.AutoBackup
+import app.inkdark.reader.automation.AutomationContext
+import app.inkdark.reader.automation.AutomationEngine
+import app.inkdark.reader.automation.CleanupLogic
 import app.inkdark.reader.core.DocMeta
+import app.inkdark.reader.core.FormatGroup
 import app.inkdark.reader.core.DocumentLoader
 import app.inkdark.reader.core.Formats
 import app.inkdark.reader.core.PickerErrors
 import app.inkdark.reader.security.ApplySecureFlag
 import app.inkdark.reader.ui.about.AboutScreen
+import app.inkdark.reader.ui.automation.AutomationPreviewDialog
 import app.inkdark.reader.ui.automation.AutomationScreen
 import app.inkdark.reader.ui.home.HomeScreen
 import app.inkdark.reader.ui.intro.IntroScreen
@@ -74,10 +80,12 @@ import app.inkdark.reader.ui.update.WhatsNewDialog
 import app.inkdark.reader.update.InstallOutcome
 import app.inkdark.reader.update.UpdatePhase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Calendar
 
 private const val MAX_TABS = 8
 private const val KEY_WHATS_NEW_SEEN = "whatsnew_seen_version"
@@ -93,6 +101,38 @@ fun InkDarkRoot(activity: MainActivity) {
     val pendingOpen by activity.pendingOpen.collectAsState()
     val updateNotice by app.updateManager.notice.collectAsState()
     val updateState by app.updateManager.state.collectAsState()
+    val battery by app.automation.battery.collectAsState()
+    var automationNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    var previewEntry by remember { mutableStateOf<app.inkdark.reader.data.DocEntry?>(null) }
+
+    // Minute-ish clock tick for privacy lock schedules and backup reminders. The active reader
+    // recomputes its own overrides from this same wall clock when it ticks.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            automationNow = System.currentTimeMillis()
+            app.automation.refreshBattery()
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        automationNow = System.currentTimeMillis()
+        app.automation.refreshBattery()
+    }
+    LaunchedEffect(
+        automationNow,
+        settings.lockScheduleEnabled,
+        settings.lockStartHour,
+        settings.lockEndHour,
+        lockConfig.enabled,
+    ) {
+        app.lockManager.syncSchedule(
+            AutomationEngine.lockScheduleWindowKey(settings, System.currentTimeMillis()),
+        )
+    }
+    val backupDue = settings.backupReminderEnabled &&
+        CleanupLogic.backupDue(settings.lastBackupAt, settings.backupReminderDays, automationNow)
+    val autoBackupDue = settings.autoBackupWeekly &&
+        CleanupLogic.backupDue(settings.lastBackupAt, 7, automationNow)
 
     val uiPrefs = remember { context.getSharedPreferences("inkdark_ui", Context.MODE_PRIVATE) }
     var showIntro by rememberSaveable { mutableStateOf(!uiPrefs.getBoolean("intro_seen", false)) }
@@ -124,6 +164,23 @@ fun InkDarkRoot(activity: MainActivity) {
                 snackbarHostState.currentSnackbarData?.dismiss()
                 snackbarHostState.showSnackbar(msg)
             }
+        }
+    }
+
+    // Weekly local backup into the remembered SAF folder (no network, no permission). Tried at
+    // most once per lastBackupAt value per session so failures never loop.
+    var autoBackupAttempted by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(settings.autoBackupWeekly, settings.backupFolderUri, settings.lastBackupAt, autoBackupDue) {
+        if (!settings.autoBackupWeekly || settings.backupFolderUri.isBlank() || !autoBackupDue) return@LaunchedEffect
+        if (autoBackupAttempted == settings.lastBackupAt) return@LaunchedEffect
+        autoBackupAttempted = settings.lastBackupAt
+        val current = app.prefs.settings.value
+        val name = withContext(Dispatchers.IO) {
+            AutoBackup.exportToFolder(context, current.backupFolderUri, current, app.library.entries.value)
+        }
+        if (name != null) {
+            app.prefs.update { it.copy(lastBackupAt = System.currentTimeMillis()) }
+            showMessage("Weekly backup saved: $name")
         }
     }
 
@@ -383,7 +440,9 @@ fun InkDarkRoot(activity: MainActivity) {
                     library = app.library,
                     contentIndex = app.contentIndex,
                     lockManager = app.lockManager,
+                    lockEnabled = lockConfig.enabled,
                     updateManager = app.updateManager,
+                    battery = battery,
                     onUpdateSettings = { transform -> app.prefs.update(transform) },
                     onMessage = showMessage,
                     onBack = { route = "home" },
@@ -394,6 +453,8 @@ fun InkDarkRoot(activity: MainActivity) {
                     settings = settings,
                     contentIndex = app.contentIndex,
                     goalsStore = app.goals,
+                    backupDue = backupDue,
+                    onPreviewEntry = { entry -> previewEntry = entry },
                     onOpenFile = openFilePicker,
                     onOpenEntry = { entry ->
                         openTarget(
@@ -472,6 +533,32 @@ fun InkDarkRoot(activity: MainActivity) {
                     }
                 },
                 onDismiss = { dismissWhatsNew() },
+            )
+        }
+
+        // Automation preview for a library file before opening it.
+        previewEntry?.let { entry ->
+            val cal = Calendar.getInstance().apply { timeInMillis = System.currentTimeMillis() }
+            val group = FormatGroup.entries.firstOrNull { it.name.equals(entry.formatGroup, ignoreCase = true) }
+            val resolution = AutomationEngine.resolve(
+                settings,
+                AutomationContext(
+                    formatGroup = group,
+                    fileName = entry.name,
+                    uri = entry.uri,
+                    sizeBytes = entry.sizeBytes,
+                    hour = cal.get(Calendar.HOUR_OF_DAY),
+                    dayOfWeek = cal.get(Calendar.DAY_OF_WEEK),
+                    battery = battery,
+                    incognito = settings.incognito,
+                    firstOpen = entry.openCount == 0,
+                ),
+            )
+            AutomationPreviewDialog(
+                fileName = entry.name,
+                resolution = resolution,
+                settings = settings,
+                onDismiss = { previewEntry = null },
             )
         }
 

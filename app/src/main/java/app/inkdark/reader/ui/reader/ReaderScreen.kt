@@ -100,6 +100,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import app.inkdark.reader.InkDarkApp
 import app.inkdark.reader.automation.AutoProfiles
+import app.inkdark.reader.automation.AutomationContext
+import app.inkdark.reader.automation.AutomationEngine
+import app.inkdark.reader.ui.theme.LocalEffectiveTheme
 import app.inkdark.reader.core.DocFormat
 import app.inkdark.reader.core.DocumentLoader
 import app.inkdark.reader.core.BlockPrintAdapter
@@ -158,6 +161,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 import kotlin.math.roundToInt
 
 private const val BINARY_MAX_BYTES = 32 * 1024 * 1024
@@ -260,23 +264,77 @@ fun ReaderScreen(
     val app = context.applicationContext as InkDarkApp
     val library = app.library
     val appSettings by app.prefs.settings.collectAsState()
+    val battery by app.automation.battery.collectAsState()
     val entries by library.entries.collectAsState()
-    val liveEntry = if (!target.incognito && !target.ephemeral) {
-        entries.firstOrNull { it.uri == target.uri }
-    } else null
-    val persist = !target.incognito && !target.ephemeral
 
     val format = remember(target.name, target.mime) { Formats.resolve(target.name, target.mime) }
-    val baseline = remember(format) { AutoProfiles.baseline(format, app.prefs.settings.value) }
+    val existingEntry = remember(target.uri) { library.get(target.uri) }
 
-    var prefs by remember {
-        mutableStateOf(
-            if (persist) library.get(target.uri)?.settings ?: baseline else baseline,
+    // Live clock for time-window rules / auto-night (recomputed every 30 s, plus on open).
+    var automationNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            automationNow = System.currentTimeMillis()
+            app.automation.refreshBattery()
+        }
+    }
+    LaunchedEffect(Unit) { app.automation.refreshBattery() }
+
+    val automationContext = remember(
+        automationNow, battery, appSettings, target.uri, target.name, target.size, format, target.incognito,
+    ) {
+        val cal = Calendar.getInstance().apply { timeInMillis = automationNow }
+        val forced = AutomationEngine.shouldForceIncognito(appSettings, format.group.name, target.name, target.uri)
+        AutomationContext(
+            formatGroup = format.group,
+            fileName = target.name,
+            uri = target.uri,
+            sizeBytes = target.size,
+            hour = cal.get(Calendar.HOUR_OF_DAY),
+            dayOfWeek = cal.get(Calendar.DAY_OF_WEEK),
+            battery = battery,
+            incognito = appSettings.incognito || target.incognito || forced,
+            firstOpen = existingEntry == null,
         )
     }
+    // Custom rules, auto-night, battery-aware and reading-flow layers for this file. Recomputed
+    // live; nothing here is persisted, so morning restores the file's own saved appearance.
+    val rawResolution = remember(appSettings, automationContext) {
+        AutomationEngine.resolve(appSettings, automationContext)
+    }
+    val persist = !rawResolution.forcedIncognito && !target.incognito && !target.ephemeral
+    val liveEntry = if (persist) entries.firstOrNull { it.uri == target.uri } else null
+
+    val baseline = remember(format, appSettings.autoProfiles, appSettings.defaults) {
+        AutoProfiles.baseline(format, appSettings)
+    }
+    // Fields the reader manually changed in this session escape the automation overlay until
+    // the file is reopened, so sliders/toggles respond immediately.
+    var manualFields by remember(target.uri) { mutableStateOf(emptySet<String>()) }
+    val overrides = remember(rawResolution.overrides, manualFields) {
+        rawResolution.overrides.without(manualFields)
+    }
+    var basePrefs by remember {
+        mutableStateOf(
+            if (!target.incognito && !target.ephemeral) existingEntry?.settings ?: baseline else baseline,
+        )
+    }
+    var prefs by remember { mutableStateOf(overrides.applyTo(basePrefs)) }
     val prefsState = rememberUpdatedState(prefs)
+    val basePrefsState = rememberUpdatedState(basePrefs)
+    val overridesState = rememberUpdatedState(overrides)
+    val resolutionState = rememberUpdatedState(rawResolution)
+    LaunchedEffect(overrides) { prefs = overrides.applyTo(basePrefs) }
+    // Rule-selected app theme for the chrome while this reader is in front.
+    val themeOwner = remember { Any() }
+    DisposableEffect(overrides.appTheme) {
+        app.automation.setReaderTheme(themeOwner, overrides.appTheme)
+        onDispose { app.automation.clearReaderTheme(themeOwner) }
+    }
     val systemDark = isSystemInDarkTheme()
-    val chromePalette = resolveChromePalette(appSettings.appTheme, systemDark)
+    val effectiveAppTheme = LocalEffectiveTheme.current
+    val chromePalette = resolveChromePalette(effectiveAppTheme, systemDark)
     val page = PageThemes.resolve(
         id = prefs.pageTheme,
         chrome = chromePalette,
@@ -555,7 +613,9 @@ fun ReaderScreen(
                         formatBadge = openedFormat.badge,
                         incognito = false,
                     )
-                    val current = prefsState.value
+                    // Persist only the file's own (non-automation) preferences; live rule/night/
+                    // battery overlays stay runtime-only and never overwrite saved choices.
+                    val current = basePrefsState.value
                     if (current != baseline) {
                         library.updateSettings(target.uri, current, incognito = false)
                     }
@@ -787,6 +847,15 @@ fun ReaderScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var restored by remember(target.uri) { mutableStateOf(false) }
 
+    // Reading-flow automation: focus mode (immersive) and auto-scroll start once per open when
+    // a rule or long-book flow asks for them; a manual exit/toggle is never fought.
+    LaunchedEffect(target.uri, overrides.focusMode) {
+        if (overrides.focusMode == true) immersive = true
+    }
+    LaunchedEffect(target.uri, overrides.autoScroll) {
+        overrides.autoScroll?.let { autoScroll = it }
+    }
+
     val closeSearch = {
         searchOpen = false
         query = ""
@@ -887,6 +956,22 @@ fun ReaderScreen(
         onDispose { runCatching { saveProgressState.value() } }
     }
 
+    // Reading-flow automation: optionally drop a bookmark where the reader was closed. Skips
+    // when a bookmark already exists at that anchor so repeated closes stay tidy.
+    val autoBookmarkOnClose = rememberUpdatedState(newValue = {
+        val res = resolutionState.value
+        if (res.autoBookmarkOnClose && persist && ready != null && mode != null && mode != ViewMode.HTML_ORIGINAL) {
+            val anchor = currentPdfAnchor()
+            val exists = library.get(target.uri)?.bookmarks?.any { it.anchor == anchor } == true
+            if (!exists) {
+                runCatching { library.addBookmark(target.uri, "Auto bookmark", computeProgress(), anchor) }
+            }
+        }
+    })
+    DisposableEffect(Unit) {
+        onDispose { runCatching { autoBookmarkOnClose.value() } }
+    }
+
     val progressPercent by produceState(0f, mode) {
         val m = modeState.value
         if (m == null || m == ViewMode.HTML_ORIGINAL) {
@@ -911,8 +996,14 @@ fun ReaderScreen(
 
     // ---------- Prefs ----------
     val updatePrefs: (ReaderPrefs) -> Unit = { next ->
+        val ov = overridesState.value
+        val base = basePrefsState.value
+        val changed = ov.editedFields(base, next)
+        val merged = AutomationEngine.applyUserEdit(base, ov, next)
+        if (changed.isNotEmpty()) manualFields = manualFields + changed
+        basePrefs = merged
         prefs = next
-        if (persist) library.updateSettings(target.uri, next, incognito = false)
+        if (persist) library.updateSettings(target.uri, merged, incognito = false)
     }
 
     // ---------- Reader dark mode toggle ----------
@@ -1385,6 +1476,33 @@ fun ReaderScreen(
                     if (tts.available == false) onMessage("Text-to-speech isn't available on this device")
                 }
             }
+        }
+    }
+
+    // Reading-flow automation: start read-aloud with the configured sleep timer for EPUBs.
+    var autoTtsStarted by remember(target.uri) { mutableStateOf(false) }
+    LaunchedEffect(ready != null, rawResolution.autoTtsEpub, target.uri) {
+        val state = (loadState as? LoadState.Ready) ?: return@LaunchedEffect
+        if (autoTtsStarted || !rawResolution.autoTtsEpub || state.format.group != FormatGroup.EPUB) {
+            return@LaunchedEffect
+        }
+        val items = state.lines
+        if (items.none { it.isNotBlank() }) return@LaunchedEffect
+        autoTtsStarted = true
+        val current = prefsState.value
+        val sleep = if (rawResolution.autoTtsEpubSleepMinutes > 0) {
+            rawResolution.autoTtsEpubSleepMinutes
+        } else {
+            current.ttsSleepMinutes
+        }
+        val start = if (appSettings.autoResume && persist) {
+            (library.get(target.uri)?.anchor ?: 0).coerceIn(0, (items.size - 1).coerceAtLeast(0))
+        } else 0
+        tts.speak(items, start, current.ttsSpeed, current.ttsPitch, sleep)
+        if (tts.available == false) {
+            onMessage("Text-to-speech isn't available on this device")
+        } else {
+            onMessage(if (sleep > 0) "Read-aloud started · sleep timer $sleep min" else "Read-aloud started")
         }
     }
 
@@ -2157,7 +2275,9 @@ fun ReaderScreen(
                 onRemoveFont = { removeFont() },
                 customFontName = prefs.customFont.substringAfterLast('/').substringAfterLast('\\').takeIf { it.isNotBlank() },
                 onReset = {
-                    prefs = baseline
+                    manualFields = emptySet()
+                    basePrefs = baseline
+                    prefs = rawResolution.overrides.applyTo(baseline)
                     if (persist) library.clearSettings(target.uri)
                     onMessage("Reset to the ${format.label} baseline")
                 },

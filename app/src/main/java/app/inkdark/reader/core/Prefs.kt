@@ -1,9 +1,16 @@
 package app.inkdark.reader.core
 
 import android.content.Context
+import app.inkdark.reader.automation.AutomationRule
+import app.inkdark.reader.automation.BatteryMode
+import app.inkdark.reader.automation.DayScope
+import app.inkdark.reader.automation.RuleAction
+import app.inkdark.reader.automation.RuleTrigger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 enum class ReaderFont(val label: String) {
     SANS("Sans"), SERIF("Serif"), MONO("Mono")
@@ -208,7 +215,140 @@ data class AppSettings(
     val defaultSearchRegex: Boolean = false,
     val appTheme: AppTheme = AppTheme.DARK,
     val appearanceVersion: Int = APPEARANCE_VERSION,
+    // v1.6.0 automation. All fields default to the old behaviour so pre-1.6 JSON loads unchanged.
+    val rules: List<AutomationRule> = emptyList(),
+    val nightFilterPercent: Int = 55,
+    val nightPageTheme: String = "", // "" keeps the file/page theme, "app" matches app, else page theme id
+    val nightAppTheme: String = "", // "" keeps the current app theme, else AppTheme name
+    val nightExtraDim: Int = 0,
+    val nightWeekendSeparate: Boolean = false,
+    val nightWeekendStartHour: Int = 23,
+    val nightWeekendEndHour: Int = 7,
+    val batteryAware: Boolean = false,
+    val batteryLowPercent: Int = 20,
+    val batteryLowDim: Int = 35,
+    val autoFocusMode: Boolean = false,
+    val autoKeepScreenOn: Boolean = false,
+    val autoScrollOnOpen: Boolean = false,
+    val longBookMinKb: Int = 0,
+    val autoBookmarkOnClose: Boolean = false,
+    val autoTtsEpub: Boolean = false,
+    val autoTtsEpubSleepMinutes: Int = 30,
+    val lockScheduleEnabled: Boolean = false,
+    val lockStartHour: Int = 22,
+    val lockEndHour: Int = 7,
+    val clearClipboardOnScreenOff: Boolean = false,
+    val incognitoFormats: List<String> = emptyList(),
+    val incognitoPathPatterns: List<String> = emptyList(),
+    val autoTrimRecents: Boolean = false,
+    val recentsMaxAgeDays: Int = 90,
+    val autoPruneIndex: Boolean = false,
+    val indexMaxAgeDays: Int = 90,
+    val indexMaxEntries: Int = 80,
+    val backupReminderEnabled: Boolean = false,
+    val backupReminderDays: Int = 7,
+    val backupFolderUri: String = "",
+    val autoBackupWeekly: Boolean = false,
+    val lastBackupAt: Long = 0L,
+) {
+    /**
+     * Resets automation rules, schedules, battery/reading-flow switches, privacy schedules and
+     * cleanup/backup hygiene to defaults while leaving appearance, reader defaults, security
+     * lock setup, updates and library untouched.
+     */
+    fun resetAutomation(): AppSettings = copy(
+        autoNight = false,
+        nightStartHour = 22,
+        nightEndHour = 6,
+        nightFilterPercent = 55,
+        nightPageTheme = "",
+        nightAppTheme = "",
+        nightExtraDim = 0,
+        nightWeekendSeparate = false,
+        nightWeekendStartHour = 23,
+        nightWeekendEndHour = 7,
+        rules = emptyList(),
+        batteryAware = false,
+        batteryLowPercent = 20,
+        batteryLowDim = 35,
+        autoFocusMode = false,
+        autoKeepScreenOn = false,
+        autoScrollOnOpen = false,
+        longBookMinKb = 0,
+        autoBookmarkOnClose = false,
+        autoTtsEpub = false,
+        autoTtsEpubSleepMinutes = 30,
+        lockScheduleEnabled = false,
+        lockStartHour = 22,
+        lockEndHour = 7,
+        clearClipboardOnScreenOff = false,
+        incognitoFormats = emptyList(),
+        incognitoPathPatterns = emptyList(),
+        autoTrimRecents = false,
+        recentsMaxAgeDays = 90,
+        autoPruneIndex = false,
+        indexMaxAgeDays = 90,
+        indexMaxEntries = 80,
+        backupReminderEnabled = false,
+        backupReminderDays = 7,
+        backupFolderUri = "",
+        autoBackupWeekly = false,
+        lastBackupAt = 0L,
+        autoResume = true,
+        autoProfiles = true,
+    )
+}
+
+fun ruleToJson(r: AutomationRule): JSONObject = JSONObject().apply {
+    put("id", r.id)
+    put("name", r.name)
+    put("enabled", r.enabled)
+    put("trigger", r.trigger.name)
+    put("formatGroup", r.formatGroup)
+    put("extension", r.extension)
+    put("pattern", r.pattern)
+    put("minSizeMb", r.minSizeMb)
+    put("maxSizeMb", r.maxSizeMb)
+    put("startHour", r.startHour)
+    put("endHour", r.endHour)
+    put("dayScope", r.dayScope.name)
+    put("batteryMode", r.batteryMode.name)
+    put("batteryPercent", r.batteryPercent)
+    put("action", r.action.name)
+    put("numberValue", r.numberValue)
+    put("textValue", r.textValue)
+    put("boolValue", r.boolValue)
+}
+
+fun ruleFromJson(o: JSONObject): AutomationRule = AutomationRule(
+    id = o.optString("id", "").ifBlank { UUID.randomUUID().toString() },
+    name = o.optString("name", "").take(80),
+    enabled = o.optBoolean("enabled", true),
+    trigger = RuleTrigger.entries.firstOrNull { it.name == o.optString("trigger", "") } ?: RuleTrigger.FORMAT,
+    formatGroup = o.optString("formatGroup", FormatGroup.TEXT.name).take(40),
+    extension = o.optString("extension", "").take(120),
+    pattern = o.optString("pattern", "").take(160),
+    minSizeMb = o.optInt("minSizeMb", 0).coerceIn(0, 100_000),
+    maxSizeMb = o.optInt("maxSizeMb", 0).coerceIn(0, 100_000),
+    startHour = o.optInt("startHour", 22).coerceIn(0, 23),
+    endHour = o.optInt("endHour", 6).coerceIn(0, 23),
+    dayScope = DayScope.entries.firstOrNull { it.name == o.optString("dayScope", "") } ?: DayScope.ANY,
+    batteryMode = BatteryMode.entries.firstOrNull { it.name == o.optString("batteryMode", "") } ?: BatteryMode.LOW,
+    batteryPercent = o.optInt("batteryPercent", 20).coerceIn(0, 100),
+    action = RuleAction.entries.firstOrNull { it.name == o.optString("action", "") } ?: RuleAction.NIGHT_FILTER,
+    numberValue = o.optInt("numberValue", 30).coerceIn(-10_000, 10_000),
+    textValue = o.optString("textValue", "").take(120),
+    boolValue = o.optBoolean("boolValue", true),
 )
+
+private fun stringListToJson(values: List<String>): JSONArray =
+    JSONArray().apply { values.forEach { put(it) } }
+
+private fun stringListFromJson(arr: JSONArray?, limit: Int = 100): List<String> =
+    arr?.let { a ->
+        (0 until a.length()).mapNotNull { i -> a.optString(i).trim().takeIf { it.isNotEmpty() } }
+            .distinct().take(limit)
+    } ?: emptyList()
 
 fun appSettingsToJson(s: AppSettings): JSONObject = JSONObject().apply {
     put("defaults", readerPrefsToJson(s.defaults))
@@ -228,11 +368,46 @@ fun appSettingsToJson(s: AppSettings): JSONObject = JSONObject().apply {
     put("defaultSearchRegex", s.defaultSearchRegex)
     put("appTheme", s.appTheme.name)
     put("appearanceVersion", s.appearanceVersion)
+    put("rules", JSONArray().apply { s.rules.forEach { put(ruleToJson(it)) } })
+    put("nightFilterPercent", s.nightFilterPercent)
+    put("nightPageTheme", s.nightPageTheme)
+    put("nightAppTheme", s.nightAppTheme)
+    put("nightExtraDim", s.nightExtraDim)
+    put("nightWeekendSeparate", s.nightWeekendSeparate)
+    put("nightWeekendStartHour", s.nightWeekendStartHour)
+    put("nightWeekendEndHour", s.nightWeekendEndHour)
+    put("batteryAware", s.batteryAware)
+    put("batteryLowPercent", s.batteryLowPercent)
+    put("batteryLowDim", s.batteryLowDim)
+    put("autoFocusMode", s.autoFocusMode)
+    put("autoKeepScreenOn", s.autoKeepScreenOn)
+    put("autoScrollOnOpen", s.autoScrollOnOpen)
+    put("longBookMinKb", s.longBookMinKb)
+    put("autoBookmarkOnClose", s.autoBookmarkOnClose)
+    put("autoTtsEpub", s.autoTtsEpub)
+    put("autoTtsEpubSleepMinutes", s.autoTtsEpubSleepMinutes)
+    put("lockScheduleEnabled", s.lockScheduleEnabled)
+    put("lockStartHour", s.lockStartHour)
+    put("lockEndHour", s.lockEndHour)
+    put("clearClipboardOnScreenOff", s.clearClipboardOnScreenOff)
+    put("incognitoFormats", stringListToJson(s.incognitoFormats))
+    put("incognitoPathPatterns", stringListToJson(s.incognitoPathPatterns))
+    put("autoTrimRecents", s.autoTrimRecents)
+    put("recentsMaxAgeDays", s.recentsMaxAgeDays)
+    put("autoPruneIndex", s.autoPruneIndex)
+    put("indexMaxAgeDays", s.indexMaxAgeDays)
+    put("indexMaxEntries", s.indexMaxEntries)
+    put("backupReminderEnabled", s.backupReminderEnabled)
+    put("backupReminderDays", s.backupReminderDays)
+    put("backupFolderUri", s.backupFolderUri)
+    put("autoBackupWeekly", s.autoBackupWeekly)
+    put("lastBackupAt", s.lastBackupAt)
 }
 
 fun appSettingsFromJson(o: JSONObject): AppSettings {
     val base = AppSettings()
     val version = o.optInt("appearanceVersion", 1)
+    val rulesArr = o.optJSONArray("rules")
     return AppSettings(
         defaults = o.optJSONObject("defaults")?.let { readerPrefsFromJson(it, base.defaults) } ?: base.defaults,
         // Pre-2 builds turned auto-night on by default; appearance v2 changed the default to untinted.
@@ -252,6 +427,42 @@ fun appSettingsFromJson(o: JSONObject): AppSettings {
         dailyReadingMinutes = o.optInt("dailyReadingMinutes", base.dailyReadingMinutes).coerceIn(1, 240),
         defaultSearchRegex = o.optBoolean("defaultSearchRegex", base.defaultSearchRegex),
         appTheme = AppTheme.fromSaved(o.optString("appTheme", base.appTheme.name)),
+        rules = rulesArr?.let { a ->
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { ruleFromJson(it) } }.take(100)
+        } ?: emptyList(),
+        nightFilterPercent = o.optInt("nightFilterPercent", base.nightFilterPercent).coerceIn(0, 100),
+        nightPageTheme = o.optString("nightPageTheme", base.nightPageTheme).take(40),
+        nightAppTheme = o.optString("nightAppTheme", base.nightAppTheme).take(20),
+        nightExtraDim = o.optInt("nightExtraDim", base.nightExtraDim).coerceIn(0, 100),
+        nightWeekendSeparate = o.optBoolean("nightWeekendSeparate", base.nightWeekendSeparate),
+        nightWeekendStartHour = o.optInt("nightWeekendStartHour", base.nightWeekendStartHour).coerceIn(0, 23),
+        nightWeekendEndHour = o.optInt("nightWeekendEndHour", base.nightWeekendEndHour).coerceIn(0, 23),
+        batteryAware = o.optBoolean("batteryAware", base.batteryAware),
+        batteryLowPercent = o.optInt("batteryLowPercent", base.batteryLowPercent).coerceIn(0, 100),
+        batteryLowDim = o.optInt("batteryLowDim", base.batteryLowDim).coerceIn(0, 100),
+        autoFocusMode = o.optBoolean("autoFocusMode", base.autoFocusMode),
+        autoKeepScreenOn = o.optBoolean("autoKeepScreenOn", base.autoKeepScreenOn),
+        autoScrollOnOpen = o.optBoolean("autoScrollOnOpen", base.autoScrollOnOpen),
+        longBookMinKb = o.optInt("longBookMinKb", base.longBookMinKb).coerceIn(0, 1_000_000),
+        autoBookmarkOnClose = o.optBoolean("autoBookmarkOnClose", base.autoBookmarkOnClose),
+        autoTtsEpub = o.optBoolean("autoTtsEpub", base.autoTtsEpub),
+        autoTtsEpubSleepMinutes = o.optInt("autoTtsEpubSleepMinutes", base.autoTtsEpubSleepMinutes).coerceIn(0, 180),
+        lockScheduleEnabled = o.optBoolean("lockScheduleEnabled", base.lockScheduleEnabled),
+        lockStartHour = o.optInt("lockStartHour", base.lockStartHour).coerceIn(0, 23),
+        lockEndHour = o.optInt("lockEndHour", base.lockEndHour).coerceIn(0, 23),
+        clearClipboardOnScreenOff = o.optBoolean("clearClipboardOnScreenOff", base.clearClipboardOnScreenOff),
+        incognitoFormats = stringListFromJson(o.optJSONArray("incognitoFormats")),
+        incognitoPathPatterns = stringListFromJson(o.optJSONArray("incognitoPathPatterns")),
+        autoTrimRecents = o.optBoolean("autoTrimRecents", base.autoTrimRecents),
+        recentsMaxAgeDays = o.optInt("recentsMaxAgeDays", base.recentsMaxAgeDays).coerceIn(1, 3650),
+        autoPruneIndex = o.optBoolean("autoPruneIndex", base.autoPruneIndex),
+        indexMaxAgeDays = o.optInt("indexMaxAgeDays", base.indexMaxAgeDays).coerceIn(1, 3650),
+        indexMaxEntries = o.optInt("indexMaxEntries", base.indexMaxEntries).coerceIn(1, 120),
+        backupReminderEnabled = o.optBoolean("backupReminderEnabled", base.backupReminderEnabled),
+        backupReminderDays = o.optInt("backupReminderDays", base.backupReminderDays).coerceIn(1, 90),
+        backupFolderUri = o.optString("backupFolderUri", base.backupFolderUri).take(600),
+        autoBackupWeekly = o.optBoolean("autoBackupWeekly", base.autoBackupWeekly),
+        lastBackupAt = o.optLong("lastBackupAt", base.lastBackupAt).coerceAtLeast(0L),
     )
 }
 

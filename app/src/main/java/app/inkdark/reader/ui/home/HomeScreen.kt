@@ -31,11 +31,13 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Preview
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
@@ -150,6 +152,8 @@ fun HomeScreen(
     onOpenAbout: () -> Unit,
     updateVersion: String? = null,
     updateReady: Boolean = false,
+    backupDue: Boolean = false,
+    onPreviewEntry: (DocEntry) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -303,6 +307,45 @@ fun HomeScreen(
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(onClick = onToggleIncognito)
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            // ---------- Local backup reminder ----------
+            if (backupDue) {
+                item(key = "backup-banner") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(InkColors.Ember.copy(alpha = 0.09f))
+                            .border(1.dp, InkColors.Ember.copy(alpha = 0.36f), RoundedCornerShape(16.dp))
+                            .clickable(onClick = onOpenAutomation)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Backup,
+                            contentDescription = null,
+                            tint = InkColors.Ember,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text("Local backup is due", color = InkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Export your library and rules to a file or folder you trust — nothing leaves the device on its own.",
+                                color = InkColors.Muted,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                            )
+                        }
+                        Text(
+                            text = "Back up",
+                            color = InkColors.Ember,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 4.dp),
                         )
                     }
                 }
@@ -488,6 +531,7 @@ fun HomeScreen(
                                 onOpen = { onOpenEntry(entry) },
                                 onToggleFavorite = { onToggleFavorite(entry.uri) },
                                 onRemove = { onRemoveEntry(entry.uri) },
+                                onPreview = { onPreviewEntry(entry) },
                             )
                         }
                     }
@@ -1011,6 +1055,7 @@ private fun LibraryItemCard(
     onOpen: () -> Unit,
     onToggleFavorite: () -> Unit,
     onRemove: () -> Unit,
+    onPreview: () -> Unit = {},
 ) {
     val accent = badgeColor(entry.formatGroup, entry.formatBadge)
     val shape = RoundedCornerShape(18.dp)
@@ -1096,6 +1141,20 @@ private fun LibraryItemCard(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onPreview),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Preview,
+                    contentDescription = "Preview automation",
+                    tint = InkColors.Faint,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
             Box(
                 modifier = Modifier
                     .size(34.dp)
