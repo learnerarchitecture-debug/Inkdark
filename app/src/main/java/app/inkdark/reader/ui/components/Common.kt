@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkdark.reader.ui.theme.InkColors
+import app.inkdark.reader.ui.theme.PagePalette
 import app.inkdark.reader.ui.theme.PageThemes
 
 @Composable
@@ -163,7 +164,7 @@ fun SwitchRow(
             onCheckedChange = onChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color(0xFF0A1024),
+                checkedThumbColor = InkColors.OnAccent,
                 checkedTrackColor = InkColors.InkBlue,
                 checkedBorderColor = InkColors.InkBlue,
                 uncheckedThumbColor = InkColors.Muted,
@@ -272,7 +273,7 @@ fun GradientButton(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.4f)
             .clip(shape)
-            .background(Brush.horizontalGradient(listOf(InkColors.InkBlue, InkColors.Teal)))
+            .background(Brush.horizontalGradient(listOf(InkColors.GradientStart, InkColors.GradientEnd)))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -282,14 +283,14 @@ fun GradientButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFF06101C),
+                tint = InkColors.OnAccent,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(8.dp))
         }
         Text(
             text = text,
-            color = Color(0xFF06101C),
+            color = InkColors.OnAccent,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -385,61 +386,85 @@ fun ThemeSwatches(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        for (p in PageThemes.all) {
-            val selected = p.id == selectedId
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelect(p.id) }
-                    .padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+        for (row in PageThemes.all.chunked(4)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                for (p in row) {
+                    ThemeSwatch(
+                        palette = p,
+                        selected = p.id == selectedId,
+                        onClick = { onSelect(p.id) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(4 - row.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeSwatch(
+    palette: PagePalette,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(PageThemes.swatchBg(palette))
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) InkColors.InkBlue else InkColors.Stroke,
+                    shape = RoundedCornerShape(14.dp),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Aa",
+                    style = androidx.compose.ui.text.TextStyle(
+                        color = palette.fg,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Serif,
+                    ),
+                )
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(PageThemes.swatchBg(p))
-                        .border(
-                            width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) InkColors.InkBlue else InkColors.Stroke,
-                            shape = RoundedCornerShape(14.dp),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "Aa",
-                            style = androidx.compose.ui.text.TextStyle(
-                                color = p.fg,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Serif,
-                            ),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .width(18.dp)
-                                .height(2.dp)
-                                .background(p.accent, RoundedCornerShape(1.dp)),
-                        )
-                    }
-                }
-                Text(
-                    text = p.label,
-                    color = if (selected) InkColors.Text else InkColors.Muted,
-                    fontSize = 10.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 5.dp),
+                        .padding(top = 2.dp)
+                        .width(18.dp)
+                        .height(2.dp)
+                        .background(palette.accent, RoundedCornerShape(1.dp)),
                 )
             }
         }
+        Text(
+            text = palette.label,
+            color = if (selected) InkColors.Text else InkColors.Muted,
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 5.dp),
+        )
     }
 }
 

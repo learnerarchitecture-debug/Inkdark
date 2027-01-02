@@ -220,7 +220,7 @@ fun LockScreen(
                             .clip(CircleShape)
                             .background(
                                 when {
-                                    filled -> Brush.linearGradient(listOf(InkColors.InkBlue, InkColors.Teal))
+                                    filled -> Brush.linearGradient(listOf(InkColors.GradientStart, InkColors.GradientEnd))
                                     active -> Brush.linearGradient(listOf(InkColors.CardHigh, InkColors.CardHigh))
                                     else -> Brush.linearGradient(listOf(InkColors.Card, InkColors.Card))
                                 },

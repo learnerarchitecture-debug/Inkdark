@@ -189,7 +189,7 @@ fun AutomationScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF1A2650), InkColors.Card, Color(0xFF0F2A2B))))
+                        .background(Brush.linearGradient(listOf(InkColors.CardTintStart, InkColors.Card, InkColors.CardTintEnd)))
                         .border(1.dp, InkColors.Stroke, RoundedCornerShape(20.dp))
                         .padding(16.dp),
                 ) {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkdark.reader.core.AppSettings
+import app.inkdark.reader.core.AppTheme
 import app.inkdark.reader.core.ReaderFont
 import app.inkdark.reader.core.ReaderPrefs
 import app.inkdark.reader.core.hourLabel
@@ -52,6 +55,8 @@ import app.inkdark.reader.ui.components.SectionLabel
 import app.inkdark.reader.ui.components.SliderRow
 import app.inkdark.reader.ui.components.SwitchRow
 import app.inkdark.reader.ui.components.ThemeSwatches
+import app.inkdark.reader.ui.theme.ChromePalette
+import app.inkdark.reader.ui.theme.ChromePalettes
 import app.inkdark.reader.ui.theme.InkColors
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -93,6 +98,35 @@ fun SettingsScreen(
                     .padding(horizontal = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // ---------- App theme ----------
+                SectionLabel("App theme · chrome")
+                InkCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (theme in AppTheme.entries) {
+                            AppThemeOption(
+                                theme = theme,
+                                selected = settings.appTheme == theme,
+                                onClick = { onUpdate { it.copy(appTheme = theme) } },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    Text(
+                        text = when (settings.appTheme) {
+                            AppTheme.DARK -> "InkDark's deep navy chrome, with paper-white pages by default. Reading pages keep their own theme."
+                            AppTheme.BLACK -> "True-black AMOLED chrome for dark rooms. Reading pages keep their own theme."
+                            AppTheme.LIGHT -> "Bright chrome with dark text and stronger daylight contrast. Reading pages keep their own theme."
+                            AppTheme.SYSTEM -> "Follows this device's dark theme setting. Reading pages keep their own theme."
+                        },
+                        color = InkColors.Muted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+
                 // ---------- Default page look ----------
                 SectionLabel("Default page · new files")
                 InkCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -306,6 +340,84 @@ fun SettingsScreen(
                 Spacer(Modifier.height(20.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun AppThemeOption(
+    theme: AppTheme,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val shape = RoundedCornerShape(12.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(shape)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) InkColors.InkBlue else InkColors.Stroke,
+                    shape = shape,
+                ),
+        ) {
+            if (theme == AppTheme.SYSTEM) {
+                ThemePreviewPane(ChromePalettes.Light, Modifier.weight(1f))
+                ThemePreviewPane(ChromePalettes.Dark, Modifier.weight(1f))
+            } else {
+                ThemePreviewPane(
+                    palette = ChromePalettes.resolve(theme, systemDark = true),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Text(
+            text = theme.label,
+            color = if (selected) InkColors.Text else InkColors.Muted,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 5.dp),
+        )
+    }
+}
+
+@Composable
+private fun ThemePreviewPane(
+    palette: ChromePalette,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .background(palette.void),
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 8.dp)
+                .fillMaxWidth()
+                .height(15.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(palette.card)
+                .border(1.dp, palette.stroke, RoundedCornerShape(5.dp)),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(5.dp)
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(palette.inkBlue),
+        )
     }
 }
 

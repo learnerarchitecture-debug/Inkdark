@@ -10,6 +10,23 @@ enum class ReaderFont(val label: String) {
 }
 
 /**
+ * App chrome appearance. Reading pages have their own independent theme.
+ * DARK is the original InkDark navy chrome, BLACK is a true-black AMOLED chrome,
+ * LIGHT is a bright chrome and SYSTEM follows the device's dark-theme setting.
+ */
+enum class AppTheme(val label: String) {
+    DARK("Dark"),
+    BLACK("Black"),
+    LIGHT("Light"),
+    SYSTEM("System");
+
+    companion object {
+        fun fromSaved(raw: String?): AppTheme =
+            entries.firstOrNull { it.name == raw } ?: DARK
+    }
+}
+
+/**
  * Bumped when the out-of-the-box appearance changes so saved old defaults can be migrated to
  * the new normal white page without touching customised looks.
  */
@@ -174,6 +191,7 @@ data class AppSettings(
     val goalsEnabled: Boolean = false,
     val dailyReadingMinutes: Int = 15,
     val defaultSearchRegex: Boolean = false,
+    val appTheme: AppTheme = AppTheme.DARK,
     val appearanceVersion: Int = APPEARANCE_VERSION,
 )
 
@@ -193,6 +211,7 @@ fun appSettingsToJson(s: AppSettings): JSONObject = JSONObject().apply {
     put("goalsEnabled", s.goalsEnabled)
     put("dailyReadingMinutes", s.dailyReadingMinutes)
     put("defaultSearchRegex", s.defaultSearchRegex)
+    put("appTheme", s.appTheme.name)
     put("appearanceVersion", s.appearanceVersion)
 }
 
@@ -216,6 +235,7 @@ fun appSettingsFromJson(o: JSONObject): AppSettings {
         goalsEnabled = o.optBoolean("goalsEnabled", base.goalsEnabled),
         dailyReadingMinutes = o.optInt("dailyReadingMinutes", base.dailyReadingMinutes).coerceIn(1, 240),
         defaultSearchRegex = o.optBoolean("defaultSearchRegex", base.defaultSearchRegex),
+        appTheme = AppTheme.fromSaved(o.optString("appTheme", base.appTheme.name)),
     )
 }
 

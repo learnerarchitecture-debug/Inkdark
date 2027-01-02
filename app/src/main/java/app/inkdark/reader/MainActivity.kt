@@ -7,6 +7,10 @@ import android.view.KeyEvent
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -14,6 +18,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import app.inkdark.reader.core.ReaderKeys
 import app.inkdark.reader.ui.navigation.InkDarkRoot
 import app.inkdark.reader.ui.theme.InkDarkTheme
+import app.inkdark.reader.ui.theme.resolveChromePalette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -48,8 +53,27 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) {
             handleIntent(intent)
         }
+        val app = application as InkDarkApp
         setContent {
-            InkDarkTheme {
+            val settings by app.prefs.settings.collectAsState()
+            val systemDark = isSystemInDarkTheme()
+            val lightChrome = resolveChromePalette(settings.appTheme, systemDark).isLight
+            DisposableEffect(lightChrome) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (lightChrome) {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (lightChrome) {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    },
+                )
+                onDispose {}
+            }
+            InkDarkTheme(appTheme = settings.appTheme) {
                 InkDarkRoot(activity = this)
             }
         }

@@ -160,7 +160,7 @@ fun UpdateCard(
                         .fillMaxWidth((p ?: 0.05f).coerceIn(0.03f, 1f))
                         .height(6.dp)
                         .clip(CircleShape)
-                        .background(Brush.horizontalGradient(listOf(InkColors.InkBlue, InkColors.Teal))),
+                        .background(Brush.horizontalGradient(listOf(InkColors.GradientStart, InkColors.GradientEnd))),
                 )
             }
             if (p != null) {
@@ -185,7 +185,7 @@ fun UpdateCard(
                         .fillMaxWidth(0.62f)
                         .height(6.dp)
                         .clip(CircleShape)
-                        .background(Brush.horizontalGradient(listOf(InkColors.InkBlue, InkColors.Teal))),
+                        .background(Brush.horizontalGradient(listOf(InkColors.GradientStart, InkColors.GradientEnd))),
                 )
             }
         }

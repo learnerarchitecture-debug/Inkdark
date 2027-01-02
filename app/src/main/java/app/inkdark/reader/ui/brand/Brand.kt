@@ -64,6 +64,15 @@ fun InkAurora(
         ),
         label = "phase",
     )
+    val void = InkColors.Void
+    val voidTop = InkColors.AuroraTop
+    val voidBottom = InkColors.AuroraBottom
+    val inkBlue = InkColors.InkBlue
+    val teal = InkColors.Teal
+    val emberColor = InkColors.Ember
+    val vignette = InkColors.AuroraVignette
+    val vignetteAlpha = InkColors.AuroraVignetteAlpha
+    val bloom = InkColors.AuroraBloomScale * intensity
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -72,9 +81,9 @@ fun InkAurora(
         drawRect(
             brush = Brush.verticalGradient(
                 colorStops = arrayOf(
-                    0f to Color(0xFF080B13),
-                    0.5f to InkColors.Void,
-                    1f to Color(0xFF04060A),
+                    0f to voidTop,
+                    0.5f to void,
+                    1f to voidBottom,
                 ),
             ),
         )
@@ -89,8 +98,8 @@ fun InkAurora(
             drawRect(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        InkColors.InkBlue.copy(alpha = 0.30f * intensity),
-                        InkColors.InkBlue.copy(alpha = 0.10f * intensity),
+                        inkBlue.copy(alpha = 0.30f * bloom),
+                        inkBlue.copy(alpha = 0.10f * bloom),
                         Color.Transparent,
                     ),
                     center = Offset(cx, cy),
@@ -109,8 +118,8 @@ fun InkAurora(
             drawRect(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        InkColors.Teal.copy(alpha = 0.17f * intensity),
-                        InkColors.Teal.copy(alpha = 0.05f * intensity),
+                        teal.copy(alpha = 0.17f * bloom),
+                        teal.copy(alpha = 0.05f * bloom),
                         Color.Transparent,
                     ),
                     center = Offset(cx, cy),
@@ -129,7 +138,7 @@ fun InkAurora(
             drawRect(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        InkColors.Ember.copy(alpha = 0.12f * intensity),
+                        emberColor.copy(alpha = 0.12f * bloom),
                         Color.Transparent,
                     ),
                     center = Offset(cx, cy),
@@ -143,7 +152,7 @@ fun InkAurora(
         // Soft vignette to keep edges quiet
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f)),
+                colors = listOf(Color.Transparent, vignette.copy(alpha = vignetteAlpha)),
                 center = Offset(w * 0.5f, h * 0.42f),
                 radius = maxOf(w, h) * 0.78f,
             ),

@@ -84,7 +84,7 @@ fun AboutScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF15224A), InkColors.Card, Color(0xFF0E2A2B))))
+                        .background(Brush.linearGradient(listOf(InkColors.CardTintStart, InkColors.Card, InkColors.CardTintEnd)))
                         .border(1.dp, InkColors.Stroke, RoundedCornerShape(24.dp))
                         .padding(horizontal = 18.dp, vertical = 22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,7 +160,7 @@ fun AboutScreen(
                     )
                     FormatLine(
                         badges = listOf("CSV", "TSV"),
-                        color = Color(0xFF7FD6A4),
+                        color = InkColors.Good,
                         title = "CSV & TSV",
                         detail = "RFC 4180 parsing with quote handling, delimiter auto-detection and a sticky header row.",
                     )
@@ -172,7 +172,7 @@ fun AboutScreen(
                     )
                     FormatLine(
                         badges = listOf("PDF", "EPUB", "DOCX", "XLS"),
-                        color = Color(0xFFFF8B7A),
+                        color = InkColors.Coral,
                         title = "Books & documents",
                         detail = "PDFs render real white pages on-device (text, images and layout) with pinch-to-zoom right on the page list, pan, a page overview and a text-layer view. Word DOCX documents render as faithful formatted pages — headings, lists, bordered tables and inline bold/italic — in your theme (light or dark); ODT/DOC/RTF render structured blocks or text, and every format keeps a plain-text view. Printing a rendered document keeps headings, emphasis and table grids. Text, code, Markdown, HTML reader, JSON/XML trees, CSV/TSV, EPUB and unencrypted MOBI books, Excel (XLSX/XLS) and PowerPoint (PPTX/PPT) are read on-device, with direct pinch-to-zoom (1×–3×) that reflows text and keeps everything crisp; HTML Original keeps its built-in pinch zoom.",
                     )
@@ -204,7 +204,7 @@ fun AboutScreen(
                         icon = Icons.Rounded.AutoStories,
                         accent = InkColors.InkBlueSoft,
                         title = "Reading Mode Suite",
-                        detail = "White Paper page by default for every format, plus Void, AMOLED, Sepia, Gray and custom colours · warm night filter off by default · extra dim · serif/sans/mono type with size and line-height controls · imported TTF/OTF fonts · direct pinch-to-zoom (1×–3×) in all text-based views · focus ruler · word wrap and line numbers · side margins, edge tap zones, volume-key paging and toolbar side · keep screen on · per-file settings memory.",
+                        detail = "App chrome in Dark, true-black AMOLED, Light or System theme · 12 reading page themes — Paper (pure white, default), Sepia, Solar, Sage, Void, AMOLED, Gray, Nord, Dracula, Gruvbox, Ocean and Plum — plus custom colours · warm night filter off by default · extra dim · serif/sans/mono type with size and line-height controls · imported TTF/OTF fonts · direct pinch-to-zoom (1×–3×) in all text-based views · focus ruler · word wrap and line numbers · side margins, edge tap zones, volume-key paging and toolbar side · keep screen on · per-file settings memory.",
                     )
                     SpecRow(
                         icon = Icons.Rounded.Bolt,

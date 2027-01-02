@@ -308,7 +308,7 @@ fun SecurityScreen(
                 // ---------- Posture hero ----------
                 val postureOk = lockOn && settings.clipboardClearSeconds > 0
                 InkCard(
-                    color = Color(0xFF0F1728),
+                    color = InkColors.HeroSurface,
                     borderColor = if (lockOn) InkColors.Teal.copy(alpha = 0.42f) else InkColors.Stroke,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

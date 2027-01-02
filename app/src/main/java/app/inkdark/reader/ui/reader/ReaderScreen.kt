@@ -1389,8 +1389,9 @@ fun ReaderScreen(
         controller?.isAppearanceLightStatusBars = lightSystemBars
         controller?.isAppearanceLightNavigationBars = lightSystemBars
         onDispose {
-            controller?.isAppearanceLightStatusBars = false
-            controller?.isAppearanceLightNavigationBars = false
+            // Hand the bars back to the app chrome appearance (light chrome needs dark icons).
+            controller?.isAppearanceLightStatusBars = InkColors.isLight
+            controller?.isAppearanceLightNavigationBars = InkColors.isLight
         }
     }
     DisposableEffect(prefs.keepScreenOn) {

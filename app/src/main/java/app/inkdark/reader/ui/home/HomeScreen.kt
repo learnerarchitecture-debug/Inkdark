@@ -718,7 +718,7 @@ private fun HeroContinueCard(
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF18254C), InkColors.Card, Color(0xFF0F2A2B)),
+                    listOf(InkColors.CardTintStart, InkColors.Card, InkColors.CardTintEnd),
                 ),
             )
             .border(1.dp, InkColors.Stroke, shape)
@@ -769,13 +769,13 @@ private fun HeroContinueCard(
                 modifier = Modifier
                     .size(50.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(InkColors.InkBlue, InkColors.Teal))),
+                    .background(Brush.linearGradient(listOf(InkColors.GradientStart, InkColors.GradientEnd))),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = "Resume reading",
-                    tint = Color(0xFF06101C),
+                    tint = InkColors.OnAccent,
                     modifier = Modifier.size(28.dp),
                 )
             }
@@ -813,7 +813,7 @@ private fun WelcomeCard(onOpenFile: () -> Unit) {
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF18254C), InkColors.Card, Color(0xFF0F2A2B)),
+                    listOf(InkColors.CardTintStart, InkColors.Card, InkColors.CardTintEnd),
                 ),
             )
             .border(1.dp, InkColors.Stroke, shape)
@@ -865,7 +865,7 @@ private fun ProgressTrack(progress: Float, modifier: Modifier = Modifier) {
                     .fillMaxHeight()
                     .fillMaxWidth(p.coerceAtLeast(0.03f))
                     .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(InkColors.InkBlue, InkColors.Teal))),
+                    .background(Brush.horizontalGradient(listOf(InkColors.GradientStart, InkColors.GradientEnd))),
             )
         }
     }
@@ -947,7 +947,7 @@ private fun FormatShowcaseCard() {
         )
         ShowcaseRow(
             badges = listOf("PDF", "EPUB", "DOCX", "XLSX"),
-            color = Color(0xFFFF8B7A),
+            color = InkColors.Coral,
             title = "Documents",
             detail = "PDF pages rendered white on-device with pinch-to-zoom and page overview; Word DOCX renders as a faithful formatted document (headings, lists, bordered tables, bold); EPUB/MOBI books, ODT/DOC/RTF, Excel/PPT slides, text, Markdown, HTML, JSON/XML and CSV read on-device with direct pinch-to-zoom. No OCR for scans.",
         )
