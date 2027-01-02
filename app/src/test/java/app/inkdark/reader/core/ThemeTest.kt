@@ -87,6 +87,50 @@ class ThemeTest {
         assertFalse(PageThemes.custom("#0B1D2A", null, null).isLight)
     }
 
+    @Test
+    fun `match app page theme follows dark, black, light and system chrome`() {
+        assertEquals(PageThemes.Void, PageThemes.resolve(PAGE_THEME_MATCH_APP, ChromePalettes.Dark))
+        assertEquals(PageThemes.Amoled, PageThemes.resolve(PAGE_THEME_MATCH_APP, ChromePalettes.Black))
+        assertEquals(PageThemes.Paper, PageThemes.resolve(PAGE_THEME_MATCH_APP, ChromePalettes.Light))
+        assertEquals(
+            PageThemes.Void,
+            PageThemes.resolve(PAGE_THEME_MATCH_APP, resolveChromePalette(AppTheme.SYSTEM, systemDark = true)),
+        )
+        assertEquals(
+            PageThemes.Paper,
+            PageThemes.resolve(PAGE_THEME_MATCH_APP, resolveChromePalette(AppTheme.SYSTEM, systemDark = false)),
+        )
+        // Explicit page themes stay fixed regardless of the app chrome.
+        assertEquals(PageThemes.Paper, PageThemes.resolve("paper", ChromePalettes.Dark))
+        assertEquals(PageThemes.Sepia, PageThemes.resolve("sepia", ChromePalettes.Light))
+        assertEquals(PageThemes.Nord, PageThemes.resolve("nord", ChromePalettes.Light))
+        // Unknown ids fall back to the readable Paper page.
+        assertEquals(PageThemes.Paper, PageThemes.resolve("unknown", ChromePalettes.Dark))
+    }
+
+    @Test
+    fun `migration moves old white defaults to match app and keeps explicit looks`() {
+        assertEquals("app", PAGE_THEME_MATCH_APP)
+        assertEquals(3, APPEARANCE_VERSION)
+        assertEquals(PAGE_THEME_MATCH_APP, ReaderPrefs().pageTheme)
+
+        // v2 stored the old default "paper" for defaults and per-file settings.
+        assertEquals(
+            PAGE_THEME_MATCH_APP,
+            migrateReaderPrefs(ReaderPrefs(pageTheme = "paper"), version = 2).pageTheme,
+        )
+        // Untouched pre-1.2.6 dark look becomes Match app with the forced night tint cleared.
+        val legacy = migrateReaderPrefs(ReaderPrefs(pageTheme = "void", nightFilter = 30), version = 1)
+        assertEquals(PAGE_THEME_MATCH_APP, legacy.pageTheme)
+        assertEquals(0, legacy.nightFilter)
+
+        // Explicit non-default themes and current-version choices are kept.
+        assertEquals("sepia", migrateReaderPrefs(ReaderPrefs(pageTheme = "sepia"), version = 2).pageTheme)
+        assertEquals("custom", migrateReaderPrefs(ReaderPrefs(pageTheme = "custom"), version = 2).pageTheme)
+        assertEquals("void", migrateReaderPrefs(ReaderPrefs(pageTheme = "void"), version = 2).pageTheme)
+        assertEquals("paper", migrateReaderPrefs(ReaderPrefs(pageTheme = "paper"), version = 3).pageTheme)
+    }
+
     private fun luminance(color: androidx.compose.ui.graphics.Color): Float =
         0.2126f * color.red + 0.7152f * color.green + 0.0722f * color.blue
 }

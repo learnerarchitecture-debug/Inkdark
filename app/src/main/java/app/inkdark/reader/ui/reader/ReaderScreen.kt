@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NoteAdd
@@ -104,6 +107,7 @@ import app.inkdark.reader.core.DocumentSaver
 import app.inkdark.reader.core.FontImport
 import app.inkdark.reader.core.FormatGroup
 import app.inkdark.reader.core.Formats
+import app.inkdark.reader.core.PAGE_THEME_MATCH_APP
 import app.inkdark.reader.core.PickerErrors
 import app.inkdark.reader.core.ReaderKeys
 import app.inkdark.reader.core.ReaderPrefs
@@ -146,6 +150,7 @@ import app.inkdark.reader.ui.theme.InkColors
 import app.inkdark.reader.ui.theme.PageThemes
 import app.inkdark.reader.ui.theme.PagePalette
 import app.inkdark.reader.ui.theme.readerFontFamily
+import app.inkdark.reader.ui.theme.resolveChromePalette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -270,10 +275,31 @@ fun ReaderScreen(
         )
     }
     val prefsState = rememberUpdatedState(prefs)
-    val page = if (prefs.pageTheme == "custom") {
-        PageThemes.custom(prefs.customBackground, prefs.customText, prefs.customAccent)
-    } else {
-        PageThemes.byId(prefs.pageTheme)
+    val systemDark = isSystemInDarkTheme()
+    val chromePalette = resolveChromePalette(appSettings.appTheme, systemDark)
+    val page = PageThemes.resolve(
+        id = prefs.pageTheme,
+        chrome = chromePalette,
+        customBackground = prefs.customBackground,
+        customText = prefs.customText,
+        customAccent = prefs.customAccent,
+    )
+    // Remember the last explicit light/dark page themes so the top-bar moon/sun button can toggle
+    // between them without losing a chosen theme (e.g. Solar ↔ Nord).
+    var lastLightPageTheme by rememberSaveable { mutableStateOf("paper") }
+    var lastDarkPageTheme by rememberSaveable {
+        mutableStateOf(if (chromePalette.id == "black") "amoled" else "void")
+    }
+    LaunchedEffect(prefs.pageTheme, page.isLight) {
+        when (prefs.pageTheme) {
+            PAGE_THEME_MATCH_APP -> Unit
+            "custom" -> if (page.isLight) lastLightPageTheme = "custom" else lastDarkPageTheme = "custom"
+            else -> if (page.isLight) {
+                lastLightPageTheme = prefs.pageTheme
+            } else {
+                lastDarkPageTheme = prefs.pageTheme
+            }
+        }
     }
     val fontFamily = remember(prefs, context) { readerFontFamily(prefs, context) }
 
@@ -889,6 +915,39 @@ fun ReaderScreen(
         if (persist) library.updateSettings(target.uri, next, incognito = false)
     }
 
+    // ---------- Reader dark mode toggle ----------
+    // Switches the page between its last light and dark themes; falls back to Paper / Void
+    // (or AMOLED when the app uses the true-black theme) if a saved candidate no longer fits.
+    val togglePageDarkMode: () -> Unit = {
+        val current = prefs
+        val target = if (page.isLight) {
+            val candidate = lastDarkPageTheme
+            val resolved = PageThemes.resolve(
+                id = candidate,
+                chrome = chromePalette,
+                customBackground = current.customBackground,
+                customText = current.customText,
+                customAccent = current.customAccent,
+            )
+            when {
+                !resolved.isLight -> candidate
+                chromePalette.id == "black" -> "amoled"
+                else -> "void"
+            }
+        } else {
+            val candidate = lastLightPageTheme
+            val resolved = PageThemes.resolve(
+                id = candidate,
+                chrome = chromePalette,
+                customBackground = current.customBackground,
+                customText = current.customText,
+                customAccent = current.customAccent,
+            )
+            if (resolved.isLight) candidate else "paper"
+        }
+        updatePrefs(current.copy(pageTheme = target))
+    }
+
     // ---------- Copy ----------
     val copyText: (String) -> Unit = { text ->
         ClipboardGuard.copy(context, "InkDark", text, appSettings.clipboardClearSeconds)
@@ -1459,6 +1518,7 @@ fun ReaderScreen(
                     searchActive = searchOpen,
                     menuOpen = menuOpen,
                     onBack = { closeReader() },
+                    onToggleDarkMode = togglePageDarkMode,
                     onToggleSearch = {
                         when {
                             loadState is LoadState.Image -> onMessage("Search isn't available for images")
@@ -1475,6 +1535,12 @@ fun ReaderScreen(
                     onOpenMenu = { menuOpen = true },
                     onDismissMenu = { menuOpen = false },
                 ) {
+                    MenuRow(
+                        icon = if (page.isLight) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                        label = "Dark page",
+                        trailing = if (page.isLight) "Off" else "On",
+                        onClick = { menuOpen = false; togglePageDarkMode() },
+                    )
                     MenuRow(
                         icon = Icons.Rounded.Tune,
                         label = "Reading settings",
@@ -2073,6 +2139,7 @@ fun ReaderScreen(
             ReaderSettingsContent(
                 prefs = prefs,
                 format = format,
+                appChrome = chromePalette,
                 detectedEncoding = ready?.encoding,
                 pdfTextLayer = when {
                     format.group != FormatGroup.PDF -> true

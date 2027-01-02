@@ -17,8 +17,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -60,6 +62,7 @@ internal fun ReaderTopBar(
     searchActive: Boolean,
     menuOpen: Boolean,
     onBack: () -> Unit,
+    onToggleDarkMode: () -> Unit,
     onToggleSearch: () -> Unit,
     onOpenMenu: () -> Unit,
     onDismissMenu: () -> Unit,
@@ -98,6 +101,13 @@ internal fun ReaderTopBar(
                 fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onToggleDarkMode) {
+            Icon(
+                imageVector = if (page.isLight) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                contentDescription = if (page.isLight) "Switch to dark page" else "Switch to light page",
+                tint = page.fg,
             )
         }
         IconButton(onClick = onToggleSearch) {

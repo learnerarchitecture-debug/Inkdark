@@ -3,6 +3,7 @@ package app.inkdark.reader.automation
 import app.inkdark.reader.core.AppSettings
 import app.inkdark.reader.core.DocFormat
 import app.inkdark.reader.core.FormatGroup
+import app.inkdark.reader.core.PAGE_THEME_MATCH_APP
 import app.inkdark.reader.core.ReaderFont
 import app.inkdark.reader.core.ReaderPrefs
 import org.junit.Assert.assertEquals
@@ -75,14 +76,14 @@ class ProfilesTest {
     }
 
     @Test
-    fun `default appearance is the normal white page with no night tint`() {
+    fun `default page follows the app theme with no night tint`() {
         val defaults = ReaderPrefs()
-        assertEquals("paper", defaults.pageTheme)
+        assertEquals(PAGE_THEME_MATCH_APP, defaults.pageTheme)
         assertEquals(0, defaults.nightFilter)
         assertFalse(AppSettings().autoNight)
 
         val pdf = AutoProfiles.baseline(DocFormat(FormatGroup.PDF, "PDF"), AppSettings())
-        assertEquals("paper", pdf.pageTheme)
+        assertEquals(PAGE_THEME_MATCH_APP, pdf.pageTheme)
         assertEquals(0, pdf.nightFilter)
         assertTrue(pdf.pdfRendered)
     }

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkdark.reader.core.AppSettings
 import app.inkdark.reader.core.AppTheme
+import app.inkdark.reader.core.PAGE_THEME_MATCH_APP
 import app.inkdark.reader.core.ReaderFont
 import app.inkdark.reader.core.ReaderPrefs
 import app.inkdark.reader.core.hourLabel
@@ -116,10 +117,10 @@ fun SettingsScreen(
                     }
                     Text(
                         text = when (settings.appTheme) {
-                            AppTheme.DARK -> "InkDark's deep navy chrome, with paper-white pages by default. Reading pages keep their own theme."
-                            AppTheme.BLACK -> "True-black AMOLED chrome for dark rooms. Reading pages keep their own theme."
-                            AppTheme.LIGHT -> "Bright chrome with dark text and stronger daylight contrast. Reading pages keep their own theme."
-                            AppTheme.SYSTEM -> "Follows this device's dark theme setting. Reading pages keep their own theme."
+                            AppTheme.DARK -> "InkDark's deep navy chrome. Reading pages match it with Void by default."
+                            AppTheme.BLACK -> "True-black AMOLED chrome for dark rooms. Reading pages match it with AMOLED."
+                            AppTheme.LIGHT -> "Bright chrome with dark text and stronger daylight contrast. Reading pages match it with Paper."
+                            AppTheme.SYSTEM -> "Follows this device's dark theme. Reading pages match it too (Void or Paper)."
                         },
                         color = InkColors.Muted,
                         fontSize = 12.sp,
@@ -130,12 +131,23 @@ fun SettingsScreen(
                 // ---------- Default page look ----------
                 SectionLabel("Default page · new files")
                 InkCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HorizontalChipRow {
+                        PillChip(
+                            label = "Match app theme",
+                            selected = defaults.pageTheme == PAGE_THEME_MATCH_APP,
+                            onClick = { updateDefaults(defaults.copy(pageTheme = PAGE_THEME_MATCH_APP)) },
+                        )
+                    }
                     ThemeSwatches(
                         selectedId = defaults.pageTheme,
                         onSelect = { updateDefaults(defaults.copy(pageTheme = it)) },
                     )
                     Text(
-                        text = "Existing files keep their own saved look. Change a file's page, theme and type from the Aa button inside the reader.",
+                        text = if (defaults.pageTheme == PAGE_THEME_MATCH_APP) {
+                            "Match app theme follows the app: Void with Dark, AMOLED with Black, Paper with Light, and the device setting with System. Existing files keep their own saved look — change a file's page theme from the Aa button inside the reader."
+                        } else {
+                            "New files start with this page theme. Existing files keep their own saved look — change a file's page theme from the Aa button inside the reader."
+                        },
                         color = InkColors.Muted,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,

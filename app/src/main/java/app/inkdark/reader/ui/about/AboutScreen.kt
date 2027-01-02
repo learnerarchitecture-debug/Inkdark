@@ -204,7 +204,7 @@ fun AboutScreen(
                         icon = Icons.Rounded.AutoStories,
                         accent = InkColors.InkBlueSoft,
                         title = "Reading Mode Suite",
-                        detail = "App chrome in Dark, true-black AMOLED, Light or System theme · 12 reading page themes — Paper (pure white, default), Sepia, Solar, Sage, Void, AMOLED, Gray, Nord, Dracula, Gruvbox, Ocean and Plum — plus custom colours · warm night filter off by default · extra dim · serif/sans/mono type with size and line-height controls · imported TTF/OTF fonts · direct pinch-to-zoom (1×–3×) in all text-based views · focus ruler · word wrap and line numbers · side margins, edge tap zones, volume-key paging and toolbar side · keep screen on · per-file settings memory.",
+                        detail = "App chrome in Dark, true-black AMOLED, Light or System theme · reading pages match the app theme by default (Void, AMOLED or Paper) with a one-tap dark/light toggle in the reader · 12 page themes — Paper (pure white), Sepia, Solar, Sage, Void, AMOLED, Gray, Nord, Dracula, Gruvbox, Ocean and Plum — plus custom colours · warm night filter off by default · extra dim · serif/sans/mono type with size and line-height controls · imported TTF/OTF fonts · direct pinch-to-zoom (1×–3×) in all text-based views · focus ruler · word wrap and line numbers · side margins, edge tap zones, volume-key paging and toolbar side · keep screen on · per-file settings memory.",
                     )
                     SpecRow(
                         icon = Icons.Rounded.Bolt,

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkdark.reader.core.DocFormat
 import app.inkdark.reader.core.FormatGroup
+import app.inkdark.reader.core.PAGE_THEME_MATCH_APP
 import app.inkdark.reader.core.ReaderFont
 import app.inkdark.reader.core.ReaderPrefs
 import app.inkdark.reader.core.TextDecode
@@ -41,7 +42,9 @@ import app.inkdark.reader.ui.components.SectionLabel
 import app.inkdark.reader.ui.components.SliderRow
 import app.inkdark.reader.ui.components.SwitchRow
 import app.inkdark.reader.ui.components.ThemeSwatches
+import app.inkdark.reader.ui.theme.ChromePalette
 import app.inkdark.reader.ui.theme.InkColors
+import app.inkdark.reader.ui.theme.PageThemes
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -49,6 +52,7 @@ import kotlin.math.roundToInt
 fun ReaderSettingsContent(
     prefs: ReaderPrefs,
     format: DocFormat,
+    appChrome: ChromePalette,
     detectedEncoding: String?,
     savedNote: String,
     onUpdate: (ReaderPrefs) -> Unit,
@@ -82,9 +86,22 @@ fun ReaderSettingsContent(
             )
             HorizontalChipRow {
                 PillChip(
+                    label = "Match app theme",
+                    selected = prefs.pageTheme == PAGE_THEME_MATCH_APP,
+                    onClick = { onUpdate(prefs.copy(pageTheme = PAGE_THEME_MATCH_APP)) },
+                )
+                PillChip(
                     label = "Custom colours",
                     selected = prefs.pageTheme == "custom",
                     onClick = { onUpdate(prefs.copy(pageTheme = "custom")) },
+                )
+            }
+            if (prefs.pageTheme == PAGE_THEME_MATCH_APP) {
+                Text(
+                    text = "Following the app theme — currently ${PageThemes.forChrome(appChrome).label}. Pick a swatch to use a fixed page theme.",
+                    color = InkColors.Muted,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
                 )
             }
             if (prefs.pageTheme == "custom") {

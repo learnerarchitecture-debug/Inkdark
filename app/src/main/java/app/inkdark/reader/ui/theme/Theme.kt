@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.toFontFamily
 import androidx.compose.ui.unit.sp
 import app.inkdark.reader.core.AppTheme
+import app.inkdark.reader.core.PAGE_THEME_MATCH_APP
 import app.inkdark.reader.core.ReaderFont
 import app.inkdark.reader.core.ReaderPrefs
 import app.inkdark.reader.engines.code.SyntaxPalette
@@ -306,8 +307,31 @@ object PageThemes {
 
     // Light themes first, then dark themes, so the 4-column picker reads as light/dark rows.
     val all = listOf(Paper, Sepia, Solar, Sage, Void, Amoled, Gray, Nord, Dracula, Gruvbox, Ocean, Plum)
-    // Paper (white) is the normal default; an unknown theme id also falls back to white.
+    // Unknown ids (including the "app" sentinel) fall back to Paper here; use resolve() for app mode.
     fun byId(id: String?): PagePalette = all.firstOrNull { it.id == id } ?: Paper
+
+    /** Page used when the page theme is set to Match app: Void, AMOLED Black, or Paper. */
+    fun forChrome(chrome: ChromePalette): PagePalette = when {
+        chrome.isLight -> Paper
+        chrome.id == "black" -> Amoled
+        else -> Void
+    }
+
+    /**
+     * Resolves a saved page theme id. [PAGE_THEME_MATCH_APP] follows the active app palette,
+     * "custom" builds the user-colour palette, and every other id is a fixed theme.
+     */
+    fun resolve(
+        id: String?,
+        chrome: ChromePalette,
+        customBackground: String? = null,
+        customText: String? = null,
+        customAccent: String? = null,
+    ): PagePalette = when (id) {
+        PAGE_THEME_MATCH_APP -> forChrome(chrome)
+        "custom" -> custom(customBackground, customText, customAccent)
+        else -> byId(id)
+    }
 
     /** Builds a user-colour palette. Invalid or missing colours fall back to Paper/Void tones. */
     fun custom(background: String?, text: String?, accent: String?): PagePalette {

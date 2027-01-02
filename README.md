@@ -8,16 +8,16 @@
   <strong>Read anything. Stay in the dark.</strong><br/>
   A local-first, read-only Android reader for documents — text, logs, configs, Markdown, HTML,
   JSON, XML, CSV, 34 languages of source code, PDF, EPUB, MOBI, Word, Excel, PowerPoint, images
-  and archives — with app chrome in Dark, true-black AMOLED, Light or System theme, and a clean
-  white normal reading page by default.
+  and archives — with a Dark, true-black AMOLED, Light or System theme covering both app chrome
+  and reading pages by default, plus 12 page themes and custom colours.
 </p>
 
 <p align="center">
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.4.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.4.0" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_InkDark_1.5.0-2EA043?style=for-the-badge&logo=android&logoColor=white" alt="Download InkDark 1.5.0" />
   </a>
-  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.4.0">
-    <img src="https://img.shields.io/badge/Release_Notes-v1.4.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.4.0" />
+  <a href="https://github.com/learnerarchitecture-debug/Inkdark/releases/tag/v1.5.0">
+    <img src="https://img.shields.io/badge/Release_Notes-v1.5.0-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="Release notes v1.5.0" />
   </a>
   <a href="https://github.com/learnerarchitecture-debug/Inkdark/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/learnerarchitecture-debug/Inkdark/android.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI status" />
@@ -25,11 +25,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.4.0-7C5CFF?style=flat-square" alt="Version 1.4.0" />
+  <img src="https://img.shields.io/badge/Version-1.5.0-7C5CFF?style=flat-square" alt="Version 1.5.0" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Tests-241_passing-2EA043?style=flat-square" alt="241 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-243_passing-2EA043?style=flat-square" alt="243 tests passing" />
   <img src="https://img.shields.io/badge/Reading-100%25_local-0EA5E9?style=flat-square" alt="Reading is 100% local" />
   <img src="https://img.shields.io/badge/Updates-SHA--256_%2B_signer_verified-F59E0B?style=flat-square" alt="Updates verified with SHA-256 and signer certificate" />
 </p>
@@ -48,18 +48,36 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%F0%9F%94%90_Privacy-PIN_%C2%B7_incognito_%C2%B7_clipboard_auto--clear-10B981?style=for-the-badge" alt="Privacy: PIN, incognito, clipboard auto-clear" />
-  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.4.0-App_themes_%2B_12_page_themes-2EA043?style=for-the-badge" alt="New in 1.4.0: app themes and 12 page themes" />
+  <img src="https://img.shields.io/badge/%F0%9F%93%96_New_in_1.5.0-Reader_dark_mode-2EA043?style=for-the-badge" alt="New in 1.5.0: reader dark mode" />
 </p>
 
 | 🌙 **Reading Mode Suite** | 🗂️ **Formats & Views** | 🛡️ **Privacy & Security** |
 | :--- | :--- | :--- |
-| 🎨 **App chrome themes** — Dark (default), AMOLED Black, Light, System<br>🎨 **12 page themes + custom colours** — Paper (pure white, default), Sepia, Solar, Sage, Void, AMOLED, Gray, Nord, Dracula, Gruvbox, Ocean, Plum<br>🔆 **Night filter & extra dim** (0–100 %, off by default)<br>📏 **Focus ruler**, side margins & per-file settings memory<br>🤏 **Pinch-to-zoom everywhere** — PDF pages, text/EPUB/Office, Markdown, HTML, JSON/XML, CSV, images<br>👆 **Keep screen on**, volume-key paging & tap zones<br>🎯 **Focus mode**, auto-scroll & read-aloud with pitch/voice/timer | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting<br>📚 **PDF, EPUB, MOBI, Office, images & archives** on-device | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — system picker, opt-in read-only storage access<br>🚫 **No analytics, ads, cloud backup or telemetry** |
+| 🎨 **App themes: Dark (default), AMOLED Black, Light, System** — reading pages match the app theme by default<br>🎨 **12 page themes + custom colours** — Paper (pure white), Sepia, Solar, Sage, Void, AMOLED, Gray, Nord, Dracula, Gruvbox, Ocean, Plum<br>🌙 **Reader dark mode** — one-tap moon/sun toggle in the reader and Dark page menu action; remembers your last light/dark page<br>🔆 **Night filter & extra dim** (0–100 %, off by default)<br>📏 **Focus ruler**, side margins & per-file settings memory<br>🤏 **Pinch-to-zoom everywhere** — PDF pages, text/EPUB/Office, Markdown, HTML, JSON/XML, CSV, images<br>👆 **Keep screen on**, volume-key paging & tap zones<br>🎯 **Focus mode**, auto-scroll & read-aloud with pitch/voice/timer | 📝 **Markdown** rendered blocks or raw source<br>🧩 **JSON / XML** collapsible trees with error cards<br>📊 **CSV / TSV** tables with delimiter detection<br>🌐 **HTML** reader, locked-down original, source<br>💻 **34 languages** with syntax highlighting<br>📚 **PDF, EPUB, MOBI, Office, images & archives** on-device | 🔐 **App lock** — salted PBKDF2 PIN + biometrics<br>🕵️ **Incognito mode** & `FLAG_SECURE` screenshots off<br>📋 **Clipboard auto-clear** + clear clipboard now<br>🔄 **Signed updates** — SHA-256 + signer verified<br>📂 **Open a file** — system picker, opt-in read-only storage access<br>🚫 **No analytics, ads, cloud backup or telemetry** |
 
 <p align="center">
   <sub>💡 Reading, decoding, extraction and your library never touch the network. The only network capability is the built-in updater for verified, signed releases.</sub>
 </p>
 
 ---
+
+## 🚀 What's new in 1.5.0
+
+- **The reader now has dark mode — and follows the app theme**: reading pages default to
+  **Match app theme**, so **Dark** gives a dark Void page, **AMOLED Black** gives a true-black
+  AMOLED page, **Light** gives a white Paper page and **System** follows the device's dark-mode
+  setting. Switching the app theme updates open reading pages live.
+- **One-tap dark/light toggle in the reader**: a moon/sun button in the reader's top bar (plus a
+  **Dark page** row in the ⋯ menu) flips the page between its last dark and light themes; chosen
+  page themes are still remembered per file.
+- **12 page themes + custom colours stay available**: Paper, Sepia, Solar, Sage, Void, AMOLED,
+  Gray, Nord, Dracula, Gruvbox, Ocean and Plum — pick any swatch in Settings or the reader's Aa
+  sheet to override Match app theme for all new files or one file.
+- Saved files that used the old default white Paper page migrate to Match app theme; explicit
+  non-default choices and custom looks are kept, and v1.4.0 settings such as auto-night are
+  preserved.
+- 2 new unit tests (243 total) for Match app resolution across Dark/Black/Light/System and the
+  appearance migration.
 
 ## 🚀 What's new in 1.4.0
 
@@ -559,11 +577,18 @@ SHA-256 (InkDark-1.3.7.apk):
 ad2b039829544b8fd20b234c9b747fbf536c76fc53de66f966c6d850ad0157f1
 ```
 
-**🔐 Release 1.4.0 checksum**
+**🔐 Release 1.4.0 checksum** *(previous release)*
 
 ```text
 SHA-256 (InkDark-1.4.0.apk):
 81dfcb97bcbb29fa291a2dba8e0da1799361924dc733aebe11cd4c196a303ab4
+```
+
+**🔐 Release 1.5.0 checksum**
+
+```text
+SHA-256 (InkDark-1.5.0.apk):
+f44ac8574c821f5855346a02212c8ae85af03c30976b7dc1adcff274b8ddbc67
 ```
 
 ### 🧰 Requirements
@@ -576,7 +601,7 @@ SHA-256 (InkDark-1.4.0.apk):
 ### 🧪 Tests and the privacy gate
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 241 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers, picker error messages, fragment host version guard, app-theme palettes and 12 page themes
+.\gradlew.bat :app:testDebugUnitTest --no-daemon   # 243 unit tests: parsers, extractors (incl. per-page PDF text, Word/ODT blocks, inline emphasis, style-based lists, the DOCX→HTML converter and OfficeArt PPT containers), archives and encrypted ZIP, queries, diff, inline-run parser, CSV/log/outline/goal tools, profiles, zoom/search helpers, decoding, formats, updater helpers, picker error messages, fragment host version guard, app-theme palettes, 12 page themes, Match app dark-reader resolution and appearance migration
 .\scripts\verify-offline.ps1                       # privacy gate (source, deps, manifests, APK)
 ```
 
@@ -638,10 +663,13 @@ requests and manual dispatch.
    favorites and sort. The toolbar toggles library search, **incognito**, **Security & privacy**
    and **Settings**. **Settings** chooses the app theme (Dark, AMOLED Black, Light or System) and
    the default reading page theme (12 options plus custom colours).
-3. **Reader** opens full-screen. The top bar has Back, search, a **⋯** menu (reading settings,
-   bookmarks, add bookmark, focus mode, reload) and the dock has settings, auto-scroll,
-   read-aloud, add bookmark and focus mode. Pinch directly on the page/content to zoom (PDF
-   pages pan while zoomed; text reflows 1×–3×) and tap **Reset** to return to fit-width.
+3. **Reader** opens full-screen. The top bar has Back, a moon/sun **dark page toggle**, search
+   and a **⋯** menu (Dark page, reading settings, bookmarks, add bookmark, focus mode, reload);
+   the dock has settings, auto-scroll, read-aloud, add bookmark and focus mode. Page themes
+   default to **Match app theme**, so dark app themes give a dark reading page; the Aa sheet
+   lets each file pick any of the 12 themes, custom colours or Match app theme. Pinch directly on
+   the page/content to zoom (PDF pages pan while zoomed; text reflows 1×–3×) and tap **Reset** to
+   return to fit-width.
 4. **Security & privacy** → app lock, biometrics, auto-lock timer, incognito, lock timeout and
    the live security audit.
 5. **Automation** → format profiles, rules, auto-scroll/TTS defaults, backup/restore, software
@@ -686,7 +714,7 @@ InkDark/
 │     ├─ automation/             Automation + backup/restore + update card
 │     ├─ about/                  About
 │     └─ navigation/             InkDarkRoot (routes, intents, system picker, lock gate, snackbars)
-├─ app/src/test/                 241 JVM unit tests
+├─ app/src/test/                 243 JVM unit tests
 ├─ app/src/main/res/             Strings, themes, data extraction rules, FileProvider paths, icons, splash
 ├─ branding/                     Logo/mark SVGs, icon PNGs, brand sheet, generator script
 ├─ scripts/verify-offline.ps1    Privacy & network gate (kept filename)

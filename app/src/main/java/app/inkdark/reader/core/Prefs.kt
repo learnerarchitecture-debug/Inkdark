@@ -10,7 +10,8 @@ enum class ReaderFont(val label: String) {
 }
 
 /**
- * App chrome appearance. Reading pages have their own independent theme.
+ * App chrome appearance. Reading pages match it by default (see [PAGE_THEME_MATCH_APP])
+ * and can still pick an independent page theme per file.
  * DARK is the original InkDark navy chrome, BLACK is a true-black AMOLED chrome,
  * LIGHT is a bright chrome and SYSTEM follows the device's dark-theme setting.
  */
@@ -26,11 +27,16 @@ enum class AppTheme(val label: String) {
     }
 }
 
+/** Page theme sentinel: follow the active app theme (Dark → Void, Black → AMOLED, Light → Paper). */
+const val PAGE_THEME_MATCH_APP = "app"
+
 /**
- * Bumped when the out-of-the-box appearance changes so saved old defaults can be migrated to
- * the new normal white page without touching customised looks.
+ * Bumped when the out-of-the-box appearance changes so saved old defaults can be migrated
+ * without touching customised looks.
+ *   2 — normal white Paper page replaced the old tinted Void default (auto-night off).
+ *   3 — the default page follows the app theme (Match app) so reader dark mode tracks app dark mode.
  */
-const val APPEARANCE_VERSION = 2
+const val APPEARANCE_VERSION = 3
 
 /**
  * Effective reader configuration. Global defaults live in [AppSettings.defaults]; a per-file
@@ -40,7 +46,7 @@ data class ReaderPrefs(
     val fontSize: Float = 17f,
     val lineHeight: Float = 1.5f,
     val font: ReaderFont = ReaderFont.SERIF,
-    val pageTheme: String = "paper",
+    val pageTheme: String = PAGE_THEME_MATCH_APP,
     val nightFilter: Int = 0,
     val extraDim: Int = 0,
     val wordWrap: Boolean = true,
@@ -119,12 +125,21 @@ fun readerPrefsToJson(p: ReaderPrefs): JSONObject = JSONObject().apply {
     put("appearanceVersion", APPEARANCE_VERSION)
 }
 
-/** Moves the untouched pre-1.2.6 dark/tinted look to the normal white page, keeping custom looks. */
-private fun migrateReaderPrefs(p: ReaderPrefs, version: Int): ReaderPrefs {
+/**
+ * Migrates saved reader look stepwise, keeping explicit customised choices.
+ *   < 2: untouched pre-1.2.6 dark/tinted default becomes the normal white Paper page.
+ *   < 3: the old default Paper page becomes Match app so the reader follows the app theme.
+ */
+internal fun migrateReaderPrefs(p: ReaderPrefs, version: Int): ReaderPrefs {
     if (version >= APPEARANCE_VERSION) return p
-    return if (p.pageTheme == "void" && p.nightFilter == 30) {
-        p.copy(pageTheme = "paper", nightFilter = 0)
-    } else p
+    var next = p
+    if (version < 2 && next.pageTheme == "void" && next.nightFilter == 30) {
+        next = next.copy(pageTheme = "paper", nightFilter = 0)
+    }
+    if (version < 3 && next.pageTheme == "paper") {
+        next = next.copy(pageTheme = PAGE_THEME_MATCH_APP)
+    }
+    return next
 }
 
 fun readerPrefsFromJson(o: JSONObject, base: ReaderPrefs = ReaderPrefs()): ReaderPrefs {
@@ -220,8 +235,9 @@ fun appSettingsFromJson(o: JSONObject): AppSettings {
     val version = o.optInt("appearanceVersion", 1)
     return AppSettings(
         defaults = o.optJSONObject("defaults")?.let { readerPrefsFromJson(it, base.defaults) } ?: base.defaults,
-        // Old builds turned auto-night on by default; the new default is normal (white, untinted).
-        autoNight = if (version < APPEARANCE_VERSION) false else o.optBoolean("autoNight", base.autoNight),
+        // Pre-2 builds turned auto-night on by default; appearance v2 changed the default to untinted.
+        // Keep an explicit v2 choice (including users who enabled it in 1.4.0) when migrating to v3.
+        autoNight = if (version < 2) false else o.optBoolean("autoNight", base.autoNight),
         nightStartHour = o.optInt("nightStartHour", base.nightStartHour).coerceIn(0, 23),
         nightEndHour = o.optInt("nightEndHour", base.nightEndHour).coerceIn(0, 23),
         incognito = o.optBoolean("incognito", false),
